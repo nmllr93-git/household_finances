@@ -7,7 +7,7 @@ Updated 2026-11-30: closed out the iPhone build 37, one-week timeline reminder, 
 A budgeting, bills and net-worth app that people run themselves. There is no company server and no account with us. Data lives on the user's PC (SQLite) or entirely on their phone. One web app (`public/`) runs three ways: PC host, remote client (phone or another PC loading the host's pages), and phone-only mode (`public/local.js` answers the same `/api/...` paths on the phone).
 
 - Owner: Nathan Miller, solo developer, Iowa City area. Self-employed, so business (Schedule C) features are planned.
-- Source repo: `nmllr93-git/household_finances` (default branch `main`, working copy `/home/claude/household-finance` in cloud sessions).
+- Source repo: `nmllr93-git/household_finances` (default branch `main`, working copy `/home/claude/household_finances` in cloud sessions, attached with push access via `add_repo`).
 - Public repo and website: `nmllr93-git/household_finances-releases` (installers, README, `docs/` served as larenest.app, including /privacy, /testers, /linux, /download).
 - Latest release: Desktop **1.0.43**, Android **1.6.26**, iPhone TestFlight **1.6.14** build 37. Windows, Linux, Mac, Android APK and Docker workflows succeeded; their public assets were verified. The iPhone build 37 upload is confirmed processed and available to testers. The signed Play bundle has been uploaded to Play Console.
 - Previous release: Desktop **1.0.42**, Android **1.6.25**, iPhone TestFlight **1.6.14** build 36. Windows, Linux, Mac, Android APK and Docker builds completed; iOS uploaded successfully, but Apple processing and tester availability were not checked.
@@ -32,7 +32,7 @@ A budgeting, bills and net-worth app that people run themselves. There is no com
 Do this only when the user says to release. Read the Unreleased changelog first and ask the Apple question.
 
 1. Bump versions: `package.json` and `desktop/package.json` (Desktop), `mobile/package.json` (Android). Rename `## Unreleased` to `## Android x.y.z` and/or `## Desktop x.y.z` with the same bullets under each.
-2. Bump `CACHE` in `public/sw.js` whenever `public/` assets changed. The current cache is `hf-v162`.
+2. Bump `CACHE` in `public/sw.js` whenever `public/` assets changed. The current cache is `hf-v163`.
 3. Run `npm test` (must show `# fail 0`).
 4. Commit, `git push origin main`, then **`git push origin main:release`**. That starts the Android, Desktop (Windows/Linux), Docker and release-notes workflows and publishes to the public releases repo.
 5. Mac: `gh workflow run "Desktop release" --ref main -f mac_publish=true`. Run it after the release exists to avoid a collision.
