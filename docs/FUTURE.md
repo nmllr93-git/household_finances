@@ -52,6 +52,7 @@ Ideas we've talked about, roughly in the order we'd likely do them. Nothing here
 - Whether "Keep both"/dismiss on the existing dupe-review panel should also learn not to re-flag an already-matched receipt+transaction pair later (shouldn't be an issue if matching sets `txKey` directly rather than creating a second transaction, but worth a test case).
 
 ## Languages (medium effort)
+* Spanish Beta already implemented
 Keep the focus on US accounts and US dollars, but let the app's wording appear in other languages.
 - Move every piece of on-screen text (web app, help pages, desktop Host screens, phone app, server errors) into one English phrase file with a `t('key')` lookup. Ship that first as an English-only release with no visible change.
 - Add a language picker for each device. Handle plurals and word order with `Intl.PluralRules`. Re-check tiles and phone menus with longer text.
@@ -79,5 +80,19 @@ Keep the focus on US accounts and US dollars, but let the app's wording appear i
 - Android: turn on R8 code shrinking and resource shrinking for release builds (Play Console "DEX code optimization: Low"). Add keep rules for our plugins (Biometric, Ocr, widgets) and the page bridge (LarenestWidgetNative). Save mapping.txt next to the .aab on each release (Play's "no deobfuscation file" warning) and set ndk debugSymbolLevel 'SYMBOL_TABLE' (Play's "no debug symbols" warning; ML Kit's own native code may still warn). Do it on its own branch (not main): have the Android build check also make a shrunk release-style APK as a download, install that on a phone and test the widget, fingerprint unlock and receipt scanning, then merge into main only once it works.
 - iPhone: test Face ID unlock, receipt scanning and the Budget & bills widget on a real phone, including the new receipt inbox.
 - Mac: the receipt-inbox release includes Apple Silicon and Intel builds.
+
+## Phone2Phone shared household mode (large effort)
+
+Let one phone host the shared dashboard and a second phone view it, without a PC in the loop — same pattern as PC-host + remote-client today, just with a phone as the host.
+
+- Same Wi-Fi, or both phones on the home VPN mesh (extend the existing WireGuard setup; phone B's VPN profile stays on at the OS level so it's reachable from "home network" wherever it physically is). No relay/signaling server, no new external dependency.
+- Data model unchanged: phone B never writes independently, no merge logic, no change to core/books.js. Phone A stays the one source of truth.
+- Phone B caches the last successful pull and shows it read-only with a "last updated X ago" badge when the host is unreachable — graceful offline viewing, not offline editing.
+- Reduce staleness without manual effort, cheapest first: pull-to-refresh/on-open (free, part of the cache design); opportunistic background refresh over the VPN (Android WorkManager, iOS Background App Refresh); a user-set "known-overlap window" in Settings for a scheduled sync attempt (Android: WorkManager can target this reasonably well; iOS: earliestBeginDate is a hint the OS may ignore, so treat as best-effort, not a promise — frame in the UI as "we'll try," not "this updates then"). Do Not Disturb does not block this; it only silences notifications/calls.
+- Hosting itself is the ceiling regardless of scheduling: an iOS host can't run a listening server while backgrounded. An Android host could run a foreground service just during the scheduled window. Reliable for Android host + Android client; weak either direction once iOS is the host.
+- Push-wake (phone A pings phone B via FCM/APNs on reachability) considered and deferred — needs phone A calling Google's/Apple's push service directly, real new plumbing, not reuse of anything existing. Revisit only if the above proves too unreliable.
+
+Not building: true offline writes or conflict resolution — phone B never becomes a second source of truth.
+Estimate: 2–3 sessions for same-Wi-Fi hosting (Android-to-Android), 1–2 more for the VPN-reachability and cache/badge layer, 1 more for the scheduled-window setting. iOS-as-host not realistically buildable under these constraints.
 
 ## Smaller items
