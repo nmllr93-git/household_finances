@@ -99,14 +99,22 @@
   // dashboard settings (per book)
   const SET = () => ({ type: /shared/i.test(book()) ? 'shared' : 'personal', people: [{ name: '', pct: 50 }, { name: '', pct: 50 }], tab: '', range: '', weekStart: 'mon', ...prefGet('settings', {}) });
   let prefsReady = false;
+  let prefSnap = null;
   dash.draw('prefSync', () => {
     if (st('prefs') !== 'ok') return;
+    const firstLoad = !prefsReady;
     COLORS = prefGet('colors', {}) || {};
     const r = prefGet('reports', null); if (Array.isArray(r)) { REPS = r; try { navReports(); if (repOn != null) drawReport(); } catch {} }
-    if (window.__fdLayoutSync) window.__fdLayoutSync();
-    applySettings(SET(), false);
-    if (!prefsReady) { prefsReady = true; const s = SET(); if (s.range && !new URLSearchParams(location.search).get('range')) dash.setParams({ range: s.range }); if (s.tab) showGroup(s.tab); }
-    redrawAll();
+    const layoutChanged = window.__fdLayoutSync ? !!window.__fdLayoutSync() : false;
+    const s = SET();
+    const ncChanged = applySettings(s, false);
+    if (firstLoad) { prefsReady = true; if (s.range && !new URLSearchParams(location.search).get('range')) dash.setParams({ range: s.range }); if (s.tab) showGroup(s.tab); }
+    // prefs/layout rarely change between syncs (every version bump re-invokes this draw);
+    // only redraw the rest of the page when something actually did.
+    const snap = JSON.stringify({ c: COLORS, r, s });
+    const prefsChanged = firstLoad || ncChanged || layoutChanged || snap !== prefSnap;
+    prefSnap = snap;
+    if (prefsChanged) redrawAll();
   });
 
   q('fd-range').forEach((s) => s.addEventListener('change', () => {
@@ -666,7 +674,7 @@
     try { drawTiles(); } catch {}
   };
   // a layout saved on another device arrives with the settings
-  const layoutSync = () => { if (ARR) return; const l = prefGet('layout', null); const next = l && l.tabs ? l : { v: 1, tabs: {} }; if (JSON.stringify(next) === JSON.stringify(LAYOUT)) return; LAYOUT = next; try { showGroup(curTab()); } catch {} };
+  const layoutSync = () => { if (ARR) return false; const l = prefGet('layout', null); const next = l && l.tabs ? l : { v: 1, tabs: {} }; if (JSON.stringify(next) === JSON.stringify(LAYOUT)) return false; LAYOUT = next; try { showGroup(curTab()); } catch {} return true; };
   window.__fdLayoutSync = layoutSync;
   showGroup(curTab());
   {
