@@ -1152,7 +1152,8 @@
       const pick = sug.filter((x) => !starterSkip.has(x.c) && (starterAmt[x.c] ?? x.amt) > 0); if (!pick.length) return;
       add.disabled = true; const from = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       try { const d = await db(); if (!d) throw new Error('no db');
-        for (const x of pick) await d.collection('data/household/budgets').add({ book: bk, category: x.c.slice(0, 40), amount: Math.round((starterAmt[x.c] ?? x.amt) * 100) / 100, from, rollover: false, createdAt: new Date().toISOString() });
+        const docs = pick.map((x) => ({ book: bk, category: x.c.slice(0, 40), amount: Math.round((starterAmt[x.c] ?? x.amt) * 100) / 100, from, rollover: false, createdAt: new Date().toISOString() }));
+        await d.collection('data/household/budgets').addBatch(docs);
         starterOpen = false; starterAmt = {}; msg.textContent = `Added ${pick.length} budgets.`; }
       catch (e) { add.disabled = false; msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t add them: ' + ((e && e.message) || e); }
     });

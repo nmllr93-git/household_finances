@@ -277,6 +277,13 @@ const BOOKS_STORE = {
     }
     return db.prepare('INSERT INTO docs (id, book_id, coll, json, created, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(r.id, r.bookId, r.coll, E(r.json), r.created, r.createdBy);
   },
+  // Several inserts as one transaction, for a batch add (core/books.js addDocs) — e.g. applying a dozen starter
+  // budgets at once instead of one request and one dashboard reload per budget.
+  insertDocs: (rows) => {
+    db.exec('BEGIN');
+    try { for (const r of rows) BOOKS_STORE.insertDoc(r); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+  },
   deleteDoc: (bookId, coll, id) => db.prepare('DELETE FROM docs WHERE id = ? AND book_id = ? AND coll = ?').run(id, bookId, coll),
   compareAndSetDoc: (bookId, coll, id, expected, json) => {
     const r = db.prepare('SELECT json FROM docs WHERE id = ? AND book_id = ? AND coll = ?').get(id, bookId, coll);

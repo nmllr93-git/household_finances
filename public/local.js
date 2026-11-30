@@ -39,6 +39,17 @@
       } }
       s.put(r);
     }),
+    // Same batch add as the PC server's insertDocs: every row in one IndexedDB transaction.
+    insertDocs: (rows) => tx(['docs'], 'readwrite', async (t) => {
+      const s = t.objectStore('docs');
+      for (let r of rows) {
+        if (r.coll === 'edits') { const doc = JSON.parse(r.json); if (!doc.receiptPatch) {
+          const edits = await req2p(s.index('bookColl').getAll([r.bookId, 'edits']));
+          r = { ...r, json: JSON.stringify(window.FDCore.orderTransactionEdit(edits, doc)) };
+        } }
+        s.put(r);
+      }
+    }),
     deleteDoc: (bookId, coll, id) => tx(['docs'], 'readwrite', async (t) => { const s = t.objectStore('docs'); const d = await req2p(s.get(id)); if (d && d.bookId === bookId && d.coll === coll) s.delete(id); }),
     compareAndSetDoc: (bookId, coll, id, expected, json) => tx(['docs'], 'readwrite', async (t) => { const s = t.objectStore('docs'), d = await req2p(s.get(id));
       if (!d || d.bookId !== bookId || d.coll !== coll || d.json !== expected) return false; s.put({ ...d, json }); return true; }),

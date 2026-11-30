@@ -210,6 +210,32 @@
       await store.insertDoc({ id, bookId: book.id, coll, json, created: new Date().toISOString(), createdBy: user });
       return reply(201, { id });
     }
+    // Add several documents of the same collection as one request and (where the storage backend supports it) one
+    // transaction, so an action like "add these 12 starter budgets" is one write and one follow-up read instead of
+    // N of each. Not offered for 'imports' (its own size/row rules), 'edits' (ordering + receiptPatch semantics) or
+    // 'receipts' (compare-and-set via updateReceipt) — those keep their existing single-document paths.
+    const BATCHABLE = COLLECTIONS.filter((c) => !['imports', 'edits', 'receipts'].includes(c));
+    const MAX_BATCH = 500;
+    async function addDocs(book, coll, body, user) {
+      const list = Array.isArray(body && body.docs) ? body.docs : null;
+      if (!list || !list.length) return reply(400, { error: 'No documents to add.' });
+      if (list.length > MAX_BATCH) return reply(413, { error: `One batch can hold up to ${MAX_BATCH} documents; this had ${list.length}.` });
+      const now = new Date().toISOString();
+      let rows;
+      try {
+        rows = list.map((d) => {
+          const doc = cleanDoc(coll, d || {}, book.label);
+          const json = JSON.stringify(doc);
+          if (json.length > 400000) throw Object.assign(new Error('Too large'), { status: 413 });
+          return { id: store.newId(), bookId: book.id, coll, json, created: now, createdBy: user };
+        });
+      } catch (e) { if (e.status) return reply(e.status, { error: e.message }); throw e; }
+      // Validate-then-write: every document above is checked and ready before anything is stored, so a bad
+      // document in the batch fails the whole request and the collection is left exactly as it was.
+      if (store.insertDocs) await store.insertDocs(rows);
+      else for (const r of rows) await store.insertDoc(r); // backend without a batch op yet: same result, not atomic
+      return reply(201, { ids: rows.map((r) => r.id), count: rows.length });
+    }
     async function updateReceipt(book, id, body, user) {
       if (!body || !body.expected || typeof body.expected !== 'object' || (!body.discard && (!body.changes || typeof body.changes !== 'object'))) return reply(400, { error: 'Receipt and changes are required.' });
       const current = (await store.listDocs(book.id, 'receipts')).find((r) => r.id === id);
@@ -262,6 +288,7 @@
         if (method === 'GET' && b) { const f = await store.getFile(book.id, b); return f ? reply(200, f, { file: true }) : reply(404, { error: 'Not found' }); }
         if (method === 'DELETE' && b) { await store.deleteFile(book.id, b); return reply(200, { ok: true }); }
       }
+      if (BATCHABLE.includes(a) && b === 'batch' && method === 'POST') return addDocs(book, a, await getBody(), user);
       if (COLLECTIONS.includes(a) && method === 'POST' && !b) return addDoc(book, a, await getBody(), user);
       if (COLLECTIONS.includes(a) && method === 'DELETE' && b) { await store.deleteDoc(book.id, a, b); return reply(200, { ok: true }); }
       return reply(404, { error: 'Not found' });

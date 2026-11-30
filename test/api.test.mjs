@@ -54,6 +54,40 @@ test('save, load and delete a document (validated)', async () => {
   assert.equal(d, undefined);
 });
 
+test('batch add: several documents as one request, validated and written together', async () => {
+  const b = books()[0];
+  const before = (await req('GET', `/api/books/${b}/data`)).json.budgets.length;
+  const r = await req('POST', `/api/books/${b}/budgets/batch`, { docs: [
+    { category: 'Groceries', amount: 400 }, { category: 'Gas', amount: 120 }, { category: 'Dining', amount: 150 },
+  ] });
+  assert.equal(r.status, 201); assert.equal(r.json.count, 3); assert.equal(r.json.ids.length, 3);
+  const after = (await req('GET', `/api/books/${b}/data`)).json.budgets;
+  assert.equal(after.length, before + 3);
+  assert.ok(['Groceries', 'Gas', 'Dining'].every((c) => after.some((x) => x.category === c)));
+});
+
+test('batch add over the limit is refused and nothing is saved', async () => {
+  const b = books()[0];
+  const before = (await req('GET', `/api/books/${b}/data`)).json.budgets.length;
+  const docs = Array.from({ length: 501 }, (_, i) => ({ category: 'Batch' + i, amount: 1 }));
+  const r = await req('POST', `/api/books/${b}/budgets/batch`, { docs });
+  assert.equal(r.status, 413);
+  const after = (await req('GET', `/api/books/${b}/data`)).json.budgets.length;
+  assert.equal(after, before); // refused whole, not the first 500
+});
+
+test('batch add: empty list is refused, a view-only login can\'t use it, and it\'s not offered for edits/receipts/imports', async () => {
+  const b0 = books()[0], b1 = books()[1];
+  assert.equal((await req('POST', `/api/books/${b0}/budgets/batch`, { docs: [] })).status, 400);
+  assert.equal((await req('POST', `/api/books/${b1}/budgets/batch`, { docs: [{ category: 'X', amount: 1 }] }, cookieC)).status, 403);
+  for (const coll of ['imports', 'edits']) {
+    assert.equal((await req('POST', `/api/books/${b0}/${coll}/batch`, { docs: [{}] })).status, 404, coll);
+  }
+  // 'receipts/batch' isn't a batch route (receipts aren't in BATCHABLE): the existing per-receipt update route
+  // treats "batch" as a receipt id instead, and 400s on the missing `expected` field — not offered, not a 404.
+  assert.equal((await req('POST', `/api/books/${b0}/receipts/batch`, { docs: [{}] })).status, 400);
+});
+
 test('prefs and holdings keep their shapes', async () => {
   const b = books()[0];
   await req('POST', `/api/books/${b}/prefs`, { key: 'planExtra', value: '250' });

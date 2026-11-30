@@ -105,11 +105,20 @@
   const collOf = (p) => { const parts = String(p).split('/'); return parts[parts.length - 1]; };
   const dbShim = {
     collection(p) {
-      return { async add(doc) {
-        const book = S.bookId; // the dashboard this action started in, even if another is opened meanwhile
-        const r = await api('POST', `/api/books/${encodeURIComponent(book)}/${collOf(p)}`, doc);
-        if (S.bookId === book) await load(book); return { id: r.id };
-      } };
+      return {
+        async add(doc) {
+          const book = S.bookId; // the dashboard this action started in, even if another is opened meanwhile
+          const r = await api('POST', `/api/books/${encodeURIComponent(book)}/${collOf(p)}`, doc);
+          if (S.bookId === book) await load(book); return { id: r.id };
+        },
+        // Several documents as one request and one follow-up reload, for an action that adds many at once
+        // (e.g. the budget starter's "Add these budgets"). Rejects whole if any document is invalid.
+        async addBatch(docs) {
+          const book = S.bookId;
+          const r = await api('POST', `/api/books/${encodeURIComponent(book)}/${collOf(p)}/batch`, { docs });
+          if (S.bookId === book) await load(book); return r;
+        },
+      };
     },
     doc(p) {
       const parts = String(p).split('/');
