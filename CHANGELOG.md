@@ -3,6 +3,9 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+- Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists
+
 ## Android 1.6.26
 - Everything's default section order now follows the tabs; customized layouts are kept
 - Choose how many transactions to show initially on each device; Show more still reveals additional rows

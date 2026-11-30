@@ -18,6 +18,8 @@
   input { width:100%; font:inherit; padding:11px 12px; border-radius:9px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
   button { font:inherit; font-weight:600; border:0; border-radius:9px; padding:11px 16px; background:var(--acc); color:#fff; cursor:pointer; width:100%; margin-top:12px; }
   button.q { background:transparent; color:var(--acc); border:1px solid var(--line); }
+  .pick { display:block; width:100%; text-align:left; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:10px; padding:14px 16px; margin-top:10px; cursor:pointer; font:inherit; }
+  .pick:hover { border-color:var(--acc); } .pick b { display:block; margin-bottom:2px; } .pick span { color:var(--mut); font-size:.9rem; }
   ul { padding:0; list-style:none; margin:14px 0 0; } li { margin-top:6px; }
   li button { margin:0; text-align:left; background:transparent; color:var(--fg); border:1px solid var(--line); font-weight:500; }
   #msg { margin-top:12px; min-height:1.3em; font-size:.92rem; } .bad { color:var(--bad); } .ok { color:var(--ok); }
@@ -30,9 +32,17 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
 <body>
 <main>
   <div id="opening" hidden><div class="spin" aria-hidden="true"></div><p>Opening <span class="addr" id="openAddr"></span>…</p><p id="openSlow" hidden>This is taking longer than usual. If your phone just switched Wi‑Fi or networks, go back and connect again.</p><button type="button" class="q" id="openBack">Back to connect screen</button></div>
+  <div id="choice" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <h1>Welcome to Larenest</h1>
+    <p>How do you want to use it on this phone?</p>
+    <button type="button" class="pick" id="c-remote-pick"><b>I already have Larenest set up on a computer</b><span>Enter that computer's address, or scan its QR code, to open your finances here too.</span></button>
+    <button type="button" class="pick" id="c-local-pick"><b>Nothing set up yet — just use this phone</b><span>No computer needed. Everything stays on this phone; nothing is sent anywhere. You can move to a computer or add one later.</span></button>
+  </div>
+  <div id="connectBody" hidden>
   <img src="icons/icon-192.png" alt="">
   <h1>Connect to your server</h1>
-  <p>Enter the address of the computer running Larenest. You'll sign in on the next screen.</p>
+  <p>Enter the address of the computer running Larenest. You'll sign in on the next screen. <button type="button" class="q" id="backToChoice" hidden style="width:auto;margin:0;padding:2px 8px;font-size:.85em">Not set up yet?</button></p>
   <form id="f">
     <label for="u">Server address</label>
     <input id="u" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="e.g. 192.168.1.20:8080 or my-pc.tailnet.ts.net:8080">
@@ -48,6 +58,7 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
   </div>
   <ul id="recent"></ul>
   <small>Away from home? Turn on Tailscale on this device and use your computer's Tailscale name or 100.x address.</small>
+  </div>
 </main>
 <script>
 (function () {
@@ -187,6 +198,15 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
   if (window.__fdOpenPending) window.__fdOpening(window.__fdOpenPending);
   const r = list(); if (r.length) { $('u').value = r[0].replace(/^https?:\/\//, '');
     r.forEach((u) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = u.replace(/^https?:\/\//, ''); b.addEventListener('click', () => go(u)); li.append(b); $('recent').append(li); }); }
+  // First open on this phone app, nothing saved yet, and not mid-reconnect: ask "connect to a computer" vs
+  // "just this phone" up front, instead of defaulting to the address form as if a server already exists.
+  const firstOpen = window.Capacitor && !r.length && !failed && !window.__fdOpenPending && !window.__fdUpgrade;
+  const showBody = () => { $('choice').hidden = true; $('connectBody').hidden = false; };
+  if (firstOpen) { $('choice').hidden = false; $('backToChoice').hidden = false;
+    $('c-remote-pick').addEventListener('click', () => { showBody(); $('u').focus(); });
+    $('c-local-pick').addEventListener('click', () => $('golocal').click());
+    $('backToChoice').addEventListener('click', (e) => { e.preventDefault(); $('connectBody').hidden = true; $('choice').hidden = false; });
+  } else showBody();
 })();
 </script>
 </body>
