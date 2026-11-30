@@ -1,6 +1,6 @@
 # Larenest handoff
 
-Updated 2026-11-30: closed out the iPhone build 37, one-week timeline reminder, and Play Console upload open items. Read this first in a new session, then read `docs/ARCHITECTURE.md` when you need to touch code. Nothing here is a secret. Never add credentials, keys, tokens, passwords or personal ID numbers to this file, the repo, memory or a message.
+Updated 2026-11-30: closed out the iPhone build 37, one-week timeline reminder, and Play Console upload open items; shipped E1 (batch writes). Read this first in a new session, then read `docs/ARCHITECTURE.md` when you need to touch code. Nothing here is a secret. Never add credentials, keys, tokens, passwords or personal ID numbers to this file, the repo, memory or a message.
 
 ## 1. What Larenest is
 
@@ -96,6 +96,8 @@ The full regression suite passed 132 tests before release preparation. Browser c
 
 Desktop 1.0.41 / Android 1.6.24 included last-known investment balances and directional sharing badges. Desktop 1.0.41 also brought the full-width phone navigation fix to phones connected to a PC host.
 
+**Not yet released, on `main` (commit `825dd93`):** E1 from `docs/REVIEW-HANDOFF.md` — a validated, book-scoped batch-write endpoint (`POST .../<collection>/batch`), one transaction per backend (SQLite and phone-only IndexedDB), with the budget starter converted as the pilot caller. No user-visible change; `npm test` passed 141/141. See `docs/REVIEW-HANDOFF.md` §E1 for detail. `public/sw.js` cache bumped to `hf-v163`.
+
 ## 7. Open items and things not verified
 
 - **Real-device checks still owed:** test the new receipt capture, OCR and matching on Android and iPhone. The iPhone Scan QR code button, Opening screen, Switch server and large-iPhone layout also need confirmation; a tester reported layout overflow and a screenshot was pending.
@@ -107,7 +109,8 @@ Desktop 1.0.41 / Android 1.6.24 included last-known investment balances and dire
 - **Windows code signing:** user was setting up Azure Artifact Signing under a "Larenest" Azure subscription (as of Nov 25). Status unknown; ask.
 - **Google Play:** closed testing was active as of Nov 27. Testers need the dedicated opt-in link; the public listing alone does not enroll them. The signed `play-store-bundle-1.6.26` (Android release run `46165199046`) has been uploaded to Play Console — done 2026-11-30.
 - **Apple:** Apple builds are expensive; always ask at each release. Mac release run `46166613478` succeeded and both Mac DMGs were verified. iOS release run `46166611997` uploaded 1.6.14 build 37 — Apple processing and tester availability confirmed, done 2026-11-30.
-- Longer backlog: `docs/FUTURE.md` (languages, other countries, Pro tier, smaller items), `docs/PRO-TIERS.md` (draft free vs Pro; one-time license key movable between devices, no company account, free Pro key for early users), `docs/REVIEW-HANDOFF.md` (review findings R1–R6 done; performance items E1–E4 open).
+- Longer backlog: `docs/FUTURE.md` (languages, other countries, Pro tier, smaller items, Phone2Phone shared household mode), `docs/PRO-TIERS.md` (draft free vs Pro; one-time license key movable between devices, no company account, free Pro key for early users), `docs/REVIEW-HANDOFF.md` (review findings R1–R6 done; performance items: E1 done, E2–E4 open — E2 next, needs profiling first; E3 only if profiling warrants it; E4 opportunistic alongside other fixes).
+- **Accessibility / less-technical-user pass (not started):** the user wants to polish the app so people can use it without the designer present, without losing functionality. Direction from the user (2026-11-30): a mix of (1) expanding the existing per-device Simple/Full view toggle, (2) optional guided setup/wizard flows layered on top of the full feature set, and (3) fixing specific friction points feature-by-feature — not a single blanket redesign. No concrete scope chosen yet; start by identifying friction points (first-run flow, Settings organization, anything that needs the designer's tribal knowledge to use) before picking changes.
 
 ## 8. How to work with this user
 

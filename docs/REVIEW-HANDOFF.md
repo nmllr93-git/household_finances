@@ -89,9 +89,11 @@ Not verified on real devices:
 
 ## 3. Performance and maintainability
 
-### E1. Batch multi-record writes before changing the read API | First optimization
+### E1. Batch multi-record writes before changing the read API | First optimization | **Done** (2026-11-30)
 
 [The runtime write adapter](../public/runtime.js#L101) reloads `/data` after each write. Add a validated, book-scoped batch operation in [the shared router](../core/books.js), enforce the same role checks as single writes on the host, and implement one transaction per backend. Start by converting one existing multi-write action, such as applying starter budgets. Refresh once after commit. A test should assert one mutation request, one follow-up read, and rollback on invalid input. Keep `/data` intact until measurements show a need for finer-grained fetching.
+
+**Implemented:** `POST /api/books/<id>/<collection>/batch` (`{ docs: [...] }`) in `core/books.js`'s `addDocs`, offered for every collection except `imports`, `edits` and `receipts` (which keep their existing single-document semantics — size/row rules, edit ordering, and compare-and-set respectively). Every document is validated through the existing `cleanDoc` before anything is written; one invalid document or more than 500 in one batch rejects the whole request untouched. One transaction per backend: SQLite `BEGIN`/`COMMIT` (`insertDocs` in `server.js`) and one IndexedDB transaction (`insertDocs` in `public/local.js`), so phone-only mode gets the same atomicity. The runtime's collection shim (`public/runtime.js`) gained `addBatch(docs)`, doing one POST and one follow-up `/data` load regardless of document count; the budget starter ("Add these budgets") is the pilot conversion. Tests: `test/api.test.mjs` (validated batch write, over-limit batch rejected with nothing saved, access rules and excluded collections) and `test/runtime.test.mjs` (`addBatch` issues exactly one write request and one follow-up load). `npm test` passed 141/141. Not yet converted: any other multi-write action in `public/page.js` — this shipped the batch primitive plus one pilot caller, per the "start with one" instruction above.
 
 ### E2. Recalculate and render only what changed | Measure first
 
