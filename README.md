@@ -291,6 +291,7 @@ All of these are per dashboard, saved on the server, and follow you to every dev
 | **Default range** | The starting date range (last 3/6/12/24 months, this year, etc.) |
 | **Week starts on** | Sunday or Monday, for the spending calendar |
 | **Top-row tiles** | Choose which summary tiles show at the top |
+| **View: Full / Simple** | Per device, not per dashboard. **Simple** hides Markets, Planning, Year in review and the deeper spending and investment sections (their tabs disappear too); **Full** shows everything. Good for a less technical household member's phone or a shared kiosk, while your own device stays on Full. Switch back any time — nothing is deleted, sections just stop showing. |
 | **Hide cents** | Round money to whole dollars |
 | **Sections & details to show** | Untick any section, or a detail inside one, to hide it. Examples: the spending calendar, Markets commodities, the dividend calendar, the budget ring's *today* or *pace* marker. |
 | **Reset all chart colors** | Undo all chart color changes |
@@ -310,8 +311,8 @@ In **Accounts → Your accounts**, click **Edit** on an account to set:
 - **Rate** (APY or APR), **owner**, **notes**, and a **rate-change date** (a promo ending or a CD maturing).
 - **Credit limit** (shows a usage bar), and **loan payment / escrow / extra principal** (shows the payoff date).
 - **Active:** untick to hide a closed account but keep its history.
-- **Same account as…:** merges two names for one account. The old name becomes an alias, so future imports land in the right place.
-- **Share value with:** shares this account's balance with a shared dashboard ([details](#sharing-balances-with-a-shared-dashboard)).
+- **Same account as…:** merges two names for one account (for example a statement's "Hills Bank Checking" and bank sync's "Hills Bank"). The old name becomes an alias: transactions already filed under it join the merged account immediately, and future imports keep landing in the right place.
+- **Share value with:** shares this account's balance with a shared dashboard ([details](#sharing-balances-with-a-shared-dashboard)). This is a different kind of sharing from a login that can see a whole dashboard ([Logins and passwords](#logins-and-passwords)) — here only one account's name, type, owner and balance cross over, read-only, never its transactions.
 
 ### Rules
 In **Transactions → Rules**, click **+ New rule**.
@@ -417,7 +418,7 @@ On a **personal** dashboard, edit an account or asset and tick the shared dashbo
   - mark it **one-time** (left out of everyday spending) or a **transfer** (not counted),
   - **split** it across up to 4 categories,
   - **tag** it,
-  - **ignore** it (restore it later under *Ignored transactions*).
+  - **ignore** it: it stops counting anywhere but isn't deleted. Find it again under **Transactions → Ignored transactions** (shown with a count), where **Restore** brings it back. To ignore several at once, use **Select** in the transactions table ([details](#transactions-table)) and **Hide selected**.
 - **Transfer matching:** a payment out of checking or savings that arrives on a card or loan for the same amount within 5 days counts as one transfer, not spending.
 - **Receipt photos:** in a transaction's **Edit** window, **+ Add a receipt photo** opens the camera on a phone (or a file picker on a computer). Photos are shrunk to a sensible size, shown as thumbnails (tap to open full size), and marked 📎 in the transaction list. They're included in backup files.
 - **Receipt inbox:** under Transactions, **Snap a receipt** saves a photo or PDF before the transaction arrives. Check the vendor, date, total and tip, and say whether the total already includes the tip. A single matching expense within three days is attached automatically when the dashboard refreshes (including after a sync while it is open); otherwise use **Waiting for a transaction** to edit, attach or discard it.
