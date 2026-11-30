@@ -431,6 +431,12 @@
   // layout = { v: 1, tabs: { <tab>: { tiles?: [tileId], items?: [{ id, size }] } } }. A tab with no entry uses the defaults.
   // Reports (★ tabs) keep their own items; their tiles live on the report as r.tiles.
   let LAYOUT = (() => { const l = prefGet('layout', null); return l && l.tabs ? l : { v: 1, tabs: {} }; })();
+  // Tracks the persisted layout pref's own JSON, separately from LAYOUT itself: tabLay()
+  // below mutates LAYOUT in place as a local per-tab cache (unrelated to what's synced),
+  // so comparing against LAYOUT directly would see a "change" on every call once any tab
+  // has been viewed. This tracks only the synced value, to tell a real cross-device change
+  // from that local caching.
+  let layoutSnap = JSON.stringify(LAYOUT);
   let ARR = false; // Arrange mode on the current tab
   let laySaveT = null;
   const laySave = () => { clearTimeout(laySaveT); laySaveT = setTimeout(() => prefSet('layout', LAYOUT), 400); };
@@ -674,7 +680,7 @@
     try { drawTiles(); } catch {}
   };
   // a layout saved on another device arrives with the settings
-  const layoutSync = () => { if (ARR) return false; const l = prefGet('layout', null); const next = l && l.tabs ? l : { v: 1, tabs: {} }; if (JSON.stringify(next) === JSON.stringify(LAYOUT)) return false; LAYOUT = next; try { showGroup(curTab()); } catch {} return true; };
+  const layoutSync = () => { if (ARR) return false; const l = prefGet('layout', null); const next = l && l.tabs ? l : { v: 1, tabs: {} }; const snap = JSON.stringify(next); if (snap === layoutSnap) return false; layoutSnap = snap; LAYOUT = next; try { showGroup(curTab()); } catch {} return true; };
   window.__fdLayoutSync = layoutSync;
   showGroup(curTab());
   {
