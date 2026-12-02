@@ -504,3 +504,7 @@ window.FDI18n.add({
   'You’ve added {0} entries by hand under “Add income or an expense.” If these come from a bank account or credit card, importing a statement (or turning on automatic bank sync) can save the retyping.':
     'Agregaste {0} entradas a mano en “Agregar un ingreso o gasto.” Si vienen de una cuenta bancaria o tarjeta de crédito, importar un estado de cuenta (o activar la sincronización bancaria automática) puede ahorrarte volver a escribirlas.'
 });
+window.FDI18n.add({
+  'You’ve set “{0}” to {1} by hand more than once. Make a rule so it’s categorized automatically from now on?':
+    'Pusiste “{0}” en {1} a mano más de una vez. ¿Creamos una regla para que se categorice automáticamente de ahora en adelante?'
+});

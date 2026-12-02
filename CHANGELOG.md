@@ -9,6 +9,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
 - Settings: the main settings box for a dashboard now always shows first, above Business and Help & feedback, and its settings are grouped under labels (General, Display & layout, This phone, Other dashboards & server, Alerts, Categories & sections) instead of one long flat list
 - Needs attention: after you've typed in 10 or more income/expense entries by hand, a one-time tip points out that importing a statement or turning on bank sync can save the retyping
+- Transactions: click the vendor name, or anywhere else on a row, to open that transaction — no need to find the Edit button
+- Needs attention: once you've recategorized the same vendor to the same category by hand more than once, a one-time nudge offers to make a rule for it, pre-filled and ready to save
 
 ## Android 1.6.26
 - Everything's default section order now follows the tabs; customized layouts are kept

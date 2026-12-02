@@ -1440,7 +1440,10 @@
         if (t.source === 'Manual entry' && String(t.key).startsWith('m:')) { ig.disabled = true; try { const d = await db(); await d.doc('data/household/manual/' + String(t.key).slice(2)).delete(); } catch { ig.disabled = false; ig.textContent = 'Not deleted'; } return; }
         quickSave(t, { txKey: t.splitOf || t.key, ignored: true }, ig);
       });
-      c.append(b, ' ', ig); tr.append(c); el.append(tr);
+      c.append(b, ' ', ig); tr.append(c);
+      tr.classList.add('fd-click'); tr.title = 'Edit';
+      tr.addEventListener('click', (e) => { if (e.target.closest('button, a, input, select, label')) return; openEditor(t); });
+      el.append(tr);
     }
   });
 
@@ -2400,6 +2403,25 @@
     const inPer = new Set(period().map((m) => m.month));
     const unc = rows('txns').filter((t) => t.book === book() && t.category === 'Uncategorized' && inPer.has(t.month)).length;
     if (unc) out.push({ id: 'uncat', sig: String(unc), lvl: 'info', text: `${unc} transaction${unc === 1 ? '' : 's'} in this range need${unc === 1 ? 's' : ''} a category.`, go: 'needs' });
+    // one-time nudge: once the same vendor has been recategorized by hand to the same category at least twice, a rule would do that work instead
+    try {
+      const latest = {}; // txKey -> its newest edit that set a category
+      for (const e of rows('edits')) { if (!e.txKey || !e.category) continue; if (!latest[e.txKey] || String(e.createdAt) > String(latest[e.txKey].createdAt)) latest[e.txKey] = e; }
+      const counts = {}; // "vendor|category" (lowercased) -> { vendor, category, n }
+      for (const e of Object.values(latest)) {
+        const vendor = String(e.vendor || '').trim(), category = String(e.category || '').trim();
+        if (!vendor || !category || /^uncategorized$/i.test(category)) continue;
+        const k = vendor.toLowerCase() + '|' + category.toLowerCase();
+        (counts[k] = counts[k] || { vendor, category, n: 0 }).n++;
+      }
+      const ruledVendors = new Set();
+      for (const r of myRules()) for (const g of groupsOf(r)) for (const c of g) if (c.field === 'vendor' && c.value) ruledVendors.add(String(c.value).trim().toLowerCase());
+      Object.values(counts).filter((x) => x.n >= 2 && !ruledVendors.has(x.vendor.toLowerCase())).sort((a, b) => b.n - a.n).slice(0, 3)
+        .forEach((x) => { const k = x.vendor.toLowerCase() + '|' + x.category.toLowerCase();
+          out.push({ id: 'rulenudge:' + k, sig: 'v1', lvl: 'info',
+            text: TR('You’ve set “{0}” to {1} by hand more than once. Make a rule so it’s categorized automatically from now on?').replace('{0}', x.vendor).replace('{1}', x.category),
+            go: 'rulenudge:' + encodeURIComponent(x.vendor) + '|' + encodeURIComponent(x.category) }); });
+    } catch (e) {}
     for (const x of econAlerts()) out.push(x);
     for (const x of priceChanges()) out.push({ id: 'price:' + x.vendor, sig: x.date, lvl: x.diff > 0 ? 'warn' : 'info', text: x.year ? TR('{0} costs {1}% more than a year ago: {2} → {3}, about {4} more a year. Worth a call to ask for a better price, or cancelling?').replace('{0}', x.vendor).replace('{1}', x.pct).replace('{2}', money2(x.prev)).replace('{3}', money2(x.last)).replace('{4}', money0(x.extra)) : `${x.vendor} ${x.diff > 0 ? 'went up' : 'went down'}: ${money2(x.prev)} → ${money2(x.last)} on ${x.date}.`, go: 'subscriptions' });
     for (const r of subRemindersDue()) out.push({ id: 'subrem:' + r.vendor + ':' + r.date, sig: r.date, lvl: 'warn', text: TR(SUB_WHY[r.why] || SUB_WHY.review).replace('{0}', r.vendor) + ' ' + (r.date <= todayISO() ? TR('(today or earlier)') : TR('(on {0})').replace('{0}', r.date)) + (r.note ? ' · ' + r.note : ''), go: 'subscriptions' });
@@ -2440,6 +2462,13 @@
     if (where === 'dupes') { showGroup('tx'); dupOpen = true; dash.draw('dupReview'); setTimeout(() => document.querySelector('#fd-dupes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150); return; }
     if (where === 'biztax' || where === 'biztx') { showGroup('business'); setTimeout(() => document.querySelector(where === 'biztax' ? '#biz-tax' : '#biz-tx')?.scrollIntoView({ behavior: 'smooth' }), 100); return; }
     if (where === 'needs') { showGroup('tx'); q('fd-tneeds').forEach((c) => { c.checked = true; c.dispatchEvent(new Event('change')); }); setTimeout(() => document.querySelector('#transactions')?.scrollIntoView({ behavior: 'smooth' }), 100); return; }
+    if (String(where).startsWith('rulenudge:')) {
+      const [vEnc, cEnc] = String(where).slice('rulenudge:'.length).split('|');
+      rb = { id: null, groups: [[{ field: 'vendor', op: 'is', value: decodeURIComponent(vEnc || '') }]], sets: [['category', decodeURIComponent(cEnc || '')]] };
+      showGroup('tx'); dash.draw('ruleBuilder');
+      setTimeout(() => { const r = document.getElementById('rules'); if (r) r.open = true; document.querySelector('#rules')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+      return;
+    }
     const g = { import: 'import', accounts: 'accounts', subscriptions: 'expenses', tx: 'tx' }[where] || 'all';
     showGroup(g); setTimeout(() => document.querySelector('#' + (where === 'subscriptions' ? 'subscriptions' : where === 'accounts' ? 'accounts' : 'import'))?.scrollIntoView({ behavior: 'smooth' }), 100);
   };
@@ -2463,7 +2492,7 @@
       if (HDONE[it.id]) { confirmRow(r, it); el.append(r); continue; }
       const t = document.createElement('span'); t.textContent = (it.lvl === 'warn' ? '⚠ ' : '• ') + it.text;
       const acts = document.createElement('span'); acts.className = 'fd-hl-acts';
-      acts.append(rbtn(({ import: 'Import', accounts: 'Open', needs: 'Show', subscriptions: 'Show', feedback: 'Send feedback' }[it.go] || (String(it.go).startsWith('budgetcat:') ? 'Show' : '')) || 'Open', () => goTo(it.go)));
+      acts.append(rbtn(({ import: 'Import', accounts: 'Open', needs: 'Show', subscriptions: 'Show', feedback: 'Send feedback' }[it.go] || (String(it.go).startsWith('budgetcat:') ? 'Show' : String(it.go).startsWith('rulenudge:') ? 'Make a rule' : '')) || 'Open', () => goTo(it.go)));
       if (!document.body.classList.contains('fd-readonly')) { const x = rbtn('Dismiss', () => {
         if (!it.acct) { r.remove(); saveDis({ ...DIS, [it.id]: it.sig }); return; }
         HDONE[it.id] = true; confirmRow(r, it); saveDis({ ...DIS, [it.id]: it.sig }); }); // an account alert: offer to stop checking that account
