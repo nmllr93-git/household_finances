@@ -131,11 +131,16 @@ a { color: var(--series-1); }
 .fd-inl { width: 100%; min-width: 7em; font: inherit; padding: 2px 4px; }
 select.fd-inl { width: auto; margin-top: 2px; }
 .fd-nowrap { white-space: nowrap; }
-table[data-source="txns"] { table-layout: fixed; min-width: 720px; }
-table[data-source="txns"] th { resize: horizontal; overflow: hidden; }
+table[data-source="txns"] { table-layout: fixed; width: 100%; min-width: 480px; }
+table[data-source="txns"] th[data-col] { position: relative; overflow: hidden; }
 table[data-source="txns"] td { overflow: hidden; text-overflow: ellipsis; }
 table[data-source="txns"] .fd-inl { display: block; width: 100%; box-sizing: border-box; }
 table[data-source="txns"] select.fd-inl { margin-top: 4px; }
+/* drag the line between two column headers to resize; the rightmost shown column has no handle and stretches to fill whatever's left */
+.fd-colgrab { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 1; }
+.fd-colgrab:hover, .fd-colgrab:active { background: var(--color-accent, var(--color-fg-muted)); opacity: .35; }
+table[data-source="txns"] th.c-actions, table[data-source="txns"] td.c-actions { position: sticky; right: 0; background: var(--color-bg, var(--color-panel)); }
+table[data-source="txns"] tr.fd-click:hover td.c-actions, table[data-source="txns"] tr.is-sel td.c-actions { background: var(--color-panel); }
 .fd-cols summary { cursor: pointer; } .fd-cols[open] { flex-basis: 100%; } .fd-colrow { display: flex; align-items: center; gap: 4px; }
 #kpi-cash, #kpi-invest, #kpi-subs { cursor: pointer; } #kpi-subs:hover { border-color: var(--color-fg-muted); }
 .fd-more { margin: 6px 0 0; font-size: 12px; color: var(--color-fg-muted); } .fd-detail { margin-top: 12px; } .fd-detail .fd-row { justify-content: space-between; align-items: center; }
@@ -161,11 +166,11 @@ section.fd-collapsed > h2.fd-fold::before { content: '▸ '; } section.fd-collap
 .fd section, .fd-detail { container-type: inline-size; }
 .fd-split > * { container-type: inline-size; min-width: 0; }
 .fd-table td.fd-l { white-space: normal; overflow-wrap: anywhere; }
-table[data-source="txns"] { min-width: 0; }
 @container (max-width: 640px) {
   .fd-table th, .fd-table td { padding: 5px 4px; font-size: 13px; white-space: normal; }
   .fd-table td.fd-nowrap { white-space: nowrap; }
   table[data-source="txns"] { table-layout: auto; } table[data-source="txns"] th { width: auto !important; }
+  table[data-source="txns"] .fd-colgrab, table[data-source="txns"] th.c-actions, table[data-source="txns"] td.c-actions { position: static; } .fd-colgrab { display: none; }
   #accounts .fd-table tr > :nth-child(5), #accounts .fd-table tr > :nth-child(6) { display: none; }
   .fd-rb-lbl { min-width: 0; width: 100%; } .fd-rb-row input[type=text], .fd-rb-row input[type=number] { min-width: 0; flex: 1 1 9em; }
   .fd-rule { flex-wrap: wrap; }

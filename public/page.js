@@ -1226,11 +1226,35 @@
   });
   for (const id of ['fd-tedit', 'fd-tneeds']) q(id).forEach((c) => { if (id in TP) c.checked = !!TP[id]; c.addEventListener('change', () => { TP[id] = c.checked; tpSave(); }); });
   q('fd-ttype').forEach((c) => { if (TP['fd-ttype'] != null) c.value = TP['fd-ttype']; c.addEventListener('change', () => { TP['fd-ttype'] = c.value; tpSave(); }); });
-  const COLS = { date: { label: 'Date', w: 96 }, vendor: { label: 'Vendor', l: 1 }, description: { label: 'Description', l: 1 }, category: { label: 'Category', l: 1 },
-    type: { label: 'Counts as', l: 1, w: 120 }, amount: { label: 'Amount', w: 110 }, source: { label: 'Account', l: 1 }, tags: { label: 'Tags', l: 1 } };
+  const COLS = { date: { label: 'Date', w: 96 }, vendor: { label: 'Vendor', l: 1, w: 180 }, description: { label: 'Description', l: 1, w: 220 }, category: { label: 'Category', l: 1, w: 150 },
+    type: { label: 'Counts as', l: 1, w: 120 }, amount: { label: 'Amount', w: 110 }, source: { label: 'Account', l: 1, w: 150 }, tags: { label: 'Tags', l: 1, w: 140 } };
   const DEF = ['date', 'vendor', 'category', 'amount', 'source'];
   const cols = () => { const c = (Array.isArray(TP.cols) ? TP.cols : DEF).filter((k) => COLS[k]); return c.length ? c : DEF; };
-  let ro = null;
+  // Drag a column's right border to resize it. The last visible column has no handle of its own and
+  // is never given an explicit width (left `auto`): it's the one column that stretches or shrinks to
+  // absorb whatever space the others don't use, so the table always fills its container, never more.
+  const MIN_COL_W = 56;
+  const startColResize = (e, th, key) => {
+    e.preventDefault();
+    const tr = th.parentElement, table = th.closest('table');
+    const ths = [...tr.querySelectorAll('th[data-col]')];
+    const idx = ths.indexOf(th);
+    if (idx < 0 || idx === ths.length - 1) return; // last column: nothing to drag, it's flexible
+    const startX = e.clientX, startW = th.getBoundingClientRect().width;
+    const beforeW = ths.slice(0, idx).reduce((s, t) => s + t.getBoundingClientRect().width, 0);
+    const afterFixedW = ths.slice(idx + 1, ths.length - 1).reduce((s, t) => s + t.getBoundingClientRect().width, 0);
+    const actionsEl = tr.lastElementChild, actionsW = actionsEl ? actionsEl.getBoundingClientRect().width : 140;
+    const move = (ev) => {
+      const maxW = Math.max(MIN_COL_W, table.clientWidth - beforeW - afterFixedW - actionsW - MIN_COL_W);
+      const w = Math.min(maxW, Math.max(MIN_COL_W, startW + (ev.clientX - startX)));
+      th.style.width = Math.round(w) + 'px';
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+      TP.cw = TP.cw || {}; TP.cw[key] = Math.round(th.getBoundingClientRect().width); tpSave();
+    };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  };
   // ---- select several transactions and change them together ----
   let BULKMSG = ''; const SEL = new Set(); const selOn = () => !!(document.querySelector('#fd-tsel') || {}).checked;
   q('fd-tsel').forEach((c) => c.addEventListener('change', () => { if (!c.checked) SEL.clear(); dash.draw('txHead'); dash.draw('txRows'); dash.draw('txBulk'); }));
@@ -1270,19 +1294,20 @@
     if (selOn()) { const th = document.createElement('th'); th.className = 'fd-selcol'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', 'Select all shown');
       const shown = () => txMatches().slice(0, tLimit).filter((t) => !t.splitOf); cb.checked = shown().length > 0 && shown().every((t) => SEL.has(t.key));
       cb.addEventListener('change', () => { shown().forEach((t) => (cb.checked ? SEL.add(t.key) : SEL.delete(t.key))); dash.draw('txRows'); dash.draw('txBulk'); }); th.append(cb); tr.append(th); }
-    for (const k of cols()) {
+    const shown = cols();
+    shown.forEach((k, i) => {
       const th = document.createElement('th'); th.dataset.field = k; th.dataset.col = k; th.textContent = COLS[k].label;
       th.className = (COLS[k].l ? 'fd-l ' : '') + 'c-' + k;
-      const w = (TP.cw || {})[k] || COLS[k].w; if (w) th.style.width = w + 'px';
+      const isLast = i === shown.length - 1;
+      if (!isLast) { // the last shown column stays flexible so the table always fills its container
+        const w = (TP.cw || {})[k] || COLS[k].w || 140; th.style.width = Math.round(w) + 'px';
+        const grip = document.createElement('span'); grip.className = 'fd-colgrab'; grip.setAttribute('aria-hidden', 'true');
+        grip.addEventListener('pointerdown', (e) => startColResize(e, th, k));
+        th.append(grip);
+      }
       tr.append(th);
-    }
-    const last = document.createElement('th'); last.style.width = '140px'; tr.append(last);
-    if ('ResizeObserver' in window) {
-      if (ro) ro.disconnect();
-      let ready = false; setTimeout(() => { ready = true; }, 800);
-      ro = new ResizeObserver(() => { if (!ready) return; TP.cw = TP.cw || {}; tr.querySelectorAll('th[data-col]').forEach((th) => { TP.cw[th.dataset.col] = Math.round(th.getBoundingClientRect().width); }); tpSave(); });
-      tr.querySelectorAll('th[data-col]').forEach((th) => ro.observe(th));
-    }
+    });
+    const last = document.createElement('th'); last.className = 'c-actions'; last.style.width = '140px'; tr.append(last);
   });
   (() => {
     const btn = document.getElementById('fd-colbtn'), pan = document.getElementById('fd-colpanel');
