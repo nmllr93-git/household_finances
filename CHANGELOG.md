@@ -3,8 +3,16 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
-## Unreleased
+## Android 1.6.27
 - Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists
+- Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit
+- Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
+- Settings: the main settings box for a dashboard now always shows first, above Business and Help & feedback, and its settings are grouped under labels (General, Display & layout, This phone, Other dashboards & server, Alerts, Categories & sections) instead of one long flat list
+- Needs attention: after you've typed in 10 or more income/expense entries by hand, a one-time tip points out that importing a statement or turning on bank sync can save the retyping
+- Transactions: click the vendor name, or anywhere else on a row, to open that transaction — no need to find the Edit button
+- Needs attention: once you've recategorized the same vendor to the same category by hand more than once, a one-time nudge offers to make a rule for it, pre-filled and ready to save
+
+## Desktop 1.0.44
 - Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit
 - Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
 - Settings: the main settings box for a dashboard now always shows first, above Business and Help & feedback, and its settings are grouped under labels (General, Display & layout, This phone, Other dashboards & server, Alerts, Categories & sections) instead of one long flat list
