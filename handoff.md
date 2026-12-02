@@ -49,7 +49,7 @@ Status as of 2026-12-01:
 Do this only when the user says to release. Read the Unreleased changelog first and ask the Apple question.
 
 1. Bump versions: `package.json` and `desktop/package.json` (Desktop), `mobile/package.json` (Android). Rename `## Unreleased` to `## Android x.y.z` and/or `## Desktop x.y.z` with the same bullets under each.
-2. Bump `CACHE` in `public/sw.js` whenever `public/` assets changed. The current cache is `hf-v166`.
+2. Bump `CACHE` in `public/sw.js` whenever `public/` assets changed. The current cache is `hf-v167`.
 3. Run `npm test` (must show `# fail 0`).
 4. Commit, `git push origin main`, then **`git push origin main:release`**. That starts the Android, Desktop (Windows/Linux), Docker and release-notes workflows and publishes to the public releases repo.
 5. Mac: `gh workflow run "Desktop release" --ref main -f mac_publish=true`. Run it after the release exists to avoid a collision.
