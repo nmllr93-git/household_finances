@@ -6,6 +6,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Unreleased
 - Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists
 - Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit
+- Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
 
 ## Android 1.6.26
 - Everything's default section order now follows the tabs; customized layouts are kept

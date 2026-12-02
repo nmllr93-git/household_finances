@@ -5285,7 +5285,12 @@
       if (seq !== captureSeq) return;
       if (window.HF.state.bookId !== id) { capture = null; return; }
       if (parsed) {
-        inboxForm.elements.vendor.value = parsed.vendor || '';
+        let vendorGuess = parsed.vendor || '';
+        if (vendorGuess && window.FDReceipt.suggestVendor) {
+          const known = rows('all_txns').filter((t) => t.book === id && t.vendor).map((t) => t.vendor);
+          vendorGuess = window.FDReceipt.suggestVendor(vendorGuess, known);
+        }
+        inboxForm.elements.vendor.value = vendorGuess;
         inboxForm.elements.date.value = parsed.date || '';
         inboxForm.elements.total.value = parsed.total == null ? '' : parsed.total.toFixed(2);
         inboxForm.elements.tip.value = parsed.tip == null ? '' : parsed.tip.toFixed(2);

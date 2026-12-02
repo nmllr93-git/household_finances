@@ -67,6 +67,47 @@
     return { text: String(text || ''), vendor: findVendor(lines), date: findDate(text), total: findTotal(lines), tip: findTip(lines) };
   }
 
+  // Text recognition doesn't know store names, so a logo or stylized font can come out garbled ("Ilvee" for
+  // "Hy-Vee"). It does usually get a few letters right, though, so check the raw guess against vendor names
+  // already seen in this book's own transactions (clean, short names, not full bank-statement text) and prefer
+  // a close single match. Only ever a suggestion for the editable field, never applied silently.
+  const squash = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  function levenshtein(a, b) {
+    if (!a.length) return b.length; if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j - 1], prev[j], cur[j - 1]);
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function longestCommonSubstring(a, b) {
+    let best = 0, prevRow = new Array(b.length + 1).fill(0);
+    for (let i = 1; i <= a.length; i++) {
+      const row = new Array(b.length + 1).fill(0);
+      for (let j = 1; j <= b.length; j++) { if (a[i - 1] === b[j - 1]) { row[j] = prevRow[j - 1] + 1; if (row[j] > best) best = row[j]; } }
+      prevRow = row;
+    }
+    return best;
+  }
+  function suggestVendor(raw, knownVendors) {
+    const r = squash(raw);
+    if (r.length < 4) return raw;
+    let best = null, bestD = Infinity, tie = false; const seen = new Set();
+    for (const name of knownVendors || []) {
+      const n = squash(name);
+      if (!n || n === r || n.length < 4 || seen.has(n)) continue;
+      seen.add(n);
+      if (Math.abs(n.length - r.length) > 3) continue; // too different in length for a plausible misread
+      if (longestCommonSubstring(r, n) < 3) continue; // needs a real anchor in common, not just similar length
+      const d = levenshtein(r, n);
+      if (d > Math.max(2, Math.floor(Math.max(r.length, n.length) / 3))) continue;
+      if (d < bestD) { bestD = d; best = name; tie = false; } else if (d === bestD) tie = true; // two equally-close known vendors: don't guess
+    }
+    return best && !tie ? best : raw;
+  }
+
   // the phone's own text recognition: the app plugin (phone-only mode), or the Android app's bridge (pages from your computer)
   let ocrP = null;
   const plugin = () => { const C = root.Capacitor; if (!C) return null; if (C.Plugins && C.Plugins.Ocr) return C.Plugins.Ocr;
@@ -118,6 +159,6 @@
     const at = Date.parse(receipt.createdAt || receipt.date || '');
     return Number.isFinite(at) && now - at >= 14 * 864e5;
   };
-  const FDReceipt = { available: () => !!(plugin() || bridge()), read, readPdf, parse, matches, isAged };
+  const FDReceipt = { available: () => !!(plugin() || bridge()), read, readPdf, parse, matches, isAged, suggestVendor };
   if (typeof module !== 'undefined' && module.exports) module.exports = FDReceipt; else root.FDReceipt = FDReceipt;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,6 +8,19 @@ test('grocery receipt: TOTAL line wins over subtotal and tax', () => {
   const r = R.parse('HY-VEE\n1720 WATERFRONT DR\n(319) 555-0100\nMILK 3.49\nSUBTOTAL 4.78\nTAX 0.29\nTOTAL 5.07\nVISA ****1234 5.07\n11/22/26 14:03');
   assert.equal(r.vendor, 'Hy-Vee'); assert.equal(r.date, '2026-11-22'); assert.equal(r.total, 5.07);
 });
+test('vendor OCR correction: a garbled read close to one known vendor is corrected', () => {
+  const known = ['Hy-Vee', 'Target', 'Starbucks', 'Kroger', 'Chipotle'];
+  assert.equal(R.suggestVendor('Ilvee', known), 'Hy-Vee');
+  assert.equal(R.suggestVendor('Targe7', known), 'Target');
+});
+test('vendor OCR correction: leaves it alone when nothing close, already exact, or two known vendors tie', () => {
+  const known = ['Hy-Vee', 'Target', 'Starbucks'];
+  assert.equal(R.suggestVendor('Completely Unrelated Shop', known), 'Completely Unrelated Shop');
+  assert.equal(R.suggestVendor('Target', known), 'Target');
+  assert.equal(R.suggestVendor('Hy-Vee', known), 'Hy-Vee');
+  // "Abcde" is equally one edit away from both 5-letter names below: don't guess which one
+  assert.equal(R.suggestVendor('Abcde', ['Abcdf', 'Abcdg']), 'Abcde');
+});
 test('total printed on the next line, named month date', () => {
   const r = R.parse('Corner Cafe\nOrder #42\nLatte 5.50\nSubtotal 8.75\nTip 2.00\nTotal\n$10.75\nNov 3, 2026 8:15 AM');
   assert.equal(r.vendor, 'Corner Cafe'); assert.equal(r.date, '2026-11-03'); assert.equal(r.total, 10.75);
