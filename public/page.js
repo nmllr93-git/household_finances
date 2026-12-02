@@ -4461,12 +4461,14 @@
       const c = document.createElement('div'); c.className = 'fd-setctl'; c.append(node); if (note) { const n = document.createElement('p'); n.className = 'fd-note fd-setnote'; n.textContent = note; c.append(n); } r.append(l, c); box.append(r); return r; };
     const sel = (opts, val, on) => { const x = document.createElement('select'); x.className = 'dash-select'; opts.forEach(([v, t]) => x.append(new Option(t, v))); x.value = val; x.addEventListener('change', () => on(x.value)); return x; };
     box.append(rhead(`Settings for the ${book()} dashboard`));
+    box.append(rhead('General'));
     if (prefGet('gsDismissed', false)) row('Getting started list', rbtn('Show it again', () => { prefSet('gsDismissed', false).then(() => { try { localStorage.removeItem('fd-gs-hide-' + book()); } catch (e) {} dash.draw('gettingStarted'); dash.draw('settingsView'); }); }));
     if (window.FDApp && FDApp.checkUpdates) { const w = document.createElement('span'); w.className = 'fd-updrow'; const v = document.createElement('span'); v.className = 'fd-zero';
       FDApp.version?.().then((x) => { v.textContent = 'Version ' + x; }).catch(() => {});
       w.append(rbtn('Check for updates', () => FDApp.checkUpdates()), v); row('Desktop app', w, 'Checks automatically when the app starts and once a day. This only updates the app on this computer.'); }
     else if (window.FDApp && FDApp.desktop) row('Desktop app', phMsg('To check for updates, use the Larenest icon in the taskbar tray (or the Help menu) → Check for updates. Newer versions also have a button here.'));
     if (window.FDI18n) row('Language', sel(Object.entries(FDI18n.langs), FDI18n.lang, (v) => FDI18n.set(v)), FDI18n.lang === 'es' ? 'Spanish is in beta: a few screens are still in English. Tell us what reads oddly with Send feedback.' : 'For this device. Amounts and dates stay in US format.');
+    box.append(rhead('Display & layout'));
     row('Dashboard type', sel([['personal', 'Personal (one person)'], ['shared', 'Shared (two or more people)']], s.type, (v) => { s.type = v; dash.draw('settingsView'); }));
     if (s.type === 'shared') {
       const w = document.createElement('div'); w.className = 'fd-people';
@@ -4486,6 +4488,16 @@
     { const w = document.createElement('div'); w.className = 'fd-vtog'; [[false, 'Full'], [true, 'Simple']].forEach(([v, lab]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.className = SIMPLE === v ? 'is-on' : '';
         b.addEventListener('click', () => { SIMPLE = v; try { localStorage.setItem('fd-simple', v ? '1' : '0'); } catch {} w.querySelectorAll('button').forEach((x) => x.classList.toggle('is-on', x === b)); showGroup(NP.group || 'all'); }); w.append(b); });
       row('View', w, 'Simple hides Markets, Planning, Year in review and the deeper spending and investment sections. This device only.'); }
+    const chk = (label, on, set) => { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => set(i.checked)); l.append(i, ' ' + label); return l; };
+    const tw = document.createElement('div'); tw.className = 'fd-chkgrid';
+    TILES.forEach(([id, lab]) => tw.append(chk(lab, !(s.hideTiles || []).includes(id), (on) => { const h = new Set(s.hideTiles || []); if (on) h.delete(id); else h.add(id); s.hideTiles = [...h]; })));
+    row('Top row tiles', tw);
+    row('Amounts', chk('Hide cents (show $1,234 instead of $1,234.56)', !!s.noCents, (v) => { s.noCents = v; }));
+    row('Calendar weeks start on', sel([['mon', 'Monday'], ['sun', 'Sunday']], s.weekStart, (v) => { s.weekStart = v; }));
+    { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = document.body.classList.contains('fd-brand');
+      i.addEventListener('change', () => { document.body.classList.toggle('fd-brand', i.checked); try { localStorage.setItem('fd-brand', i.checked ? '1' : '0'); } catch {} });
+      l.append(i, ' Show the Larenest logo and colors (this device only)'); row('Larenest look', l); }
+    if (widgetApi() || (window.LarenestWidgetNative && window.LarenestWidgetNative.alertsAllowed)) box.append(rhead('This phone'));
     if (widgetApi()) { const w = document.createElement('div'); const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = wHide();
       const stt = document.createElement('div'); stt.className = 'fd-zero';
       const run = async () => { stt.textContent = 'Updating the widget…'; const ok = await pushWidget(true); stt.textContent = ok ? '✓ Widget updated with this dashboard.' : !widgetApi() ? 'The widget can’t be reached from here. Update the Larenest phone app to the newest version.' : st('budget_totals', 'subs') !== 'ok' ? 'Still loading this dashboard; try again in a moment.' : 'Couldn’t update the widget: ' + wState; };
@@ -4513,9 +4525,7 @@
       const save = () => { try { localStorage.setItem('fd-movers', JSON.stringify({ min: Number(sel.value), lev: cb.checked })); } catch {} pushWidget(true); };
       sel.addEventListener('change', save); cb.addEventListener('change', save); r.append(sel, l);
       w.append(r, phMsg('For the Market movers widget. Penny stocks and 2×/3× ETFs swing wildly and crowd out names you’d recognize, so they’re hidden by default.')); row('Market movers widget', w); }
-    { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = document.body.classList.contains('fd-brand');
-      i.addEventListener('change', () => { document.body.classList.toggle('fd-brand', i.checked); try { localStorage.setItem('fd-brand', i.checked ? '1' : '0'); } catch {} });
-      l.append(i, ' Show the Larenest logo and colors (this device only)'); row('Larenest look', l); }
+    if (((window.FD_BOOKS || []).filter((b) => b.id !== window.HF.state.bookId).length && !document.body.classList.contains('fd-readonly')) || document.querySelector('.fd-account .fd-switch')) box.append(rhead('Other dashboards & server'));
     { const others = (window.FD_BOOKS || []).filter((b) => b.id !== window.HF.state.bookId);
       if (others.length && !document.body.classList.contains('fd-readonly')) {
         const w = document.createElement('div'); const ts = document.createElement('select'); ts.className = 'dash-select'; others.forEach((b) => ts.append(new Option(b.name, b.id))); ts.setAttribute('translate', 'no');
@@ -4538,12 +4548,7 @@
         row('Copy settings to another dashboard', w, 'Copies the layout (sections and their order), chart colors, custom reports, top-row tiles and display choices. Data, budgets, accounts and the people in a shared dashboard aren’t copied.'); } }
     { const sw = document.querySelector('.fd-account .fd-switch'); // only inside the desktop or phone app
       if (sw) row('Server', rbtn('Switch server…', () => sw.click(), false), 'Connect this app to a different computer, or use it on this phone only.'); }
-    row('Calendar weeks start on', sel([['mon', 'Monday'], ['sun', 'Sunday']], s.weekStart, (v) => { s.weekStart = v; }));
-    const chk = (label, on, set) => { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => set(i.checked)); l.append(i, ' ' + label); return l; };
-    const tw = document.createElement('div'); tw.className = 'fd-chkgrid';
-    TILES.forEach(([id, lab]) => tw.append(chk(lab, !(s.hideTiles || []).includes(id), (on) => { const h = new Set(s.hideTiles || []); if (on) h.delete(id); else h.add(id); s.hideTiles = [...h]; })));
-    row('Top row tiles', tw);
-    row('Amounts', chk('Hide cents (show $1,234 instead of $1,234.56)', !!s.noCents, (v) => { s.noCents = v; }));
+    box.append(rhead('Alerts'));
     row('Pending charges', chk('Show charges the bank hasn’t posted yet (from bank sync)', !s.hidePending, (v) => { s.hidePending = !v; }), 'Pending charges are never counted in budgets or totals either way; this only hides the Pending list in Transactions and the pending note on accounts.');
     { const tc = { pct: 30, min: 2, ...(s.tipCheck || {}) }; const w = document.createElement('div'); w.className = 'fd-setinline';
       const on = chk('Flag a charge when it posts at least', !tc.off, (v) => { s.tipCheck = { ...tc, ...(s.tipCheck || {}), off: !v }; });
@@ -4557,6 +4562,7 @@
       const t = document.createElement('span'); t.textContent = TR('% ahead of its usual month');
       w.append(on, i, t);
       row('Spending pace alerts', w, 'Compares this month so far with the same point in your last 3 months, in Needs attention, at most once a week per category. Only categories you spend $50 or more on in a usual month, and only when it’s $50 or more ahead.'); }
+    box.append(rhead('Categories & sections'));
     { const det = document.createElement('details'); det.className = 'fd-showset'; const sm = document.createElement('summary'); sm.textContent = 'Sections & details to show (untick to hide)'; det.append(sm);
       const NAMES = { overview: 'Overview', accounts: 'Accounts', expenses: 'Expenses', budget: 'Budget', markets: 'Markets', review: 'Year in review' };
       const seen = new Set();
@@ -4601,6 +4607,8 @@
     }, false);
     const resetC = rbtn('Reset all chart colors', async () => { COLORS = {}; await prefSet('colors', {}); redrawAll(); msg.className = 'fd-note'; msg.textContent = 'Chart colors reset.'; });
     const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, resetC); box.append(bar, msg);
+    const tip = document.createElement('p'); tip.className = 'fd-note'; tip.textContent = 'Tip: the ⚙ on any chart changes that chart’s colors. Settings, colors and custom reports are saved on the server, so they follow you to every device.'; box.append(tip);
+    el.append(box); // this box always goes first in "This dashboard", before Business/Help & feedback/etc. below
     apiBox(el);
     phoneBox(el).catch(() => {});
     emailBox(el).catch(() => {});
@@ -4679,8 +4687,6 @@
       drawHealth();
       el.append(bk);
     }
-    const tip = document.createElement('p'); tip.className = 'fd-note'; tip.textContent = 'Tip: the ⚙ on any chart changes that chart’s colors. Settings, colors and custom reports are saved on the server, so they follow you to every device.'; box.append(tip);
-    el.append(box);
   });
 
   // ---- shared costs: who paid what vs. the agreed split ----
