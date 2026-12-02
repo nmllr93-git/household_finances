@@ -2394,6 +2394,9 @@
         else if (d <= 60) out.push({ id: 'rate:' + a.key, sig: a.rateEnds, lvl: 'warn', text: `${a.name}: rate changes in ${d} day${d === 1 ? '' : 's'} (${a.rateEnds}).`, go: 'accounts' });
       }
     }
+    // one-time tip: once enough entries have been typed in by hand, it's worth knowing a statement import (or bank sync) could do that work instead
+    try { const mc = rows('manual').filter((x) => x.book === book()).length;
+      if (mc >= 10) out.push({ id: 'manualimport', sig: 'v1', lvl: 'info', text: TR('You’ve added {0} entries by hand under “Add income or an expense.” If these come from a bank account or credit card, importing a statement (or turning on automatic bank sync) can save the retyping.').replace('{0}', mc), go: 'import' }); } catch (e) {}
     const inPer = new Set(period().map((m) => m.month));
     const unc = rows('txns').filter((t) => t.book === book() && t.category === 'Uncategorized' && inPer.has(t.month)).length;
     if (unc) out.push({ id: 'uncat', sig: String(unc), lvl: 'info', text: `${unc} transaction${unc === 1 ? '' : 's'} in this range need${unc === 1 ? 's' : ''} a category.`, go: 'needs' });

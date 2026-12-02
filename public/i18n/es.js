@@ -500,3 +500,7 @@ window.FDI18n.add({
   'Enter the receipt details by hand.': 'Ingresa los datos del recibo a mano.', 'Could not open the receipt:': 'No se pudo abrir el recibo:', 'Choose the receipt again for this dashboard.': 'Vuelve a elegir el recibo para este tablero.',
   'The receipt file was not saved.': 'No se guardó el archivo del recibo.', 'Receipt saved.': 'Recibo guardado.', 'Not saved:': 'No se guardó:', 'Not removed:': 'No se eliminó:', 'Photo not found': 'No se encontró la foto'
 });
+window.FDI18n.add({
+  'You’ve added {0} entries by hand under “Add income or an expense.” If these come from a bank account or credit card, importing a statement (or turning on automatic bank sync) can save the retyping.':
+    'Agregaste {0} entradas a mano en “Agregar un ingreso o gasto.” Si vienen de una cuenta bancaria o tarjeta de crédito, importar un estado de cuenta (o activar la sincronización bancaria automática) puede ahorrarte volver a escribirlas.'
+});
