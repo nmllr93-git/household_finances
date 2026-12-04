@@ -6,6 +6,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Unreleased
 - Android/iPhone: opening a transaction to edit it now adds a step the phone's back button understands — pressing back closes the editor and returns you to the transaction list, instead of leaving the app
 - Transactions: on phones, the list no longer needs a sideways scroll to see the amount, category or Edit/Ignore buttons — everything now fits the screen width
+- Accounts: editing an account now shows just the basics (name, type, rate, owner) with everything else — notes, sharing, merging duplicates, closing an account — tucked behind a "More options" disclosure, so a quick edit isn't a wall of fields
+- Simple view is now actually simpler, not just Full with some tabs removed: the account and transaction editors drop their advanced fields (merging, sharing, splitting a purchase, assigning to a business, making a rule), the customization tools (Arrange, + Report, Columns, Merge categories, Rules) are hidden, and Everything shows your accounts, budget and transactions first instead of Full's leftover order
 
 ## Android 1.6.27
 - Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists

@@ -469,7 +469,7 @@
         <label class="fd-field fd-bizonly">Tax line (Schedule C)<select class="dash-select" name="schedC"></select></label>
       </div>
       <div data-draw="txReceipt" data-source="receipts"></div>
-      <label class="fd-check"><input type="checkbox" name="split"> Split across categories</label>
+      <label class="fd-check" id="fd-tx-split-row"><input type="checkbox" name="split"> Split across categories</label>
       <div id="fd-splits" hidden>
         <div class="fd-row"><label class="fd-field">Category<input type="text" name="sc1" list="fd-cats"></label><label class="fd-field fd-narrow">Amount<input type="number" step="0.01" name="sa1"></label></div>
         <div class="fd-row"><label class="fd-field">Category<input type="text" name="sc2" list="fd-cats"></label><label class="fd-field fd-narrow">Amount<input type="number" step="0.01" name="sa2"></label></div>
@@ -477,7 +477,7 @@
         <div class="fd-row"><label class="fd-field">Category<input type="text" name="sc4" list="fd-cats"></label><label class="fd-field fd-narrow">Amount<input type="number" step="0.01" name="sa4"></label></div>
         <p class="fd-note" data-draw="splitLeft"></p>
       </div>
-      <div class="fd-row">
+      <div class="fd-row" id="fd-tx-rule-row">
         <label class="fd-check"><input type="checkbox" name="makeRule"> Do this for every transaction whose description contains</label>
         <label class="fd-field"><span class="fd-sr">Text to match</span><input type="text" name="match"></label>
       </div>

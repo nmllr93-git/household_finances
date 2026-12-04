@@ -300,7 +300,17 @@
   const SIMPLE_HIDE = new Set(['unusual', 'top-vendors', 'big', 'tags', 'dow', 'vendors', 'holdings', 'deposits', 'investments', 'forecast', 'planner', 'projection', 'taxes', 'markets', 'economy', 'review']);
   const SIMPLE_GROUPS = new Set(['planning', 'markets', 'review']);
   let SIMPLE = (() => { try { return localStorage.getItem('fd-simple') === '1'; } catch { return false; } })();
-  const simpleNav = () => document.querySelectorAll('.fd-navb').forEach((b) => { if (SIMPLE_GROUPS.has(b.dataset.group)) b.hidden = SIMPLE; });
+  // Simple view also drops the power-user chrome around what's left: making/renaming custom report
+  // tabs, dragging/resizing tiles, picking which transaction columns show, merging category names,
+  // and the Rules builder — none of that is needed just to look at and edit your own transactions.
+  const simpleNav = () => {
+    document.querySelectorAll('.fd-navb').forEach((b) => { if (SIMPLE_GROUPS.has(b.dataset.group)) b.hidden = SIMPLE; });
+    document.querySelectorAll('.fd-navr:not([data-group])').forEach((b) => { b.hidden = SIMPLE; }); // "+ Report": existing custom reports stay visible, only making new ones is hidden
+    q('fd-colbtn').forEach((b) => { b.hidden = SIMPLE; });
+    q('fd-rulesbtn').forEach((b) => { b.hidden = SIMPLE; });
+    document.querySelectorAll('[data-go-merge]').forEach((b) => { b.hidden = SIMPLE; });
+    q('rules').forEach((d) => { d.hidden = SIMPLE; });
+  };
   const NP = (() => { try { return JSON.parse(localStorage.getItem('fd-nav') || '{}') || {}; } catch { return {}; } })();
   const npSave = () => { try { localStorage.setItem('fd-nav', JSON.stringify(NP)); } catch {} };
   let scrollGroup = null, markPhoneNav = () => {};
@@ -412,7 +422,7 @@
     const nav = document.getElementById('fd-nav'); nav.querySelectorAll('.fd-navr').forEach((b) => b.remove());
     const before = nav.querySelector('[data-group=import]');
     REPS.forEach((r, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fd-navb fd-navr'; b.dataset.group = 'rep:' + i; b.textContent = '★ ' + r.name; b.addEventListener('click', () => showGroup('rep:' + i)); nav.insertBefore(b, before); });
-    const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'fd-navb fd-navr'; nb.textContent = '+ Report'; nb.title = 'Make your own report tab';
+    const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'fd-navb fd-navr'; nb.textContent = '+ Report'; nb.title = 'Make your own report tab'; nb.hidden = SIMPLE;
     nb.addEventListener('click', () => { REPS.push({ name: 'My report' + (REPS.length ? ' ' + (REPS.length + 1) : ''), items: [] }); repSave(); repEdit = true; navReports(); showGroup('rep:' + (REPS.length - 1)); });
     nav.insertBefore(nb, before);
   };
@@ -610,6 +620,11 @@
     ['forecast', 'F'], ['planner', 'F'], ['projection', 'F'], ['taxes', 'F'], ['markets', 'F'], ['economy', 'F'], ['review', 'F'],
     ['biz-summary', 'F'], ['biz-tx', 'F'], ['biz-mark', 'F'], ['biz-tax', 'F'], ['biz-miles', 'F'], ['import', 'F'], ['settings', 'F']
   ];
+  // Simple view's own Everything order: what a casual user needs first (health, accounts, budget,
+  // transactions), rather than Full's order with the hidden (SIMPLE_HIDE) sections just skipped —
+  // same ids minus anything SIMPLE_HIDE already drops, deliberately reordered rather than inherited.
+  const DEFAULT_ALL_SIMPLE = ['health', 'accounts', 'budget', 'transactions', 'cashflow', 'categories', 'subscriptions',
+    'bills', 'goals', 'networth', 'assets', 'mortgage', 'split', 'sharedin', 'biz-summary', 'biz-tx', 'biz-mark', 'biz-tax', 'biz-miles', 'import', 'settings'];
   const docOrder = (ids) => ids.slice().sort((a, b) => { const x = q(a)[0], y = q(b)[0]; if (!x || !y) return 0; return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
   const visibleIds = (g) => (g === 'all' ? ALL : GROUPS[g] || []).filter((id) => !HIDESEC.has(id) && !(SIMPLE && SIMPLE_HIDE.has(id)) && !(id === 'split' && SET().type !== 'shared') && q(id)[0]);
   // Start from what the tab looks like now: measured widths on a wide screen, otherwise half width for paired sections.
@@ -673,9 +688,11 @@
       NP.group = g; ALL.forEach((id) => q(id).forEach((s) => { s.hidden = true; })); repBox.hidden = false; drawTabGrid(g);
     } else if (g === 'all') {
       leaveGrid(); prevShow(g); repBox.hidden = false;
-      drawTabGrid(g, DEFAULT_ALL.map(([id, size]) => ({ id, size })));
+      const sizeOf = (id) => (DEFAULT_ALL.find(([x]) => x === id) || [, 'F'])[1];
+      const order = SIMPLE ? DEFAULT_ALL_SIMPLE.filter((id) => DEFAULT_ALL.some(([x]) => x === id)) : DEFAULT_ALL.map(([id]) => id);
+      drawTabGrid(g, order.map((id) => ({ id, size: sizeOf(id) })));
     } else { leaveGrid(); repBar.hidden = false; prevShow(g); repBox.hidden = true; }
-    const ab = arrBtn(); if (ab) { ab.classList.toggle('is-on', ARR); ab.textContent = ARR ? '✓ Done arranging' : '✎ Arrange'; ab.hidden = g === 'settings' || g === 'import' || document.body.classList.contains('fd-readonly'); }
+    const ab = arrBtn(); if (ab) { ab.classList.toggle('is-on', ARR); ab.textContent = ARR ? '✓ Done arranging' : '✎ Arrange'; ab.hidden = g === 'settings' || g === 'import' || document.body.classList.contains('fd-readonly') || SIMPLE; }
     document.body.classList.toggle('fd-arranging', ARR);
     try { drawTiles(); } catch {}
   };
@@ -1484,6 +1501,12 @@
     f.elements.makeRule.checked = false;
     f.elements.match.value = String(t.description || '').replace(/[#*].*$/, '').replace(/\d{3,}.*$/, '').trim().slice(0, 30);
     q('fd-splits').forEach((d) => { d.hidden = !f.elements.split.checked; });
+    // Simple view: tuck away the advanced features (splitting, rule-making, business) a casual user
+    // likely never touches — but never hide a control the current transaction is already using, so
+    // editing something split (or already assigned to a business) in Simple mode doesn't hide why.
+    q('fd-tx-split-row').forEach((r) => { r.hidden = SIMPLE && base.length <= 1; });
+    q('fd-tx-rule-row').forEach((r) => { r.hidden = !!SIMPLE; });
+    if (SIMPLE && !t.biz) { const bizRow = f.querySelector('.fd-bizrow'); if (bizRow) bizRow.hidden = true; }
     q('fd-tx-reset').forEach((b) => { b.hidden = !t.edited; });
     q('fd-tx-ignore').forEach((b) => { b.textContent = t.source === 'Manual entry' ? 'Delete entry' : 'Ignore transaction'; });
     show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'], null);
@@ -2047,7 +2070,7 @@
     if (!ae) { el.append(rbtn('+ Add account', () => { ae = { book: book(), id: null, match: '', name: '', kt: 'deposit:checking', rate: '', owner: '', note: '', limit: '', payment: '', escrow: '', extra: '', active: true }; dash.draw('acctEditor'); }, false)); return; }
     const box = document.createElement('div'); box.className = 'fd-rb';
     box.append(rhead(ae.id || ae.match ? `Edit account: ${ae.match || ae.name}` : 'New account'));
-    const row = (label, node) => { const r = document.createElement('div'); r.className = 'fd-rb-row'; const l = document.createElement('span'); l.className = 'fd-rb-lbl'; l.textContent = label; r.append(l, node); box.append(r); return r; };
+    const row = (label, node, dest) => { const r = document.createElement('div'); r.className = 'fd-rb-row'; const l = document.createElement('span'); l.className = 'fd-rb-lbl'; l.textContent = label; r.append(l, node); (dest || box).append(r); return r; };
     row('Name', rin(ae.name, 'e.g. Ascentra Savings', (v) => { ae.name = v; }));
     const ts = document.createElement('select'); ts.className = 'dash-select';
     document.querySelectorAll('#fd-balance-form select[name=kind] optgroup').forEach((g) => ts.append(g.cloneNode(true)));
@@ -2055,8 +2078,7 @@
     row('Type', ts);
     const k = ae.kt.split(':')[0];
     if (k !== 'investment') { const r = rin(ae.rate, k === 'deposit' ? 'e.g. 4.10' : 'e.g. 6.25', (v) => { ae.rate = v; }); r.type = 'number'; r.step = '0.01'; r.min = '0'; row(k === 'deposit' ? 'Interest rate (APY %)' : 'Interest rate (APR %)', r); }
-    const numIn = (label, key, ph) => { const r = rin(ae[key], ph, (v) => { ae[key] = v; }); r.type = 'number'; r.step = '0.01'; r.min = '0'; row(label, r); };
-    if (k !== 'investment') { const dI = rin(ae.rateEnds, '', (v) => { ae.rateEnds = v; }); dI.type = 'date'; row('Rate changes on (optional)', dI); }
+    const numIn = (label, key, ph, dest) => { const r = rin(ae[key], ph, (v) => { ae[key] = v; }); r.type = 'number'; r.step = '0.01'; r.min = '0'; row(label, r, dest); };
     if (k === 'credit') numIn('Credit limit ($)', 'limit', 'e.g. 5000');
     if (k === 'mortgage' || k === 'loan') {
       numIn('Monthly payment ($, total)', 'payment', 'e.g. 1850');
@@ -2064,20 +2086,32 @@
       numIn('Extra principal / mo ($, optional)', 'extra', 'e.g. 100');
     }
     row('Owner', rin(ae.owner, 'e.g. Alex, Joint', (v) => { ae.owner = v; }));
-    row('Notes', rin(ae.note, 'e.g. emergency fund, promo rate ends June', (v) => { ae.note = v; }));
-    shareRows(box, ae, true);
+
+    // ---- rarely-touched settings, tucked behind "More options" so a quick edit isn't a wall of rows ----
+    // auto-opens if the account already has one of these set, so editing never hides existing data silently
+    const others0 = (ae.id || ae.match) ? acctList().filter((a) => keyA(a.name) !== keyA(ae.match || ae.name) && !(ae.id && a.reg && a.reg.id === ae.id)) : [];
+    const al0 = ae.id && (rows('accounts').find((x) => x.id === ae.id) || {}).aliases;
+    const hasAdvanced = !!(ae.note || ae.rateEnds || ae.mergeInto || ae.active === false || (ae.shareTo && ae.shareTo.length) || ae.shareHist || (al0 && al0.length));
+    const more = document.createElement('details'); more.className = 'fd-rb-more'; more.open = hasAdvanced;
+    const moreSum = document.createElement('summary'); moreSum.textContent = 'More options'; more.append(moreSum);
+    const moreBox = document.createElement('div');
+    if (k !== 'investment') { const dI = rin(ae.rateEnds, '', (v) => { ae.rateEnds = v; }); dI.type = 'date'; row('Rate changes on (optional)', dI, moreBox); }
+    row('Notes', rin(ae.note, 'e.g. emergency fund, promo rate ends June', (v) => { ae.note = v; }), moreBox);
+    // Simple view: merging duplicate accounts and sharing to another dashboard are multi-dashboard,
+    // power-user concerns, so they're left out of the simplified editor entirely (not just collapsed).
+    if (!SIMPLE) shareRows(moreBox, ae, true);
     { const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = ae.active !== false; cb.addEventListener('change', () => { ae.active = cb.checked; });
-      const l = document.createElement('label'); l.className = 'fd-check'; l.append(cb, ' Active (untick for a closed account: hidden, history kept)'); row('Status', l); }
-    if (ae.id || ae.match) {
-      const others = acctList().filter((a) => keyA(a.name) !== keyA(ae.match || ae.name) && !(ae.id && a.reg && a.reg.id === ae.id));
+      const l = document.createElement('label'); l.className = 'fd-check'; l.append(cb, ' Active (untick for a closed account: hidden, history kept)'); row('Status', l, moreBox); }
+    if (!SIMPLE && (ae.id || ae.match)) {
+      const others = others0;
       const ms = document.createElement('select'); ms.className = 'dash-select';
       ms.append(new Option('No, this is its own account', ''), ...others.map((a) => new Option(a.name + (a.owner ? ` (${a.owner})` : ''), a.name)));
       ms.value = ae.mergeInto || ''; ms.addEventListener('change', () => { ae.mergeInto = ms.value; });
-      row('Same account as…', ms);
-      const al = ae.id && (rows('accounts').find((x) => x.id === ae.id) || {}).aliases;
-      if (al && al.length) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Also matches imports named: ${al.join(', ')}`; box.append(p); }
+      row('Same account as…', ms, moreBox);
+      const al = al0;
+      if (al && al.length) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Also matches imports named: ${al.join(', ')}`; moreBox.append(p); }
     }
-    if (ae.match && nA(ae.match) !== nA(ae.name)) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Still linked to imports and balances recorded as “${ae.match}”.`; box.append(p); }
+    if (ae.match && nA(ae.match) !== nA(ae.name)) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Still linked to imports and balances recorded as “${ae.match}”.`; moreBox.append(p); }
     const msg = document.createElement('p'); msg.className = 'fd-note fd-bad';
     const save = rbtn('Save account', async () => {
       const name = String(ae.name || '').trim().slice(0, 60); if (!name) { msg.textContent = 'Give the account a name.'; return; }
@@ -2121,8 +2155,7 @@
         for (const n of other) { const r = document.createElement('div'); r.className = 'fd-rb-row'; const t = document.createElement('span'); t.textContent = `“${n}”`;
           r.append(t, rbtn('Remove', () => { ae.aliases = ae.aliases.filter((x) => x !== n); dash.draw('acctEditor'); }, false)); w.append(r); }
         if (other.length) w.append(phMsg('Removing a name takes effect when you press Save. Statements imported under that name stop counting for this account.'));
-        el.append(w); } }
-    const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, rbtn('Cancel', () => { ae = null; dash.draw('acctEditor'); }));
+        moreBox.append(w); } }
     if (ae.id || ae.match) {
       // Delete for good (for accounts created by mistake). Two clicks. If another entry shares the name, only this duplicate goes.
       const linked = () => {
@@ -2155,8 +2188,11 @@
           ae = null; dash.draw('acctEditor');
         } catch { del.disabled = false; msg.textContent = 'Couldn’t delete. Try again.'; }
       });
-      del.style.color = 'var(--color-bad)'; bar.append(del);
+      del.style.color = 'var(--color-bad)';
+      const delRow = document.createElement('div'); delRow.className = 'fd-rb-row'; delRow.append(del); moreBox.append(delRow);
     }
+    more.append(moreBox); box.append(more);
+    const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, rbtn('Cancel', () => { ae = null; dash.draw('acctEditor'); }));
     box.append(bar, msg); el.append(box);
   });
   // Pull to refresh (phones): drag down from the very top of the page, let go to reload this dashboard's data

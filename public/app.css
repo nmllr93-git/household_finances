@@ -156,6 +156,9 @@ table[data-source="txns"] tr.fd-click:hover td.c-actions, table[data-source="txn
 section > h2.fd-fold { cursor: pointer; user-select: none; } section > h2.fd-fold::before { content: '▾ '; color: var(--color-fg-muted); }
 section.fd-collapsed > h2.fd-fold::before { content: '▸ '; } section.fd-collapsed > :not(h2) { display: none !important; }
 .fd-rb { border: 1px solid var(--color-border-line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 6px; justify-items: start; }
+/* account editor: rarely-touched fields (notes, merge, sharing, active, delete) tucked behind a disclosure so a quick edit isn't a wall of rows */
+.fd-rb-more { width: 100%; margin: 4px 0; } .fd-rb-more > summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--color-fg-muted); padding: 2px 0; }
+.fd-rb-more > div { display: grid; gap: 6px; margin-top: 6px; justify-items: start; width: 100%; }
 .fd-rb-h { margin: 6px 0 0; font-weight: 600; font-size: 13px; } .fd-rb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fd-rb-row input[type=text] { font: inherit; padding: 3px 6px; min-width: 12em; } .fd-rb-and { font-size: 12px; font-weight: 600; color: var(--color-fg-muted); width: 2.6em; }
 .fd-rule { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-border-line); } .fd-rule-t { min-width: 0; overflow-wrap: anywhere; }
