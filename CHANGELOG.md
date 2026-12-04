@@ -3,6 +3,10 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+- Android/iPhone: opening a transaction to edit it now adds a step the phone's back button understands — pressing back closes the editor and returns you to the transaction list, instead of leaving the app
+- Transactions: on phones, the list no longer needs a sideways scroll to see the amount, category or Edit/Ignore buttons — everything now fits the screen width
+
 ## Android 1.6.27
 - Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists
 - Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit

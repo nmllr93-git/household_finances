@@ -327,6 +327,11 @@ body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area
 .fd-fab { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 /* --- phones: each transaction becomes a small card (vendor + amount, then date + category, then the rest) --- */
 @media (max-width: 640px) {
+  /* the card layout below needs no min-width floor; without this override the table (and its
+     .fd-scroll wrapper) stayed pinned to 480px wide, forcing a horizontal scroll on narrower
+     phones even though every row already fits in the viewport as a stacked card */
+  #transactions table[data-source="txns"] { min-width: 0; }
+  #transactions > .fd-scroll { overflow-x: visible; }
   #transactions .fd-table thead { display: none; }
   #transactions .fd-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--color-border-line); }
   #transactions .fd-table tbody td { display: block; padding: 0; border: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }

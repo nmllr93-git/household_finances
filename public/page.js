@@ -1453,6 +1453,16 @@
   let editBack = null;
   const editDone = () => { const b = editBack; editBack = null; if (!b) return; showGroup(b.group); setTimeout(() => { const s = document.getElementById(b.anchor); if (s) s.scrollIntoView({ block: 'start' }); if (b.y != null) window.scrollTo(0, b.y); }, 250); };
   const form = () => document.querySelector('#fd-tx-form');
+  // opening the editor pushes a history entry so the phone's back button (or gesture) closes
+  // the editor and returns to the transaction list, instead of leaving the app or the tab
+  let editorPushed = false;
+  const closeEditor = (fromPopstate) => {
+    const f = form(); if (f) f.hidden = true;
+    editing = null;
+    editDone();
+    if (editorPushed) { editorPushed = false; if (!fromPopstate) history.back(); }
+  };
+  window.addEventListener('popstate', () => { if (editing) closeEditor(true); });
   const openEditor = (t) => {
     editBack = null;
     const base = t.splitOf ? rows('txns').filter((x) => x.splitOf === t.splitOf) : [t];
@@ -1460,6 +1470,7 @@
     editing = { key: t.splitOf || t.key, total: Math.round(total * 100) / 100, t };
     const f = form(); if (!f) return;
     f.hidden = false;
+    if (!editorPushed) { editorPushed = true; history.pushState({ fdEditor: true }, '', location.href); }
     f.elements.vendor.value = t.vendor; f.elements.category.value = base.length > 1 ? '' : t.category;
     f.elements.type.value = t.type; f.elements.oneTime.checked = !!t.oneTime;
     if (f.elements.tags) f.elements.tags.value = (t.tags || []).join(', ');
@@ -1532,10 +1543,10 @@
   q('fd-tx-form').forEach((f) => {
     f.addEventListener('input', () => dash.draw('splitLeft'));
     f.elements.split.addEventListener('change', () => { q('fd-splits').forEach((d) => { d.hidden = !f.elements.split.checked; }); dash.draw('splitLeft'); });
-    q('fd-tx-cancel').forEach((b) => b.addEventListener('click', () => { f.hidden = true; editing = null; editDone(); }));
+    q('fd-tx-cancel').forEach((b) => b.addEventListener('click', () => closeEditor()));
     q('fd-tx-reset').forEach((b) => b.addEventListener('click', async () => {
       if (!editing) return;
-      try { const d = await db(); for (const e of rows('edits').filter((e) => e.txKey === editing.key)) await d.doc('data/household/edits/' + e.id).delete(); f.hidden = true; editing = null; editDone(); }
+      try { const d = await db(); for (const e of rows('edits').filter((e) => e.txKey === editing.key)) await d.doc('data/household/edits/' + e.id).delete(); closeEditor(); }
       catch { show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'], 'fd-tx-err'); }
     }));
     q('fd-tx-ignore').forEach((b) => b.addEventListener('click', async () => {
@@ -1550,7 +1561,7 @@
         } else {
           await d.collection('data/household/edits').add({ book: book(), txKey: editing.key, vendor: '', category: '', type: '', oneTime: false, splits: null, ignored: true, createdAt: new Date().toISOString() });
         }
-        show(ids, 'fd-tx-ok'); setTimeout(() => { f.hidden = true; editing = null; editDone(); }, 600);
+        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 600);
       } catch { show(ids, 'fd-tx-err'); }
     }));
     f.addEventListener('submit', async (ev) => {
@@ -1573,7 +1584,7 @@
         } else {
           await d.collection('data/household/edits').add({ book: book(), txKey: editing.key, ...change, splits, createdAt: new Date().toISOString() });
         }
-        show(ids, 'fd-tx-ok'); setTimeout(() => { f.hidden = true; editing = null; editDone(); }, 900);
+        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 900);
       } catch { show(ids, 'fd-tx-err'); }
     });
   });
