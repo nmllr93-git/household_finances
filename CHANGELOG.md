@@ -4,6 +4,7 @@ Each release on the releases page uses its section below as its description. Add
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
+- Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing
 - Android/iPhone: opening a transaction to edit it now adds a step the phone's back button understands — pressing back closes the editor and returns you to the transaction list, instead of leaving the app
 - Transactions: on phones, the list no longer needs a sideways scroll to see the amount, category or Edit/Ignore buttons — everything now fits the screen width
 - Accounts: editing an account now shows just the basics (name, type, rate, owner) with everything else — notes, sharing, merging duplicates, closing an account — tucked behind a "More options" disclosure, so a quick edit isn't a wall of fields

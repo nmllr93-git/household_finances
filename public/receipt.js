@@ -50,21 +50,53 @@
     return null;
   }
 
-  function findVendor(lines) {
+  // A store's logo is usually set in a stylized font that OCR struggles with, and the plain-text business
+  // name often sits a line or two below it. The old code took the first line that merely looked plausible,
+  // which meant a garbled logo line beat the clean name beneath it. Now every early candidate line is
+  // gathered first; a confident match against a vendor this book has already seen wins outright regardless
+  // of which line it's on, and otherwise the least garbled-looking candidate wins (a logo's wide letter
+  // spacing and stylized strokes tend to OCR into single-letter "words", long consonant runs, or very few
+  // vowels; a plain typed name doesn't).
+  function findVendor(lines, knownVendors) {
     const skip = /^(welcome|thank|receipt|store\s*#|st#|tel|phone|www\.|http|\d|#|order|server|table|guest|cashier|date|time|invoice|ticket|terminal|merchant|sale|copy|customer)/i;
+    const candidates = [];
     for (const raw of lines.slice(0, 8)) {
       const l = raw.replace(/[^A-Za-z0-9&'.\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
-      if (l.length < 3 || skip.test(l) || /\d{3}[-. ]\d{3,4}/.test(l) || /\b(st|street|ave|avenue|rd|road|blvd|dr|hwy|suite|ste)\b\.?/i.test(l) && /\d/.test(l)) continue;
+      if (l.length < 3 || skip.test(l) || /\d{3}[-. ]\d{3,4}/.test(l) || (/\b(st|street|ave|avenue|rd|road|blvd|dr|hwy|suite|ste)\b\.?/i.test(l) && /\d/.test(l))) continue;
       if (!/[A-Za-z]{3}/.test(l)) continue;
-      const v = l.length > 32 ? l.slice(0, 32).trim() : l;
-      return v === v.toUpperCase() ? v.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Llc|Inc)\b/g, (x) => x.toUpperCase()) : v;
+      candidates.push(l);
     }
-    return '';
+    if (!candidates.length) return '';
+    const clip = (v) => v.length > 32 ? v.slice(0, 32).trim() : v;
+    const titleCase = (v) => v === v.toUpperCase() ? v.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Llc|Inc)\b/g, (x) => x.toUpperCase()) : v;
+
+    if (knownVendors && knownVendors.length) {
+      for (const raw of candidates) {
+        const c = clip(raw), suggestion = suggestVendor(c, knownVendors);
+        if (suggestion !== c) return suggestion;
+      }
+    }
+
+    const garbleScore = (v) => {
+      const words = v.split(' ').filter(Boolean);
+      const letters = v.replace(/[^A-Za-z]/g, '');
+      if (!letters.length) return 3;
+      const vowels = (letters.match(/[aeiouAEIOU]/g) || []).length;
+      const runs = v.toUpperCase().match(/[^AEIOU\s0-9&'.\-]+/g) || [];
+      const longestConsonantRun = runs.reduce((m, s) => Math.max(m, s.length), 0);
+      let score = 0;
+      if (words.length >= 2 && words.filter((w) => w.length === 1).length / words.length >= 0.5) score += 2; // logo letters OCR'd as separate single-char "words"
+      if (letters.length >= 5 && vowels / letters.length < 0.2) score += 1; // letter salad, not a pronounceable name
+      if (longestConsonantRun >= 6) score += 1;
+      return score;
+    };
+    const ranked = candidates.map((c, i) => ({ c, i, s: garbleScore(c) })).sort((a, b) => a.s - b.s || a.i - b.i);
+    return titleCase(clip(ranked[0].c));
   }
 
-  function parse(text) {
+  function parse(text, knownVendors) {
     const lines = String(text || '').split(/\r?\n/);
-    return { text: String(text || ''), vendor: findVendor(lines), date: findDate(text), total: findTotal(lines), tip: findTip(lines) };
+    return { text: String(text || ''), vendor: findVendor(lines, knownVendors), date: findDate(text), total: findTotal(lines), tip: findTip(lines) };
   }
 
   // Text recognition doesn't know store names, so a logo or stylized font can come out garbled ("Ilvee" for
@@ -113,18 +145,18 @@
   const plugin = () => { const C = root.Capacitor; if (!C) return null; if (C.Plugins && C.Plugins.Ocr) return C.Plugins.Ocr;
     if (!ocrP && C.registerPlugin && C.getPlatform && C.getPlatform() === 'ios') { try { ocrP = C.registerPlugin('Ocr'); } catch (e) {} } return ocrP; };
   const bridge = () => (root.LarenestWidgetNative && typeof root.LarenestWidgetNative.ocr === 'function' ? root.LarenestWidgetNative : null);
-  async function read(b64) {
+  async function read(b64, knownVendors) {
     let text = '';
     if (plugin()) { const r = await plugin().read({ data: b64 }); text = (r && r.text) || ''; }
     else if (bridge()) text = bridge().ocr(b64) || '';
     else throw new Error('This device can’t read receipts.');
-    return parse(text);
+    return parse(text, knownVendors);
   }
   // a PDF receipt (an e-receipt or invoice): its text is already in the file, so any device can read it (pdf.js, bundled)
-  async function readPdf(buffer) {
+  async function readPdf(buffer, knownVendors) {
     if (!root.FDPdf) throw new Error('This device can’t read PDFs.');
     const lines = await root.FDPdf.readLines(buffer);
-    return parse(lines.map((l) => l.text).join('\n'));
+    return parse(lines.map((l) => l.text).join('\n'), knownVendors);
   }
   function matches(receipts, transactions) {
     const normalize = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');

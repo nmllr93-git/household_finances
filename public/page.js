@@ -5362,19 +5362,17 @@
       const url = pdf ? await readDataUrl(file) : await shrink(file);
       if (seq !== captureSeq || window.HF.state.bookId !== id) return;
       capture = { id, url, mime, name: file.name || 'Receipt' };
+      const known = [...new Set(rows('all_txns').filter((t) => t.book === id && t.vendor).map((t) => t.vendor))];
       let parsed = null;
       try {
-        if (pdf) parsed = await window.FDReceipt.readPdf(await file.arrayBuffer());
-        else if (window.FDReceipt.available()) parsed = await window.FDReceipt.read(url.split(',')[1]);
+        if (pdf) parsed = await window.FDReceipt.readPdf(await file.arrayBuffer(), known);
+        else if (window.FDReceipt.available()) parsed = await window.FDReceipt.read(url.split(',')[1], known);
       } catch (e) { if (seq === captureSeq) inboxMsg.textContent = TR('Could not read the receipt. Enter the details by hand.') + ' ' + e.message; }
       if (seq !== captureSeq) return;
       if (window.HF.state.bookId !== id) { capture = null; return; }
       if (parsed) {
         let vendorGuess = parsed.vendor || '';
-        if (vendorGuess && window.FDReceipt.suggestVendor) {
-          const known = rows('all_txns').filter((t) => t.book === id && t.vendor).map((t) => t.vendor);
-          vendorGuess = window.FDReceipt.suggestVendor(vendorGuess, known);
-        }
+        if (vendorGuess && window.FDReceipt.suggestVendor) vendorGuess = window.FDReceipt.suggestVendor(vendorGuess, known);
         inboxForm.elements.vendor.value = vendorGuess;
         inboxForm.elements.date.value = parsed.date || '';
         inboxForm.elements.total.value = parsed.total == null ? '' : parsed.total.toFixed(2);

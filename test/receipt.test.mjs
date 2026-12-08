@@ -13,6 +13,20 @@ test('vendor OCR correction: a garbled read close to one known vendor is correct
   assert.equal(R.suggestVendor('Ilvee', known), 'Hy-Vee');
   assert.equal(R.suggestVendor('Targe7', known), 'Target');
 });
+test('vendor: the typed name under a garbled logo line wins over the logo line itself', () => {
+  // no known vendors yet: the logo line reads as near-letter-salad (wide kerning -> single-letter "words"),
+  // the plain name below it reads normally and should win
+  const r = R.parse('T A R G E T\nTarget Corporation\n1234 Main St\n(319) 555-0100\nMILK 3.49\nTOTAL 3.49\n11/22/26');
+  assert.equal(r.vendor, 'Target Corporation');
+});
+test('vendor: a known vendor is matched even when the logo line (not the plain name) is what is garbled', () => {
+  const known = ['Hy-Vee'];
+  const r = R.parse('Ilvee\nHy-Vee Food Stores\n1720 WATERFRONT DR\nMILK 3.49\nTOTAL 3.49', known);
+  assert.equal(r.vendor, 'Hy-Vee');
+});
+test('vendor: ordinary single-line receipts are unaffected', () => {
+  assert.equal(R.parse('HY-VEE\n1720 WATERFRONT DR\nTOTAL 5.07').vendor, 'Hy-Vee');
+});
 test('vendor OCR correction: leaves it alone when nothing close, already exact, or two known vendors tie', () => {
   const known = ['Hy-Vee', 'Target', 'Starbucks'];
   assert.equal(R.suggestVendor('Completely Unrelated Shop', known), 'Completely Unrelated Shop');
