@@ -57,4 +57,24 @@ const decStr = (dek, s) => (isEncStr(s) ? open(dek, Buffer.from(s.slice(PFX.leng
 const encBuf = (dek, b) => (b == null || isEncBuf(b) ? b : Buffer.concat([MAGIC, seal(dek, Buffer.from(b))]));
 const decBuf = (dek, b) => (isEncBuf(b) ? open(dek, Buffer.from(b).subarray(4)) : b);
 
-module.exports = { newDek: () => crypto.randomBytes(32), newRecoveryKey, wrapAll, unwrap, autoWrap, autoUnwrap, encStr, decStr, encBuf, decBuf, isEncStr, isEncBuf, sealedWith, seal, open };
+// Encrypted backup files (cloud-folder copies), independent of encrypting the data folder itself.
+// A random backup key (BEK) seals the whole database file. Each file carries the BEK wrapped with the backup
+// password and the backup recovery key, so it can be opened on a new computer with either one and nothing else.
+// Layout: "LNB1" + 4-byte big-endian header length + header JSON (the wrapAll record) + seal(BEK, database bytes).
+const BMAGIC = Buffer.from('LNB1');
+const isBackupBlob = (buf) => Buffer.isBuffer(buf) && buf.length > 8 && buf.subarray(0, 4).equals(BMAGIC);
+function sealBackup(bek, hdr, dbBytes) {
+  const h = Buffer.from(JSON.stringify({ v: 1, since: hdr.since, pwSalt: hdr.pwSalt, pw: hdr.pw, recSalt: hdr.recSalt, rec: hdr.rec }), 'utf8');
+  const len = Buffer.alloc(4); len.writeUInt32BE(h.length, 0);
+  return Buffer.concat([BMAGIC, len, h, seal(bek, dbBytes)]);
+}
+function backupHeader(buf) { if (!isBackupBlob(buf)) return null; const n = buf.readUInt32BE(4); try { return JSON.parse(buf.subarray(8, 8 + n).toString('utf8')); } catch { return null; } }
+// Returns the database bytes, or null if the password / recovery key is wrong.
+function openBackup(buf, secret) {
+  const hdr = backupHeader(buf); if (!hdr) throw new Error('This isn\u2019t an encrypted Larenest backup.');
+  const bek = unwrap(hdr, secret || {}); if (!bek) return null;
+  try { return open(bek, buf.subarray(8 + buf.readUInt32BE(4))); } catch { return null; }
+}
+
+module.exports = { newDek: () => crypto.randomBytes(32), newRecoveryKey, wrapAll, unwrap, autoWrap, autoUnwrap, encStr, decStr, encBuf, decBuf, isEncStr, isEncBuf, sealedWith, seal, open,
+  isBackupBlob, sealBackup, backupHeader, openBackup };

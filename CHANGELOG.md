@@ -7,8 +7,12 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
 - Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
 - Spending pace alerts now also cover individual stores (not subscriptions or regular bills), with a setting to turn that part off, and a single regular bill like rent no longer counts as "running ahead" early in the month
-- Spending by vendor: a 📈 button on each vendor shows what a visit there cost, month by month, over the last 2 years, and a "Getting pricier per visit" line points out stores whose average purchase went up 10% or more
+- Spending by vendor: "Price history" in each vendor's ⋯ menu shows what a visit there cost, month by month, over the last 2 years, and a "Getting pricier per visit" line points out stores whose average purchase went up 10% or more
 - Subscriptions & recurring bills: "Price history" in each row's ⋯ menu charts every charge from the last 3 years
+- Desktop: "Encrypt the cloud copies" (Host options → Data & backups) seals each backup in your cloud folder with its own backup password and recovery key, even when data-folder encryption is off; readable copies already there are removed
+- Desktop: guided restore. Pick a backup (a local copy or an encrypted cloud copy), enter its password if needed, and Larenest puts it in place, keeping what was there first. The setup screen on a new computer offers the same, so moving to a new PC is one step
+- Backup files can be protected with a password before they're saved or shared (phones and the browser), and restoring asks for it
+- Android/iPhone (phone-only mode): a reminder notification to save a backup file off the phone, every week, 2 weeks (default) or month
 - Weekly email summary: lists categories and stores running ahead of usual this month
 - Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it

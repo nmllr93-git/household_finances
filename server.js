@@ -734,15 +734,43 @@ function backup() {
 // Optional: also keep backups in a cloud-synced folder (OneDrive, iCloud Drive, Google Drive, Dropbox…), so a copy
 // leaves this computer without any service of ours. Keeps the newest 14 there.
 const cloudTarget = () => (CFG.cloudDir ? path.join(CFG.cloudDir, 'Larenest backups') : '');
+// With "encrypt cloud copies" on, each copy there is sealed with its own backup key (core/crypt.js sealBackup) as
+// finance-….lnbak, openable on any computer with the backup password or recovery key. This is separate from
+// encrypting the data folder: the copies on this computer stay as they are.
+const CLOUD_RE = /^finance-.*\.(db|lnbak)$/;
 function cloudCopy(file) {
   const dir = cloudTarget(); if (!dir) return null;
   try {
     if (!fs.existsSync(CFG.cloudDir)) throw new Error('The cloud folder isn\u2019t there any more. Is that app still installed and signed in?');
-    fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(file, path.join(dir, path.basename(file)));
-    const all = fs.readdirSync(dir).filter((f) => /^finance-.*\.db$/.test(f)).sort();
+    fs.mkdirSync(dir, { recursive: true });
+    let out = path.join(dir, path.basename(file));
+    if (CFG.cloudEnc && CFG.cloudEnc.key) {
+      out = out.replace(/\.db$/, '.lnbak');
+      const tmp = out + '.part'; fs.writeFileSync(tmp, CRYPT.sealBackup(Buffer.from(CFG.cloudEnc.key, 'base64'), CFG.cloudEnc.hdr, fs.readFileSync(file))); fs.renameSync(tmp, out);
+    } else fs.copyFileSync(file, out);
+    const all = fs.readdirSync(dir).filter((f) => CLOUD_RE.test(f)).sort();
     for (const f of all.slice(0, Math.max(0, all.length - 14))) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
-    saveCfg({ cloudLast: new Date().toISOString(), cloudError: '' }); return path.join(dir, path.basename(file));
+    saveCfg({ cloudLast: new Date().toISOString(), cloudError: '' }); return out;
   } catch (e) { try { saveCfg({ cloudError: e.message }); } catch {} return null; }
+}
+// Turn encryption of the cloud copies on (password, 8+ characters; returns a recovery key to write down), change its
+// password (keeps the same recovery key), or turn it off. Turning it on removes the readable copies already in the cloud folder
+// (only Larenest's own finance-*.db files in its "Larenest backups" folder) and writes an encrypted one straight away.
+function setCloudEncryption(o) {
+  o = o || {};
+  if (o.off) { saveCfg({ cloudEnc: undefined }); return cloudInfo(); }
+  if (!pwOk(o.password)) throw new Error('Use a backup password of at least 8 characters.');
+  if (CFG.cloudEnc && CFG.cloudEnc.key) { // change the password, keep the key and the recovery key
+    const bek = Buffer.from(CFG.cloudEnc.key, 'base64'); saveCfg({ cloudEnc: { key: CFG.cloudEnc.key, hdr: CRYPT.wrapAll(bek, o.password, null, CFG.cloudEnc.hdr) } }); return { ...cloudInfo(), recovery: null };
+  }
+  const bek = CRYPT.newDek(), recovery = CRYPT.newRecoveryKey();
+  saveCfg({ cloudEnc: { key: bek.toString('base64'), hdr: CRYPT.wrapAll(bek, o.password, recovery) } });
+  const dir = cloudTarget(); let removed = 0;
+  if (dir && fs.existsSync(dir)) {
+    const latest = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort().pop(); cloudCopy(latest ? path.join(BACKUP_DIR, latest) : backup());
+    for (const f of fs.readdirSync(dir).filter((f) => /^finance-.*\.db$/.test(f))) { try { fs.unlinkSync(path.join(dir, f)); removed++; } catch {} }
+  }
+  return { ...cloudInfo(), recovery, removed };
 }
 function setCloudDir(dir) {
   dir = dir ? String(dir) : '';
@@ -768,10 +796,10 @@ function backupHealth(runCheck, showPaths) {
   if (runCheck && lf) { const r = checkBackupFile(lf); saveCfg({ backupCheck: { at: new Date().toISOString(), file: latest, ...r } }); }
   const cl = cloudInfo();
   return { kind: 'server', count: list.length, keep: 30, latest: latest ? { name: latest, at: st.mtime.toISOString(), bytes: st.size } : null, photos: true,
-    folder: showPaths ? BACKUP_DIR : '', cloud: { on: !!cl.dir, folder: showPaths ? cl.target : '', lastCopy: cl.last, error: cl.error, note: 'A copy written to the cloud folder shows the file got there. Whether the provider has uploaded it is up to its app.' },
+    folder: showPaths ? BACKUP_DIR : '', cloud: { on: !!cl.dir, encrypted: cl.encrypted, folder: showPaths ? cl.target : '', lastCopy: cl.last, error: cl.error, note: 'A copy written to the cloud folder shows the file got there. Whether the provider has uploaded it is up to its app.' },
     check: CFG.backupCheck || null, canCheck: showPaths };
 }
-const cloudInfo = () => ({ dir: CFG.cloudDir || '', target: cloudTarget(), last: CFG.cloudLast || '', error: CFG.cloudError || '' });
+const cloudInfo = () => ({ dir: CFG.cloudDir || '', target: cloudTarget(), last: CFG.cloudLast || '', error: CFG.cloudError || '', encrypted: !!(CFG.cloudEnc && CFG.cloudEnc.key) });
 
 let SERVER = null, BTIMER = null, DTIMER = null, RUN = null, TS_SEEN = 0;
 // The addresses other devices use to reach this server. Inside Docker (bridge network) the container only sees its own
@@ -993,5 +1021,5 @@ if (require.main === module) {
   const quit = () => stop().then(() => { try { db.close(); } catch {} process.exit(0); });
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
 } else {
-  module.exports = { _store: BOOKS_STORE, setAllowHttp, start, stop, info, setMode, addUser, resetPassword, logins, backup, setCloudDir, cloudInfo, dataDir: DATA_DIR, books: () => db.prepare('SELECT id, name FROM books ORDER BY sort').all() };
+  module.exports = { _store: BOOKS_STORE, setAllowHttp, start, stop, info, setMode, addUser, resetPassword, logins, backup, setCloudDir, setCloudEncryption, cloudInfo, dataDir: DATA_DIR, books: () => db.prepare('SELECT id, name FROM books ORDER BY sort').all() };
 }

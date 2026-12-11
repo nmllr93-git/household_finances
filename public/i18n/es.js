@@ -535,4 +535,17 @@ window.FDI18n.add({
   'Average per visit': 'Promedio por visita', 'Charge': 'Cargo'
 ,
   '1 purchase in the last 2 years.': '1 compra en los últimos 2 años.', '{0} purchases in the last 2 years.': '{0} compras en los últimos 2 años.'
+,
+  'Password for the file (optional)': 'Contraseña para el archivo (opcional)', 'File password (recommended)': 'Contraseña del archivo (recomendado)',
+  'This backup’s password': 'Contraseña de esta copia',
+  'Saved a password-protected backup. Keep the password somewhere safe: without it the file can’t be opened.': 'Se guardó una copia protegida con contraseña. Guarda la contraseña en un lugar seguro: sin ella no se puede abrir el archivo.',
+  'That file isn’t a backup from this app.': 'Ese archivo no es una copia de seguridad de esta app.',
+  'This backup is password-protected. Type its password, then try again.': 'Esta copia está protegida con contraseña. Escríbela y vuelve a intentarlo.',
+  'That password doesn’t open this backup.': 'Esa contraseña no abre esta copia.',
+  'Use a password of at least 8 characters, or leave it empty.': 'Usa una contraseña de al menos 8 caracteres, o déjala vacía.',
+  'Save it somewhere off this phone: Google Drive, iCloud Drive, Files on a computer, or email it to yourself. With a password, the file can only be opened with that password, so it’s safe to keep in the cloud. Write the password down: without it the file can’t be restored.': 'Guárdala fuera de este teléfono: Google Drive, iCloud Drive, Archivos en una computadora o envíatela por correo. Con contraseña, el archivo solo se abre con ella, así que es seguro guardarlo en la nube. Anota la contraseña: sin ella no se puede restaurar.',
+  'Remind me to save a backup file': 'Recordarme guardar una copia de seguridad', 'every week': 'cada semana', 'every 2 weeks': 'cada 2 semanas', 'every month': 'cada mes',
+  'Backup reminders are off.': 'Los recordatorios de copia están desactivados.', 'Next reminder: {0}.': 'Próximo recordatorio: {0}.',
+  'Time to save a Larenest backup': 'Hora de guardar una copia de Larenest',
+  'Your data is only on this phone. Open Larenest and save a backup file to Drive, iCloud or Files.': 'Tus datos solo están en este teléfono. Abre Larenest y guarda una copia en Drive, iCloud o Archivos.'
 });

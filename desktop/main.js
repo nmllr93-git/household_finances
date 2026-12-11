@@ -311,6 +311,7 @@ ipcMain.handle('fd:hostAction', async (_e, act, arg) => {
     case 'backup': { const r = await call('backup'); await refreshCloud(); notifyHost(); return r; }
     case 'cloudSet': { CLOUD = await call('setCloud', { dir: arg || '' }); notifyHost(); return hostState(); }
     case 'cloudPick': { const r = await dialog.showOpenDialog(win, { title: 'Choose a folder your cloud app keeps in sync', properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return hostState(); CLOUD = await call('setCloud', { dir: r.filePaths[0] }); notifyHost(); return hostState(); }
+    case 'cloudEnc': { const r = await call('setCloudEnc', { opts: arg || {} }); CLOUD = await call('cloudInfo'); notifyHost(); return { ...hostState(), cloudEncResult: { recovery: r.recovery || null, removed: r.removed || 0 } }; }
     case 'cloudOpen': if (CLOUD.target) shell.openPath(CLOUD.target); break;
     case 'openData': shell.openPath(S.dataDir || defaultDataDir()); break;
     case 'copy': clipboard.writeText(String(arg || '')); break;
@@ -322,6 +323,42 @@ ipcMain.handle('fd:hostAction', async (_e, act, arg) => {
     default: throw new Error('unknown action');
   }
   return hostState();
+});
+
+// ---------- guided restore (core/restore.js in its own process, with the server process closed so nothing holds the database) ----------
+const restoreScript = () => path.join(path.dirname(serverFile()), 'core', 'restore.js');
+function runRestore(msg) {
+  return new Promise((resolve, reject) => {
+    const p = fork(restoreScript(), [], { execPath: nodeBin(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_NO_WARNINGS: '1' } });
+    let done = false;
+    p.on('message', (m) => { done = true; if (m.ok) resolve(m.value); else reject(Object.assign(new Error(m.error), { code: m.code })); });
+    p.on('error', (e) => { if (!done) { done = true; reject(e); } });
+    p.on('exit', () => { if (!done) reject(new Error('The restore stopped unexpectedly.')); });
+    p.send(msg);
+  });
+}
+function quitChild() {
+  if (!child) return Promise.resolve(); const c = child; intentional = true;
+  return new Promise((res) => { c.once('exit', () => res()); call('quit').catch(() => {}); setTimeout(() => { try { c.kill(); } catch {} }, 5000); });
+}
+let restorePicked = '';
+ipcMain.handle('fd:restorePick', async (e) => {
+  if (!e.senderFrame || !/^file:/.test(e.senderFrame.url)) throw new Error('Not allowed');
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a Larenest backup', properties: ['openFile'], filters: [{ name: 'Larenest backups', extensions: ['lnbak', 'db'] }, { name: 'All files', extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  restorePicked = r.filePaths[0]; const name = path.basename(restorePicked);
+  try { return { file: restorePicked, name, ...(await runRestore({ cmd: 'inspect', file: restorePicked })) }; } catch (err) { return { file: restorePicked, name, error: err.message }; }
+});
+ipcMain.handle('fd:restoreRun', async (e, o) => {
+  if (!e.senderFrame || !/^file:/.test(e.senderFrame.url)) throw new Error('Not allowed');
+  if (!o || !o.file || o.file !== restorePicked) throw new Error('Pick the backup file again.');
+  const dir = o.dataDir || S.dataDir || defaultDataDir();
+  if (insideInstall(dir)) throw new Error('Pick a data folder outside the app\u2019s own folder (' + INSTALL_DIR + ').');
+  const restart = !!child && S.role === 'host';
+  await quitChild();
+  try { const r = await runRestore({ cmd: 'install', file: o.file, dataDir: dir, password: o.password || '', recovery: o.recovery || '' }); restorePicked = ''; return { ok: true, ...r }; }
+  catch (err) { return { ok: false, locked: err.code === 'locked', error: err.message }; }
+  finally { if (restart) { try { await startServer(); await refreshCloud(); } catch {} notifyHost(); } }
 });
 
 // ---------- app lifecycle ----------

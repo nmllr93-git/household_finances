@@ -24,6 +24,7 @@ process.on('message', async (m) => {
       case 'backup': v = srv.backup(); break;
       case 'setCloud': v = srv.setCloudDir(m.dir); break;
       case 'cloudInfo': v = srv.cloudInfo(); break;
+      case 'setCloudEnc': v = srv.setCloudEncryption(m.opts); break;
       case 'quit': await srv.stop(); process.exit(0); break;
       default: throw new Error('unknown command ' + m.cmd);
     }

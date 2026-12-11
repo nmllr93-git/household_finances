@@ -1013,7 +1013,7 @@
   const vendorMatches = () => { const cat = P().cat; return rows('vendors').filter((x) => x.book === book() && (!vq || x.vendor.toLowerCase().includes(vq)) && (!cat || x.categories.includes(cat))); };
   // ---- price history: what each visit (or each charge of a recurring payment) cost over time ----
   const VPOPEN = new Set(); // vendors whose price chart is open (Spending by vendor), SPOPEN for Subscriptions
-  const SPOPEN = new Set();
+  const SPOPEN = new Set(), VMENU = new Set();
   const monShort = (m) => new Date(m + '-01T00:00:00Z').toLocaleString(LOC, { month: 'short', year: '2-digit', timeZone: 'UTC' });
   const priceRow = (cols, cls) => { const r = document.createElement('tr'); r.className = 'fd-pricerow ' + (cls || ''); const c = document.createElement('td'); c.colSpan = cols; r.append(c); return [r, c]; };
   const vendorPriceChart = (host, vp) => {
@@ -1041,7 +1041,7 @@
     if (!l.length) return;
     const p = document.createElement('p'); p.className = 'fd-note'; const b = document.createElement('b'); b.textContent = TR('Getting pricier per visit:'); p.append(b, ' ');
     l.forEach((x, i) => { const a = document.createElement('button'); a.type = 'button'; a.className = 'fd-link'; a.textContent = x.vendor; a.setAttribute('translate', 'no');
-      a.addEventListener('click', () => { VPOPEN.add(x.vendor); vq = x.vendor.toLowerCase(); q('fd-vsearch').forEach((i2) => { i2.value = x.vendor; }); dash.draw('vendorRows'); dash.draw('vendorMore'); });
+      a.addEventListener('click', () => { VPOPEN.add(x.vendor); VMENU.add(x.vendor); vq = x.vendor.toLowerCase(); q('fd-vsearch').forEach((i2) => { i2.value = x.vendor; }); dash.draw('vendorRows'); dash.draw('vendorMore'); });
       p.append(a, ` +${x.changePct}% (${money2(x.priorAvg)} → ${money2(x.recentAvg)})`, i < l.length - 1 ? ' · ' : ''); });
     el.append(p);
   });
@@ -1056,10 +1056,15 @@
       const tr = document.createElement('tr'); tr.dataset.key = enc(x.key); tr.className = 'fd-click';
       tr.title = 'Show this vendor’s transactions';
       tr.addEventListener('click', () => goTx({ search: x.vendor, cat: P().cat || null }));
-      const vc = td(x.vendor); const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'fd-link fd-pricebtn'; pb.textContent = '📈';
-      pb.title = TR('Price history: what each visit to {0} cost, month by month').replace('{0}', x.vendor); pb.setAttribute('aria-label', pb.title); pb.setAttribute('aria-expanded', String(VPOPEN.has(x.vendor)));
+      // same ⋯ menu as Subscriptions: Price history opens a chart row underneath
+      const vc = td(x.vendor); const more = document.createElement('button'); more.type = 'button'; more.className = 'fd-link fd-subact'; more.textContent = '⋯';
+      more.title = TR('More actions for {0}').replace('{0}', x.vendor); more.setAttribute('aria-label', more.title);
+      const acts = document.createElement('span'); acts.className = 'fd-subacts'; acts.hidden = !VMENU.has(x.vendor); more.setAttribute('aria-expanded', String(!acts.hidden));
+      more.addEventListener('click', (e) => { e.stopPropagation(); acts.hidden = !acts.hidden; more.setAttribute('aria-expanded', String(!acts.hidden)); if (acts.hidden) VMENU.delete(x.vendor); else VMENU.add(x.vendor); });
+      const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'fd-link fd-pricebtn'; pb.textContent = VPOPEN.has(x.vendor) ? TR('Hide price history') : TR('Price history');
+      pb.title = TR('Price history: what each visit to {0} cost, month by month').replace('{0}', x.vendor);
       pb.addEventListener('click', (e) => { e.stopPropagation(); if (VPOPEN.has(x.vendor)) VPOPEN.delete(x.vendor); else VPOPEN.add(x.vendor); dash.draw('vendorRows'); });
-      vc.append(' ', pb);
+      acts.append(pb); vc.append(' ', more, acts);
       tr.append(vc, td(money0(x.total)), td(money0(x.avg)), td(`${x.share}%`));
       const sp = document.createElement('td'); window.FD.sparkline(sp, x.series); tr.append(sp);
       if (cat) tr.insertBefore(td(money0(x.byCategory[cat] || 0)), tr.children[1]);
@@ -4056,7 +4061,7 @@
     const last = await L.getKV('lastExport'), snooze = await L.getKV('backupSnooze'); el.replaceChildren();
     if ((last && Date.now() - last < 30 * 864e5) || (snooze && Date.now() < snooze)) return;
     const w = document.createElement('div'); w.className = 'fd-phonebanner';
-    const t = document.createElement('div'); t.innerHTML = '<b>Your data is only on this phone.</b> Uninstalling the app or clearing its storage deletes it. Save a backup file somewhere safe (Drive, Files or email).';
+    const t = document.createElement('div'); t.innerHTML = '<b>Your data is only on this phone.</b> Uninstalling the app or clearing its storage deletes it. Save a backup file somewhere safe (Drive, Files or email). To protect it with a password, use ⚙ Settings → On this phone → Backups.';
     const bar = document.createElement('div'); bar.className = 'fd-rb-row';
     bar.append(rbtn('Make a backup now', async () => { try { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {} await L.exportFile(id); try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} bannerHide = true; dash.draw('phoneBanner'); } catch (e) { alert('Backup failed: ' + e.message); } }, false),
       rbtn('Remind me in a week', async () => { await L.setKV('backupSnooze', Date.now() + 7 * 864e5); bannerHide = true; dash.draw('phoneBanner'); }));
@@ -4120,7 +4125,20 @@
     box.append(rhead('Backups'));
     const last = await L.getKV('lastExport'), snaps = await L.backups();
     box.append(phMsg(`Last backup file saved: ${last ? new Date(last).toLocaleDateString() : 'never'}. The app also keeps ${snaps.length} automatic snapshot${snaps.length === 1 ? '' : 's'} inside it (daily, last 14), but those are deleted with the app.`, !last ? 'fd-bad' : ''));
-    box.append(rbtn('Save a backup file now', async () => { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {} try { await L.exportFile(id); try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} dash.draw('settingsView'); } catch (e) { alert('Backup failed: ' + e.message); } }, false));
+    { const r = document.createElement('div'); r.className = 'fd-rb-row'; const pw = document.createElement('input'); pw.type = 'password'; pw.className = 'fd-in'; pw.autocomplete = 'new-password'; pw.placeholder = TR('File password (recommended)');
+      const bmsg = phMsg('');
+      r.append(pw, rbtn('Save a backup file now', async () => { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {}
+        if (pw.value && pw.value.length < 8) { bmsg.className = 'fd-note fd-bad'; bmsg.textContent = TR('Use a password of at least 8 characters, or leave it empty.'); return; }
+        try { await L.exportFile(id, pw.value || ''); pw.value = ''; try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} dash.draw('settingsView'); } catch (e) { alert('Backup failed: ' + e.message); } }, false));
+      box.append(r, bmsg, phMsg('Save it somewhere off this phone: Google Drive, iCloud Drive, Files on a computer, or email it to yourself. With a password, the file can only be opened with that password, so it’s safe to keep in the cloud. Write the password down: without it the file can’t be restored.')); }
+    if (L.notificationsSupported()) {
+      const o = (await L.getKV('backupRemind')) || { on: true, days: 14 }; const r = document.createElement('div'); r.className = 'fd-rb-row';
+      const lab = document.createElement('label'); lab.className = 'fd-check'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = o.on !== false; lab.append(cb, ' ' + TR('Remind me to save a backup file'));
+      const ds = document.createElement('select'); ds.className = 'dash-select'; [[7, 'every week'], [14, 'every 2 weeks'], [30, 'every month']].forEach(([v, t]) => ds.append(new Option(TR(t), v))); ds.value = String(o.days || 14);
+      const rmsg = phMsg('');
+      const save = async () => { await L.setKV('backupRemind', { on: cb.checked, days: Number(ds.value) }); const res = await L.scheduleBackupReminder(cb.checked);
+        rmsg.className = 'fd-note' + (res && res.denied ? ' fd-bad' : ''); rmsg.textContent = !cb.checked ? TR('Backup reminders are off.') : res && res.denied ? TR('Notifications are blocked for this app. Allow them in your phone’s settings.') : res && res.at ? TR('Next reminder: {0}.').replace('{0}', new Date(res.at).toLocaleDateString()) : ''; };
+      cb.addEventListener('change', save); ds.addEventListener('change', save); r.append(lab, ds); box.append(r, rmsg); }
   };
 
   // first-run walkthrough (phone-only mode)
@@ -4779,13 +4797,32 @@
     if (meBooks().length && myBookId()) {
       const bk = document.createElement('div'); bk.className = 'fd-rb fd-backup'; bk.append(rhead('Backup & restore'));
       const bn = document.createElement('p'); bn.className = 'fd-note'; bn.textContent = `Download a copy of everything saved in the ${book()} dashboard (statements, edits, rules, accounts, budgets, goals, holdings, settings). The server also keeps a full daily backup of all dashboards for 30 days.`; bk.append(bn);
-      const dl = rbtn('Download backup', () => { const a = document.createElement('a'); a.href = FDStore.url(`/api/books/${encodeURIComponent(myBookId())}/export`); a.setAttribute('download', ''); document.body.append(a); a.click(); a.remove(); }, false);
+      // optional password: the file is sealed in this browser before it's saved (backupcrypt.js), and opened here again to restore
+      const bpw = document.createElement('input'); bpw.type = 'password'; bpw.className = 'fd-in'; bpw.autocomplete = 'new-password'; bpw.placeholder = TR('Password for the file (optional)'); bpw.style.maxWidth = '240px';
+      const dl = rbtn('Download backup', async () => {
+        if (!bpw.value) { const a = document.createElement('a'); a.href = FDStore.url(`/api/books/${encodeURIComponent(myBookId())}/export`); a.setAttribute('download', ''); document.body.append(a); a.click(); a.remove(); return; }
+        try { const j = await FDStore.json('GET', `/api/books/${encodeURIComponent(myBookId())}/export`); const t = await window.FDBackupCrypt.encrypt(JSON.stringify(j), bpw.value);
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = `${myBookId()}-${new Date().toISOString().slice(0, 10)}-encrypted.json`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          rmsg.className = 'fd-note fd-good'; rmsg.textContent = TR('Saved a password-protected backup. Keep the password somewhere safe: without it the file can’t be opened.'); }
+        catch (e) { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'Backup failed: ' + e.message; } }, false);
       const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.style.maxWidth = '260px';
       const rmsg = document.createElement('p'); rmsg.className = 'fd-note';
+      const rpw = document.createElement('input'); rpw.type = 'password'; rpw.className = 'fd-in'; rpw.autocomplete = 'off'; rpw.placeholder = TR('This backup’s password'); rpw.style.maxWidth = '240px'; rpw.hidden = true;
+      fi.addEventListener('change', () => { rpw.hidden = true; rpw.value = ''; });
+      // reads the chosen file; asks for the password when it's protected. Throws with a message for the user.
+      const readBackup = async (f) => {
+        let j; try { j = JSON.parse(await f.text()); } catch { throw new Error(TR('That file isn’t a backup from this app.')); }
+        if (window.FDBackupCrypt && window.FDBackupCrypt.isEncrypted(j)) {
+          rpw.hidden = false; if (!rpw.value) { rpw.focus(); throw new Error(TR('This backup is password-protected. Type its password, then try again.')); }
+          const t = await window.FDBackupCrypt.decrypt(j, rpw.value); if (t == null) throw new Error(TR('That password doesn’t open this backup.'));
+          try { j = JSON.parse(t); } catch { throw new Error(TR('That file isn’t a backup from this app.')); }
+        }
+        return j;
+      };
       let armed = false;
       const rs = rbtn('Restore from backup…', async () => {
         const f = fi.files && fi.files[0]; if (!f) { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'Choose a backup file first.'; return; }
-        let j; try { j = JSON.parse(await f.text()); } catch { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'That file isn’t a backup from this app.'; return; }
+        let j; try { j = await readBackup(f); } catch (e) { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = e.message; return; }
         if (!j || typeof j.docs !== 'object') { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'That file isn’t a backup from this app.'; return; }
         const n = Object.values(j.docs).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0);
         if (!armed) { armed = true; rs.textContent = 'Yes, replace everything here'; rmsg.className = 'fd-note fd-bad'; rmsg.textContent = `This replaces everything saved in the ${book()} dashboard with the ${n} items in the backup${j.exportedAt ? ` from ${String(j.exportedAt).slice(0, 10)}` : ''}${j.book && j.book.label && j.book.label !== book() ? ` (made from the ${j.book.label} dashboard)` : ''}. A safety copy of the current data is saved on the server first.`; return; }
@@ -4794,12 +4831,12 @@
           if (!r.ok) throw new Error(out.error || r.status); rmsg.className = 'fd-note fd-good'; rmsg.textContent = `Restored ${out.restored} items${out.photos != null ? ` and ${out.photos} photo${out.photos === 1 ? '' : 's'}` : ''}.` + (out.unresolved ? ` ${out.unresolved} edit${out.unresolved === 1 ? '' : 's'} pointed at transactions that weren’t in the backup and were kept as they were.` : '') + (out.missingPhotos ? ` ${out.missingPhotos} receipt photo${out.missingPhotos === 1 ? ' wasn’t' : 's weren’t'} in the backup.` : '') + (out.legacy ? ' (An older backup without photos: your current receipt photos were kept.)' : '') + ' Reloading…'; setTimeout(() => location.reload(), out.unresolved || out.missingPhotos || out.legacy ? 7000 : 1200); }
         catch (e) { rs.disabled = false; armed = false; rs.textContent = 'Restore from backup…'; rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'Restore failed: ' + e.message; }
       });
-      const br = document.createElement('div'); br.className = 'fd-rb-row'; br.append(dl, fi, rs); bk.append(br, rmsg);
+      const br = document.createElement('div'); br.className = 'fd-rb-row'; br.append(bpw, dl); const br2 = document.createElement('div'); br2.className = 'fd-rb-row'; br2.append(fi, rpw, rs); bk.append(br, br2, rmsg);
       // check the chosen file without restoring it: the same checks a restore makes, then stop
       const vmsg = document.createElement('p'); vmsg.className = 'fd-note';
       const vb = rbtn('Check this file (doesn’t restore)', async () => {
         const f = fi.files && fi.files[0]; if (!f) { vmsg.className = 'fd-note fd-bad'; vmsg.textContent = 'Choose a backup file first.'; return; }
-        let j; try { j = JSON.parse(await f.text()); } catch { vmsg.className = 'fd-note fd-bad'; vmsg.textContent = 'That file isn’t a backup from this app (it isn’t readable JSON).'; saveVerify({ ok: false, file: f.name, detail: 'not readable' }); return; }
+        let j; try { j = await readBackup(f); } catch (e) { vmsg.className = 'fd-note fd-bad'; vmsg.textContent = e.message; if (!/password/i.test(e.message)) saveVerify({ ok: false, file: f.name, detail: 'not readable' }); return; }
         vmsg.className = 'fd-note'; vmsg.textContent = 'Checking…';
         try { const v = await FDStore.json('POST', `/api/books/${encodeURIComponent(myBookId())}/verify-backup`, j);
           const parts = [`${v.documents} of ${v.declared} items readable`, v.photos == null ? 'no photos in this file (an older backup)' : `${v.photos} photo${v.photos === 1 ? '' : 's'}`];

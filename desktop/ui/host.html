@@ -24,6 +24,7 @@
   .row:first-of-type { border-top:0; }
   .row small { display:block; color:var(--mut); }
   .mut { color:var(--mut); } .bad { color:var(--bad); } .ok { color:var(--ok); }
+  .fd-restore .note { color:var(--mut); font-size:.88em; margin:6px 0; } .fd-restore .note b { color:var(--fg); } .fd-restore .note.bad { color:var(--bad); } .fd-restore .note.ok { color:var(--ok); } .fd-restore label.f { display:block; font-size:.88em; margin:6px 0 4px; }
   button.b { font:inherit; font-weight:600; border:0; border-radius:7px; padding:7px 14px; background:var(--acc); color:#fff; cursor:pointer; white-space:nowrap; }
   select.q { font:inherit; border:1px solid var(--line); border-radius:7px; padding:6px 30px 6px 12px; background:transparent; color:var(--fg); cursor:pointer; appearance:none; -webkit-appearance:none;
     background-image:linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position:calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size:5px 5px; background-repeat:no-repeat; max-width:240px; text-overflow:ellipsis; }
@@ -88,8 +89,11 @@
       <h2>Data &amp; backups</h2>
       <div class="row"><div>Also keep backups in a cloud folder<small id="cloudSub">Each daily backup is also copied to a folder that OneDrive, iCloud Drive, Google Drive or Dropbox syncs, so a copy is safe if this computer fails. Your cloud app does the uploading; nothing goes through us.</small></div>
         <span style="display:flex;gap:6px;align-items:center;flex-shrink:0"><select id="cloudSel" class="q"></select><button class="q" id="cloudOpen" type="button" hidden>Open</button></span></div>
+      <div class="row" id="encRow" hidden><div>Encrypt the cloud copies<small id="encSub">Seals each copy in the cloud folder with a backup password, so the cloud company (or anyone who gets into that account) can't read it. Copies on this computer stay as they are. You'll get a recovery key to write down; either one opens a copy on a new computer.</small>
+        <span id="encForm" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="encPw" class="q" type="password" placeholder="Backup password (8+ characters)" autocomplete="new-password" style="min-width:12em"><input id="encPw2" class="q" type="password" placeholder="Again" autocomplete="new-password" style="min-width:8em"><button class="q" id="encGo" type="button">Encrypt</button><button class="q" id="encOff" type="button" hidden>Turn off</button></span>
+        <span id="encKey" hidden style="display:block;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:7px"></span></div></div>
       <div class="row"><div>Data folder<small><code id="dir"></code></small></div><button class="q" id="openData" type="button">Open</button></div>
-      <div class="row"><div>Restore a backup<small>Stop hosting, then copy a file from the <i>backups</i> folder over <i>finance.db</i> in the data folder (keep a copy of the current one first) and start hosting again. A backup is also made automatically the first time an update starts, before you use it.</small></div></div>
+      <div class="row"><div style="flex:1">Restore a backup<small>Pick a copy from the <i>backups</i> folder or the cloud folder's <i>Larenest backups</i>. Larenest pauses, keeps what's here now in the backups folder, puts the copy in place and starts again. A backup is also made automatically the first time an update starts, before you use it.</small><div id="restoreBox" style="margin-top:6px"></div></div></div>
       <div class="row" id="pwRow"><div>Forgot a password?<small>Set a new password for any login here, since you’re on the computer that runs Larenest. That login is signed out on every device.</small>
         <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="pwUser" class="q"></select><input id="pwNew" class="q" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" style="min-width:12em"><button class="q" id="pwSet" type="button">Set password</button></span></div></div>
       <div class="row"><div>Back up now<small>A full copy goes in the data folder's <i>backups</i> folder. One is also made automatically every day.</small></div><button class="q" id="backup" type="button">Back up</button></div>
@@ -98,6 +102,7 @@
   <div id="msg" role="status"></div>
 </section>
 <script src="qr.js"></script>
+<script src="restore.js"></script>
 <script>
   let qrSel = ''; const QRP = document.getElementById('qrPop'), QRI = document.getElementById('qrImg');
 (async function () {
@@ -127,7 +132,11 @@
       $('cloudSub').textContent = c.error ? 'Problem: ' + c.error : c.dir ? `Backups are copied to ${c.target}${c.last ? ' · last copy ' + new Date(c.last).toLocaleString() : ''}. The newest 14 are kept there.`
         : fl.length ? 'Each daily backup can also go to a folder your cloud app keeps in sync, so a copy is safe if this computer fails. Your cloud app does the uploading; nothing goes through us.'
         : 'No OneDrive, iCloud Drive, Google Drive or Dropbox folder found on this computer. Install one of those apps, or choose any folder (a USB drive works too).';
-      $('cloudSub').className = c.error ? 'bad' : ''; }
+      $('cloudSub').className = c.error ? 'bad' : '';
+      $('encRow').hidden = !c.dir; $('encPw2').hidden = !!c.encrypted; $('encOff').hidden = !c.encrypted;
+      $('encGo').textContent = c.encrypted ? 'Change password' : 'Encrypt'; $('encPw').placeholder = c.encrypted ? 'New backup password' : 'Backup password (8+ characters)';
+      $('encSub').textContent = c.encrypted ? 'On: each copy in the cloud folder is sealed (finance-….lnbak). Open one on a new computer with the backup password or the recovery key: Restore a backup, below, or the setup screen there.'
+        : 'Seals each copy in the cloud folder with a backup password, so the cloud company (or anyone who gets into that account) can\u2019t read it. Copies on this computer stay as they are. You\u2019ll get a recovery key to write down; either one opens a copy on a new computer.'; }
     $('awake').checked = s.keepAwake; if (s.platform === 'darwin') $('swwLabel').textContent = 'Open at login'; else if (s.platform === 'linux') $('swwLabel').textContent = 'Start at login';
     { const sl = s.sleep || {}, mins = sl.pluggedMin, never = mins === 0;
       $('sleepState').textContent = !sl.known || mins == null ? 'Sleep setting' : never ? 'Sleep: never (good for hosting)' : `Sleep: after ${mins} minute${mins === 1 ? '' : 's'}${s.platform === 'win32' ? ' when plugged in' : ''}`;
@@ -178,6 +187,18 @@
   $('awake').addEventListener('change', (e) => act('keepAwake', e.target.checked));
   $('cloudSel').addEventListener('change', (e) => act(e.target.value === '__pick' ? 'cloudPick' : 'cloudSet', e.target.value === '__pick' ? '' : e.target.value));
   $('cloudOpen').addEventListener('click', () => act('cloudOpen'));
+  $('encGo').addEventListener('click', async () => { const on = !!(st.cloud || {}).encrypted, p = $('encPw').value;
+    if (p.length < 8) { say('Use a backup password of at least 8 characters.', 'bad'); return; }
+    if (!on && p !== $('encPw2').value) { say('The two passwords don\u2019t match.', 'bad'); return; }
+    say(on ? 'Changing the backup password…' : 'Encrypting the cloud copies…');
+    try { const r = await A.hostAction('cloudEnc', { password: p }); $('encPw').value = ''; $('encPw2').value = ''; render(r);
+      const k = r.cloudEncResult || {};
+      if (k.recovery) { const box = $('encKey'); box.hidden = false; box.replaceChildren('Recovery key (write it down and keep it somewhere safe, away from this computer): ', Object.assign(document.createElement('b'), { textContent: k.recovery }), ' ',
+        Object.assign(document.createElement('button'), { type: 'button', className: 'q', textContent: 'I wrote it down', onclick: () => { box.hidden = true; box.replaceChildren(); } })); }
+      say(on ? 'Backup password changed. The recovery key stays the same.' : `Cloud copies are now encrypted.${k.removed ? ` ${k.removed} readable cop${k.removed === 1 ? 'y was' : 'ies were'} removed from the cloud folder.` : ''}`, 'ok');
+    } catch (e) { say(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'bad'); } });
+  $('encOff').addEventListener('click', () => { if (confirm('Stop encrypting the cloud copies? New copies there will be readable files again. Copies already encrypted stay encrypted.')) act('cloudEnc', { off: true }, 'Cloud copies are no longer encrypted.'); });
+  if (window.FDRestore) window.FDRestore($('restoreBox'), { label: 'Restore a backup…', onDone: () => say('Backup restored. If its data was encrypted, unlock it with that password.', 'ok') });
   $('sleepOpen').addEventListener('click', () => act('sleepSettings'));
   $('openData').addEventListener('click', () => act('openData'));
   $('backup').addEventListener('click', async () => { say('Backing up…'); try { const f = await A.hostAction('backup'); say('Backup saved: ' + f, 'ok'); } catch (e) { say('Backup failed: ' + (e.message || e), 'bad'); } });

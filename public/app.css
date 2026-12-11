@@ -348,7 +348,7 @@ body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area
   #transactions .fd-table td.c-actions .fd-btn { padding: 4px 12px; }
   #transactions .fd-table tbody tr.fd-group, #transactions .fd-table tbody tr td[colspan] { display: block; }
   .fd-notrec, .fd-mkbill { font-size: 12px; }
-  #subscriptions tbody .fd-subacts:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 6px 0 0; text-align: left; }
+  #subscriptions tbody .fd-subacts:not([hidden]), #vendors tbody .fd-subacts:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 6px 0 0; text-align: left; }
 }
 
 /* Data sources on phones: one card per source; the description opens with "What's this?" */
@@ -797,5 +797,5 @@ details.fd-setgrp:not([open]) { margin-bottom: 6px; }
 .fd-subact { font-size: 15px; line-height: 1; padding: 0 4px; text-decoration: none; opacity: .6; } .fd-subact:hover, .fd-subact[aria-expanded="true"] { opacity: 1; }
 .fd-subacts { display: inline-flex; gap: 12px; margin-left: 6px; flex-wrap: wrap; } .fd-subacts[hidden] { display: none; }
 .fd-subicons { white-space: nowrap; }
-.fd-pricebtn { font-size: 13px; opacity: .55; text-decoration: none; } .fd-pricebtn:hover, .fd-pricebtn[aria-expanded="true"] { opacity: 1; }
+.fd-pricebtn { font-size: 12px; }
 .fd-pricerow > td { padding: 4px 8px 12px; } .fd-pricebox { max-width: 720px; }

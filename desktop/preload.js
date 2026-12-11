@@ -23,6 +23,8 @@ if (local) Object.assign(api, {
   hostState: () => ipcRenderer.invoke('fd:hostState'),
   hostAction: (act, arg) => ipcRenderer.invoke('fd:hostAction', act, arg),
   onHostChanged: (fn) => ipcRenderer.on('fd:hostChanged', (_e, st) => fn(st)),
+  restorePick: () => ipcRenderer.invoke('fd:restorePick'), // guided restore: choose a backup file, then put it in place
+  restoreRun: (o) => ipcRenderer.invoke('fd:restoreRun', o),
   trustCert: (host, fp) => ipcRenderer.invoke('fd:trustCert', host, fp), // connect screen only: pin another computer's certificate
 });
 contextBridge.exposeInMainWorld('FDApp', api);

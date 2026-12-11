@@ -52,6 +52,7 @@
     <label class="f">Data folder</label>
     <div class="row"><input id="dir" type="text" readonly><button class="q" id="pick" type="button">Choose…</button></div>
     <p class="note" id="dirnote">Already using the self-hosted version? Choose its <b>data</b> folder to keep everything you've entered.</p>
+    <div class="note" id="rsWrap" style="margin-top:10px"><b>Moving from another computer?</b> Restore one of its backups into this folder first: a <i>finance-….db</i> from its <i>backups</i> folder, or a <i>finance-….lnbak</i> from your cloud folder's <i>Larenest backups</i>.<div id="rsBox" style="margin-top:8px"></div></div>
     </details>
     <div class="bar"><button class="q" type="button" data-back="s1">Back</button><button class="b" id="go2" type="button">Start</button></div>
   </section>
@@ -75,6 +76,7 @@
   <div id="msg" role="status"></div>
 </main>
 <script src="showpw.js"></script>
+<script src="restore.js"></script>
 <script>
 (async function () {
   const $ = (id) => document.getElementById(id), msg = $('msg'), A = window.FDApp;
@@ -87,6 +89,7 @@
   setMode(mode);
   const dirNote = async () => { if (await A.hasData($('dir').value)) { $('dirnote').innerHTML = '<span class="ok">Found existing finance data in this folder. It will be used as-is.</span>'; } };
   dirNote();
+  if (window.FDRestore) window.FDRestore($('rsBox'), { dataDir: () => $('dir').value, warn: 'The backup goes into the data folder above. If that folder already has Larenest data, it\u2019s kept in its backups folder first.', onDone: () => { dirNote(); say('Backup restored. Press Start to open it.', 'ok'); } });
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => step(b.dataset.back)));
   const who = (m, house) => { setMode(m); $('sww').checked = m === 'host';
     $('s2note').textContent = m === 'host' && !house ? 'This computer will host your finances for your own devices. Next you\u2019ll create your login, then connect your phone by scanning a QR code. Only people you give a login to can sign in. Tip: keep this computer plugged in and on; the app keeps it awake while hosting.' : m === 'host' ? 'This computer will host your household\u2019s finances. Next you\u2019ll create your login; afterwards, invite the others from \u2699 Settings \u2192 Invite someone, and connect phones by scanning a QR code. Tip: keep this computer plugged in and on; the app keeps it awake while hosting.' : 'Your finances will stay on this computer only. You can let other devices connect later from Host options.';

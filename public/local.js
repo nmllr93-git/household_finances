@@ -217,9 +217,12 @@
   if (window.FDStore) window.FDStore.use(backend); else document.addEventListener('DOMContentLoaded', () => window.FDStore && window.FDStore.use(backend));
 
   // ---------- backup files: save/share a JSON file that also restores on a PC ----------
-  async function exportFile(bookId) {
+  // with a password, the file is sealed on the phone first (backupcrypt.js), so it's safe to keep in Drive, iCloud or email
+  async function exportFile(bookId, password) {
     const core = await coreReady, b = (await books()).find((x) => x.id === bookId) || (await books())[0];
-    const data = JSON.stringify(await core.createBookApi(store).exportBook(b), null, 1), name = `${b.id}-${new Date().toISOString().slice(0, 10)}.json`;
+    let data = JSON.stringify(await core.createBookApi(store).exportBook(b), null, 1);
+    if (password) data = await window.FDBackupCrypt.encrypt(data, password);
+    const name = `${b.id}-${new Date().toISOString().slice(0, 10)}${password ? '-encrypted' : ''}.json`;
     return saveText(name, data, 'application/json', 'Save or send your backup');
   }
   // save a file the phone way (share sheet) or the browser way (download)
@@ -264,8 +267,23 @@
     if (out.length) await N.schedule({ notifications: out });
     return { scheduled: out.length, supported: true };
   }
-  const markExported = () => kvSet('lastExport', Date.now()).catch(() => {});
-  window.FDLocal = { exportFile: async (id) => { await exportFile(id); await markExported(); }, snapshot, backups: async () => (await all('backups')).sort((a, b) => b.at - a.at).map(({ id, at, why }) => ({ id, at, why })),
+  // a reminder notification to save a backup file off the phone, N days after the last one (id 7100; bills use 7000-7099)
+  async function scheduleBackupReminder(ask) {
+    const N = NOTIF(); if (!N) return { supported: false };
+    const o = (await kvGet('backupRemind').catch(() => null)) || { on: true, days: 14 };
+    try { const pend = await N.getPending(); const mine = (pend.notifications || []).filter((n) => n.id === 7100); if (mine.length) await N.cancel({ notifications: [{ id: 7100 }] }); } catch (e) {}
+    if (!o.on) return { supported: true, on: false };
+    let perm = 'prompt'; try { perm = ask ? await notifyPermission() : (await N.checkPermissions()).display; } catch (e) {}
+    if (perm !== 'granted') return { supported: true, on: true, denied: ask && perm !== 'granted', waiting: !ask };
+    const last = (await kvGet('lastExport').catch(() => null)) || Date.now(), at = new Date(Math.max(last + (Number(o.days) || 14) * 864e5, Date.now() + 36e5)); at.setHours(10, 0, 0, 0);
+    if (at.getTime() < Date.now() + 60e3) at.setDate(at.getDate() + 1);
+    const T = (x) => (window.FDI18n ? window.FDI18n.tr(x) : x);
+    await N.schedule({ notifications: [{ id: 7100, title: T('Time to save a Larenest backup'), body: T('Your data is only on this phone. Open Larenest and save a backup file to Drive, iCloud or Files.'), schedule: { at, allowWhileIdle: true } }] });
+    return { supported: true, on: true, at: at.toISOString() };
+  }
+  const markExported = () => kvSet('lastExport', Date.now()).catch(() => {}).then(() => scheduleBackupReminder(false)).catch(() => {});
+  setTimeout(() => { scheduleBackupReminder(false).catch(() => {}); }, 4000);
+  window.FDLocal = { exportFile: async (id, password) => { await exportFile(id, password); await markExported(); }, scheduleBackupReminder, snapshot, backups: async () => (await all('backups')).sort((a, b) => b.at - a.at).map(({ id, at, why }) => ({ id, at, why })),
     saveText, saveBytes, books, saveBook, deleteBook, getKV: kvGet, setKV: kvSet, scheduleBills, notifyPermission, notificationsSupported: () => !!NOTIF() };
   // "Download backup" links point at /api/.../export, which a phone can't open directly: handle them here.
   document.addEventListener('click', (e) => {
