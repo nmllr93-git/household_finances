@@ -96,6 +96,8 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS enc_meta (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS activity (at TEXT NOT NULL, username TEXT, book_id TEXT NOT NULL, action TEXT NOT NULL, coll TEXT, summary TEXT);
   CREATE INDEX IF NOT EXISTS activity_book ON activity (book_id, at);
+  CREATE TABLE IF NOT EXISTS cal_feeds (token TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, amounts INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL);
 `;
 try { db.exec(SCHEMA); } catch (e) { if (!/readonly/i.test(e.message)) throw e; DB_WRITABLE = false; try { db.exec('PRAGMA foreign_keys = ON;'); } catch {} }
 
@@ -440,6 +442,29 @@ async function widgetSummary(book, sp) {
   return WIDGETS.build({ name: book.name, label, budget: (get('budget_totals') || []).find((r) => r.key === label), subs: mine(get('subs')), spend: mine(get('spend_alerts')), holdings, quotes, history, watch, sectors, movers,
     follow: String(sp.get('follow') || '').split('|').map((x) => x.trim()).filter(Boolean).slice(0, 12), moverMin: sp.has('min') ? Number(sp.get('min')) || 0 : 5, moverLev: sp.get('lev') !== '1', marketOpen: MARKET.marketOpen() });
 }
+// ---------- bills calendar (.ics): the same bills the forecast uses, for a calendar app that subscribes to a link ----------
+const ICS = require('./public/ics.js');
+let CALC_FNS = null;
+function calcFns() { // calcs.js's plain helpers (scheduleOccurrences), run once outside the browser
+  if (CALC_FNS) return CALC_FNS;
+  if (!CALCS_SRC) CALCS_SRC = fs.readFileSync(path.join(__dirname, 'public', 'calcs.js'), 'utf8');
+  const ctx = { dash: { calc() {}, params: () => ({}) }, console: { log() {}, warn() {}, error() {} } };
+  require('node:vm').runInNewContext(CALCS_SRC, ctx, { timeout: 2000 });
+  return (CALC_FNS = { schedule: ctx.scheduleOccurrences });
+}
+async function calendarText(book, amounts) {
+  if (!CALCS_SRC) CALCS_SRC = fs.readFileSync(path.join(__dirname, 'public', 'calcs.js'), 'utf8');
+  const data = (await BOOKS.handle('GET', ['data'], book, async () => ({}))).body;
+  const get = WIDGETS.runCalcs(CALCS_SRC, data, { range: '12m' });
+  const label = book.label, mine = (rows) => (rows || []).filter((r) => r.book === label);
+  const pref = mine(data.prefs).filter((p) => p.key === 'schedules').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).pop();
+  let sched = []; try { sched = pref ? JSON.parse(pref.value) || [] : []; } catch {}
+  const today = new Date().toISOString().slice(0, 10), days = 365;
+  const confirmed = Array.isArray(sched) && sched.length ? calcFns().schedule(sched, today, days) : [];
+  return ICS.build({ name: book.name, amounts, feed: true, items: ICS.occurrences({ subs: mine(get('subs')), confirmed, today, days }) });
+}
+const calFeedOf = (user, bookId) => db.prepare('SELECT token, amounts, created FROM cal_feeds WHERE username = ? AND book_id = ?').get(user, bookId);
+
 const sfSyncAll = () => { SIMPLEFIN.syncAll(Object.keys(sfAll())).catch(() => {}); for (const v of Object.values(BANKSYNC)) v.engine.syncAll(Object.keys(v.all())).catch(() => {}); };
 
 // ---------- activity log: who changed what on each dashboard (settings, colors and shared balances aren't logged) ----------
@@ -556,6 +581,14 @@ async function api(req, res, url) {
       db.prepare('UPDATE invites SET used_by = ? WHERE token = ?').run(u, inv.row.token);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(u), SESSION_DAYS * 86400) });
     }
+  }
+
+  // Calendar link: calendar apps can't sign in, so the link's own random token is the permission (turned off or replaced in the app)
+  if (parts[1] === 'cal' && parts[2] && (req.method === 'GET' || req.method === 'HEAD')) {
+    const tok = String(parts[2]).replace(/\.ics$/i, ''), row = /^[\w-]{20,60}$/.test(tok) ? db.prepare('SELECT book_id, username, amounts FROM cal_feeds WHERE token = ?').get(tok) : null;
+    if (!row || !canUse(row.username, row.book_id)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
+    const book = db.prepare('SELECT id, name, label FROM books WHERE id = ?').get(row.book_id);
+    return send(res, 200, await calendarText(book, !!row.amounts), { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="larenest-bills.ics"', 'Cache-Control': 'private, max-age=3600' });
   }
 
   const user = sessionUser(req);
@@ -703,9 +736,18 @@ async function api(req, res, url) {
     const getBody = async (max) => readJson(req, max);
     if (parts[3] === 'activity' && req.method === 'GET') return send(res, 200, db.prepare('SELECT at, username, action, coll, summary FROM activity WHERE book_id = ? ORDER BY at DESC LIMIT 300').all(bookId));
     const writing = req.method !== 'GET';
-    if (writing && roleOf(user, bookId) === 'view' && parts[3] !== 'shares') return send(res, 403, { error: 'This login can view this dashboard but not change it.' });
+    if (writing && roleOf(user, bookId) === 'view' && parts[3] !== 'shares' && parts[3] !== 'calfeed') return send(res, 403, { error: 'This login can view this dashboard but not change it.' });
     if (parts[3] === 'plaid') { const r = await BANKSYNC[parts[3]].engine.handle(req.method, parts.slice(4), bookId, getBody); return send(res, r.status, r.body); }
     if (parts[3] === 'simplefin') { const r = await SIMPLEFIN.handle(req.method, parts.slice(4), bookId, getBody); return send(res, r.status, r.body); }
+    if (parts[3] === 'calfeed') {
+      // this login's calendar link for this dashboard: GET shows it, POST makes a new one (the old link stops working), DELETE turns it off
+      if (req.method === 'GET') { const f = calFeedOf(user, bookId); return send(res, 200, f ? { on: true, token: f.token, amounts: !!f.amounts, created: f.created } : { on: false }); }
+      if (req.method === 'POST') { const b = await getBody(); const token = crypto.randomBytes(24).toString('base64url'), amounts = b.amounts === false ? 0 : 1;
+        db.prepare('DELETE FROM cal_feeds WHERE username = ? AND book_id = ?').run(user, bookId);
+        db.prepare('INSERT INTO cal_feeds (token, book_id, username, amounts, created) VALUES (?, ?, ?, ?, ?)').run(token, bookId, user, amounts, new Date().toISOString());
+        return send(res, 200, { on: true, token, amounts: !!amounts }); }
+      if (req.method === 'DELETE') { db.prepare('DELETE FROM cal_feeds WHERE username = ? AND book_id = ?').run(user, bookId); return send(res, 200, { on: false }); }
+    }
     if (parts[3] === 'widgets' && req.method === 'GET') {
       // the phone's home-screen widgets: same numbers as the dashboard, computed here so a widget can refresh without the app open
       try { return send(res, 200, await widgetSummary(book, url.searchParams)); } catch (e) { return send(res, 500, { error: 'Couldn’t build the widget summary: ' + e.message }); }

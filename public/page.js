@@ -2460,6 +2460,49 @@
     for (const o of u) { const iso = o.due.date.toISOString().slice(0, 10), wd = o.due.date.getUTCDay(), hol = ((ECO && ECO.holidays) || []).find((h) => h[0] === iso); const tr = document.createElement('tr'); tr.append(td(o.due.date.toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) + (hol ? ` · ${hol[1]} (bank holiday)` : wd === 0 || wd === 6 ? ' · weekend' : ''), 'fd-l' + (hol || wd === 0 || wd === 6 ? ' fd-warnt' : '')), td(o.x.vendor, 'fd-l'), td(money2(o.x.lastCharge)), td(CAD_LABEL[o.due.cadence] || 'Monthly', 'fd-l fd-zero')); el.append(tr); }
     const tr = document.createElement('tr'); tr.className = 'fd-total'; tr.append(td('Total', 'fd-l'), td(''), td(money2(u.reduce((s, o) => s + o.x.lastCharge, 0))), td('')); el.append(tr);
   });
+  // ---- bills on a calendar: a file to import (works everywhere) or, from a PC host, a link a calendar app keeps checking ----
+  let CALF = null, CALOPEN = false;
+  const calAmounts = () => { try { return localStorage.getItem('fd-cal-amounts') !== '0'; } catch { return true; } };
+  const calItems = () => { const today = new Date().toISOString().slice(0, 10);
+    const conf = window.FDSchedule ? window.FDSchedule(schedList(), today, 365) : [];
+    return window.FDIcs.occurrences({ subs: rows('subs').filter((x) => x.book === book()), confirmed: conf, today, days: 365 }); };
+  const calUrl = async (tok) => { let base = location.origin;
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { try { const ci = await FDStore.json('GET', '/api/connect-info'); if (ci.addrs && ci.addrs[0]) base = ci.addrs[0]; } catch {} }
+    return base + '/api/cal/' + tok + '.ics'; };
+  dash.draw('calFeed', (el) => {
+    if (st('subs', 'prefs') !== 'ok' || !window.FDIcs) return;
+    el.replaceChildren(); const bid = window.HF && window.HF.state && window.HF.state.bookId;
+    const row = document.createElement('div'); row.className = 'fd-row fd-calrow';
+    const lab = document.createElement('span'); lab.className = 'fd-note'; lab.textContent = TR('Put these bills on your calendar:');
+    const amt = document.createElement('label'); amt.className = 'fd-check'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = calAmounts();
+    cb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-amounts', cb.checked ? '1' : '0'); } catch {} }); amt.append(cb, ' ' + TR('Show amounts'));
+    const dl = rbtn(TR('Download calendar file'), () => { const items = calItems();
+      if (!items.length) { alert(TR('Nothing recurring has been found yet, so there are no bills to add.')); return; }
+      saveFile('larenest-bills.ics', window.FDIcs.build({ name: ((window.FD_BOOKS || []).find((b) => b.id === bid) || {}).name || 'Larenest', items, amounts: cb.checked }), 'text/calendar'); });
+    row.append(lab, dl); if (!PH()) row.append(rbtn(CALOPEN ? TR('Hide calendar link') : TR('Calendar link…'), () => { CALOPEN = !CALOPEN; dash.draw('calFeed'); })); row.append(amt);
+    el.append(row);
+    const help = document.createElement('p'); help.className = 'fd-note';
+    help.textContent = TR('The file covers the next 12 months of bills and confirmed paydays. Import it into Google Calendar (on a computer: Settings → Import & export), Outlook or Apple Calendar. It is a snapshot: download it again when your bills change.');
+    el.append(help);
+    if (PH() || !CALOPEN || !bid) return;
+    const box = document.createElement('div'); box.className = 'fd-box fd-calbox'; el.append(box);
+    const draw = async () => {
+      box.replaceChildren(); if (!CALF || CALF.bid !== bid) { box.textContent = TR('Loading…'); try { CALF = { ...(await FDStore.json('GET', `/api/books/${encodeURIComponent(bid)}/calfeed`)), bid }; } catch (e) { box.textContent = e.message; return; } box.replaceChildren(); }
+      const make = async () => { try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { amounts: cb.checked })), bid }; } catch (e) { alert(e.message); } draw(); };
+      const note = document.createElement('p'); note.className = 'fd-note';
+      if (!CALF.on) { note.textContent = TR('A calendar link lets a calendar app keep this dashboard’s bills up to date on its own. Anyone with the link can see the bill names and dates (and amounts, if shown), so share it only with your own calendar. You can turn it off any time.');
+        box.append(note, rbtn(TR('Make a calendar link'), make, false)); return; }
+      const url = await calUrl(CALF.token), inp = document.createElement('input'); inp.className = 'fd-in fd-calurl'; inp.readOnly = true; inp.value = url; inp.addEventListener('focus', () => inp.select());
+      const r2 = document.createElement('div'); r2.className = 'fd-row'; r2.append(inp, rbtn(TR('Copy'), async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = TR('Copied'); } catch { inp.select(); } }));
+      note.textContent = TR('In your calendar app, add a calendar “from URL” (Apple Calendar: File → New Calendar Subscription; Outlook: Add calendar → Subscribe from web) and paste this link.') + ' ' + (CALF.amounts ? TR('Amounts are shown.') : TR('Amounts are hidden.'));
+      const reach = document.createElement('p'); reach.className = 'fd-note';
+      reach.textContent = TR('The calendar app fetches the link itself, so it has to be able to reach this computer at that address and trust its connection. Google Calendar can only fetch links on the public internet, so for Google use the file instead, unless this server is reachable online.');
+      const acts = document.createElement('div'); acts.className = 'fd-row';
+      acts.append(rbtn(TR('New link (the old one stops working)'), make), rbtn(TR('Turn off the link'), async () => { try { CALF = { ...(await FDStore.json('DELETE', `/api/books/${encodeURIComponent(bid)}/calfeed`)), bid }; } catch (e) { alert(e.message); } draw(); }));
+      box.append(r2, note, reach, acts);
+    };
+    draw();
+  });
   dash.draw('fcast', (el) => {
     if (st('subs', 'monthly', 'balance_totals') !== 'ok') { el.textContent = ''; return; }
     const cash = latestTotal(['deposit'])[0];

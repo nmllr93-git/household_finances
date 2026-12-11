@@ -804,3 +804,8 @@ details.fd-setgrp:not([open]) { margin-bottom: 6px; }
 .fd-whocustom:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .fd-whocustom .fd-field { flex: 0 0 96px; min-width: 0; }
 .fd-whocustom .fd-field input { width: 100%; box-sizing: border-box; }
+/* bills → calendar */
+.fd-calrow { align-items: center; margin: 10px 0 0; }
+.fd-calrow .fd-check { margin: 0; }
+.fd-calbox .fd-row { align-items: center; }
+.fd-calurl { flex: 1 1 320px; min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; }

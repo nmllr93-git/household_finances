@@ -346,3 +346,22 @@ test('transaction notes are kept and trimmed to 500 characters', async () => {
   await req('POST', `/api/books/${b}/edits`, { txKey: 'zz:n', vendor: 'V', category: 'C', type: 'expense', note: 'x'.repeat(600) });
   const e = (await req('GET', `/api/books/${b}/data`)).json.edits.find((x) => x.txKey === 'zz:n'); assert.equal(e.note.length, 500);
 });
+
+test('calendar link: made, fetched without signing in, view-only allowed, replaced and turned off', async () => {
+  const b = books()[1];
+  const d = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
+  await req('POST', `/api/books/${b}/prefs`, { key: 'schedules', value: JSON.stringify([{ id: 's1', kind: 'bill', label: 'Water bill', amount: 42, every: 'monthly', start: d }]) });
+  assert.equal((await req('GET', `/api/books/${b}/calfeed`)).json.on, false);
+  const on = await req('POST', `/api/books/${b}/calfeed`, { amounts: true }); assert.equal(on.status, 200); assert.ok(on.json.token.length >= 30);
+  const r = await fetch(`${base}/api/cal/${on.json.token}.ics`); const t = await r.text();
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/calendar/);
+  assert.match(t, /BEGIN:VCALENDAR/); assert.match(t, /SUMMARY:Water bill due · \$42/);
+  const v = await req('POST', `/api/books/${b}/calfeed`, { amounts: false }, cookieC); assert.equal(v.status, 200); // view-only login: its own link
+  assert.doesNotMatch(await (await fetch(`${base}/api/cal/${v.json.token}.ics`)).text(), /\$42/);
+  const again = await req('POST', `/api/books/${b}/calfeed`, {}); assert.notEqual(again.json.token, on.json.token);
+  assert.equal((await fetch(`${base}/api/cal/${on.json.token}.ics`)).status, 404);
+  assert.equal((await req('POST', `/api/books/${books()[0]}/calfeed`, {}, cookieB)).status, 403);
+  await req('DELETE', `/api/books/${b}/calfeed`);
+  assert.equal((await fetch(`${base}/api/cal/${again.json.token}.ics`)).status, 404);
+  assert.equal((await fetch(`${base}/api/cal/not-a-real-token-at-all-xx.ics`)).status, 404);
+});
