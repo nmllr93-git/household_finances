@@ -1,6 +1,6 @@
 # Larenest handoff
 
-Updated 2026-12-11: working through the 2026-12-11 backlog gaps in `docs/FUTURE.md` one at a time (Nate's order: subscriptions, alerts, price history, backups, household split, calendar feed, year-in-review share card; sinking funds on hold). Items 1 (subscription detector) and 2 (alerts beyond the app) are on `main`, not released — see §6.
+Updated 2026-12-11: working through the 2026-12-11 backlog gaps in `docs/FUTURE.md` one at a time (Nate's order: subscriptions, alerts, price history, backups, household split, calendar feed, year-in-review share card; sinking funds on hold). Items 1 (subscription detector), 2 (alerts beyond the app) and 3 (price history) are committed, not released — see §6 and docs/FUTURE.md.
 
 Updated 2026-12-02 (later): added a fourth small fix on `main`, not yet released — a one-time Needs-attention tip once a dashboard has 10+ entries saved through "Add income or an expense by hand," pointing out that importing a statement (or bank sync) can save the retyping. See §6. `public/sw.js` cache bumped to `hf-v167`. The user asked where else users might get caught up; candidates discussed but not yet built are in §7 under "Accessibility / less-technical-user pass."
 

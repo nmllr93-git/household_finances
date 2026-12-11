@@ -1011,6 +1011,40 @@
   let vq = '';
   q('fd-vsearch').forEach((inp) => inp.addEventListener('input', () => { vq = inp.value.trim().toLowerCase(); dash.draw('vendorRows'); dash.draw('vendorMore'); }));
   const vendorMatches = () => { const cat = P().cat; return rows('vendors').filter((x) => x.book === book() && (!vq || x.vendor.toLowerCase().includes(vq)) && (!cat || x.categories.includes(cat))); };
+  // ---- price history: what each visit (or each charge of a recurring payment) cost over time ----
+  const VPOPEN = new Set(); // vendors whose price chart is open (Spending by vendor), SPOPEN for Subscriptions
+  const SPOPEN = new Set();
+  const monShort = (m) => new Date(m + '-01T00:00:00Z').toLocaleString(LOC, { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  const priceRow = (cols, cls) => { const r = document.createElement('tr'); r.className = 'fd-pricerow ' + (cls || ''); const c = document.createElement('td'); c.colSpan = cols; r.append(c); return [r, c]; };
+  const vendorPriceChart = (host, vp) => {
+    const box = document.createElement('div'); box.className = 'fd-pricebox'; host.append(box);
+    if (!vp || !vp.months.length) { box.append(phMsg('No purchases from this vendor in the last 2 years.')); return; }
+    const note = phMsg(''); const n1 = document.createElement('span'); n1.textContent = TR(vp.visits === 1 ? '1 purchase in the last 2 years.' : '{0} purchases in the last 2 years.').replace('{0}', vp.visits); note.append(n1);
+    if (vp.changePct != null) { const n2 = document.createElement('span'); n2.textContent = TR('Last 6 months: about {0} a visit, compared with {1} in the 6 months before ({2}).').replace('{0}', money2(vp.recentAvg)).replace('{1}', money2(vp.priorAvg)).replace('{2}', (vp.changePct > 0 ? '+' : '') + vp.changePct + '%'); note.append(' ', n2); }
+    const ch = document.createElement('div'); box.append(ch, note);
+    window.FD.lineChart(ch, { labels: vp.months.map((m) => monShort(m.month)), zero: false, height: 180, fmt: money2, aria: `Average cost per visit at ${vp.vendor} by month`,
+      series: [{ name: 'Average per visit', points: vp.months.map((m) => ({ label: monShort(m.month), v: m.avg })) }] });
+  };
+  const subPriceChart = (host, vp) => {
+    const box = document.createElement('div'); box.className = 'fd-pricebox'; host.append(box);
+    const c = (vp && vp.charges) || []; if (c.length < 2) { box.append(phMsg('Not enough charges yet to show a price history.')); return; }
+    const lo = Math.min(...c.map((x) => x.amount)), hi = Math.max(...c.map((x) => x.amount)), first = c[0], lastC = c[c.length - 1];
+    const lab = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(LOC, { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' });
+    const ch = document.createElement('div'); box.append(ch, phMsg(TR('{0} charges in the last 3 years: {1} at first, {2} now (lowest {3}, highest {4}).').replace('{0}', c.length).replace('{1}', money2(first.amount)).replace('{2}', money2(lastC.amount)).replace('{3}', money2(lo)).replace('{4}', money2(hi))));
+    window.FD.lineChart(ch, { labels: c.map((x) => lab(x.date)), zero: false, height: 180, fmt: money2, aria: `Every charge from ${vp.vendor}`,
+      series: [{ name: 'Charge', points: c.map((x) => ({ label: lab(x.date), v: x.amount })) }] });
+  };
+  const vpFor = (vendor) => rows('vendor_prices').find((x) => x.book === book() && x.vendor === vendor);
+  dash.draw('pricierRows', (el) => {
+    el.replaceChildren(); if (st('vendor_prices') !== 'ok') return;
+    const l = rows('vendor_prices').filter((x) => x.book === book() && !x.recurring && x.changePct != null && x.changePct >= 10 && x.recentAvg >= 5).sort((a, b) => b.changePct - a.changePct).slice(0, 5);
+    if (!l.length) return;
+    const p = document.createElement('p'); p.className = 'fd-note'; const b = document.createElement('b'); b.textContent = TR('Getting pricier per visit:'); p.append(b, ' ');
+    l.forEach((x, i) => { const a = document.createElement('button'); a.type = 'button'; a.className = 'fd-link'; a.textContent = x.vendor; a.setAttribute('translate', 'no');
+      a.addEventListener('click', () => { VPOPEN.add(x.vendor); vq = x.vendor.toLowerCase(); q('fd-vsearch').forEach((i2) => { i2.value = x.vendor; }); dash.draw('vendorRows'); dash.draw('vendorMore'); });
+      p.append(a, ` +${x.changePct}% (${money2(x.priorAvg)} → ${money2(x.recentAvg)})`, i < l.length - 1 ? ' · ' : ''); });
+    el.append(p);
+  });
   dash.draw('vendorRows', (el) => {
     el.replaceChildren();
     if (st('vendors') !== 'ok') return;
@@ -1022,10 +1056,15 @@
       const tr = document.createElement('tr'); tr.dataset.key = enc(x.key); tr.className = 'fd-click';
       tr.title = 'Show this vendor’s transactions';
       tr.addEventListener('click', () => goTx({ search: x.vendor, cat: P().cat || null }));
-      tr.append(td(x.vendor), td(money0(x.total)), td(money0(x.avg)), td(`${x.share}%`));
+      const vc = td(x.vendor); const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'fd-link fd-pricebtn'; pb.textContent = '📈';
+      pb.title = TR('Price history: what each visit to {0} cost, month by month').replace('{0}', x.vendor); pb.setAttribute('aria-label', pb.title); pb.setAttribute('aria-expanded', String(VPOPEN.has(x.vendor)));
+      pb.addEventListener('click', (e) => { e.stopPropagation(); if (VPOPEN.has(x.vendor)) VPOPEN.delete(x.vendor); else VPOPEN.add(x.vendor); dash.draw('vendorRows'); });
+      vc.append(' ', pb);
+      tr.append(vc, td(money0(x.total)), td(money0(x.avg)), td(`${x.share}%`));
       const sp = document.createElement('td'); window.FD.sparkline(sp, x.series); tr.append(sp);
       if (cat) tr.insertBefore(td(money0(x.byCategory[cat] || 0)), tr.children[1]);
       el.append(tr);
+      if (VPOPEN.has(x.vendor) && st('vendor_prices') === 'ok') { const [r, c] = priceRow(tr.children.length); el.append(r); vendorPriceChart(c, vpFor(x.vendor)); }
     }
   });
   dash.draw('vendorMore', (el) => { const n = vendorMatches().length; el.textContent = n > 25 ? `Showing the top 25 of ${n} vendors. Search to find the rest.` : ''; });
@@ -1083,6 +1122,8 @@
           const more = document.createElement('button'); more.type = 'button'; more.className = 'fd-link fd-subact'; more.textContent = '⋯'; more.title = TR('More actions for {0}').replace('{0}', x.vendor); more.setAttribute('aria-label', more.title);
           const acts = document.createElement('span'); acts.className = 'fd-subacts'; acts.hidden = !SUBACT.has(x.vendor); more.setAttribute('aria-expanded', String(!acts.hidden));
           more.addEventListener('click', (e) => { e.stopPropagation(); acts.hidden = !acts.hidden; more.setAttribute('aria-expanded', String(!acts.hidden)); if (acts.hidden) SUBACT.delete(x.vendor); else SUBACT.add(x.vendor); });
+          { const ph = document.createElement('button'); ph.type = 'button'; ph.className = 'fd-link fd-pricebtn2'; ph.textContent = SPOPEN.has(x.vendor) ? TR('Hide price history') : TR('Price history');
+            ph.addEventListener('click', (e) => { e.stopPropagation(); if (SPOPEN.has(x.vendor)) SPOPEN.delete(x.vendor); else SPOPEN.add(x.vendor); dash.draw('subsRows'); }); acts.append(ph); }
           acts.append(notRecBtn(x.vendor));
           if (!conf) { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
             mb.addEventListener('click', async (e) => { e.stopPropagation(); mb.disabled = true; const nd = nextDue(x);
@@ -1093,6 +1134,7 @@
         tr.append(vc, td(money2(x.lastCharge)), td(String(x.months)), td(money2(x.avg)), td(money0(x.yearly)));
         const sp = document.createElement('td'); window.FD.sparkline(sp, x.series); tr.append(sp);
         el.append(tr);
+        if (SPOPEN.has(x.vendor) && st('vendor_prices') === 'ok') { const [pr, pc] = priceRow(6); el.append(pr); subPriceChart(pc, vpFor(x.vendor)); }
       }
     }
     if (!r.length) empty(el, 6, emptyIn('subscriptions or recurring bills'));

@@ -421,6 +421,39 @@ dash.calc('vendors', {
   },
 });
 
+dash.calc('vendor_prices', {
+  title: 'What each visit or charge costs over time, per vendor',
+  description: 'Per book and vendor, over the last 24 months of data (not the chosen range): for each month the number of purchases, the total and the average per purchase; recentAvg is the average purchase in the newest 6 months and priorAvg in the 6 months before that, with changePct between them when both have at least 3 purchases. For vendors in Subscriptions & recurring bills, charges lists every charge (date and amount) from the last 36 months. Same exclusions as Spending by vendor.',
+  inputs: ['txns', 'subs'],
+  fn: (txns, subs) => {
+    const SKIP = new Set(['Rent / Mortgage', 'Debt', 'Transfer']);
+    const all = (txns || []).filter((r) => r.type === 'expense' && !r.oneTime && !SKIP.has(r.category) && r.vendor !== 'Transfers' && /^\d{4}-\d{2}/.test(String(r.month || '')));
+    const last = all.reduce((m, r) => (r.month > m ? r.month : m), ''); if (!last) return [];
+    const add = (m, n) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+    const from = add(last, -23), from36 = add(last, -35), r6 = add(last, -5), p6 = add(last, -11);
+    const rec = new Set((subs || []).map((x) => `${x.book}|${x.vendor}`));
+    const by = {};
+    for (const r of all) {
+      const k = `${r.book}|${r.vendor}`;
+      const o = (by[k] = by[k] || { book: r.book, vendor: r.vendor, m: {}, charges: [], rn: 0, rt: 0, pn: 0, pt: 0 });
+      if (rec.has(k) && r.month >= from36 && r.date) o.charges.push({ date: String(r.date).slice(0, 10), amount: Math.round(r.amount * 100) / 100 });
+      if (r.month < from) continue;
+      const x = (o.m[r.month] = o.m[r.month] || { n: 0, t: 0 }); x.n++; x.t += r.amount;
+      if (r.month >= r6) { o.rn++; o.rt += r.amount; } else if (r.month >= p6) { o.pn++; o.pt += r.amount; }
+    }
+    const r2 = (x) => Math.round(x * 100) / 100, rows = [];
+    for (const o of Object.values(by)) {
+      const months = Object.keys(o.m).sort().map((mo) => ({ month: mo, visits: o.m[mo].n, total: r2(o.m[mo].t), avg: r2(o.m[mo].t / o.m[mo].n) }));
+      if (!months.length && !o.charges.length) continue;
+      const recentAvg = o.rn ? r2(o.rt / o.rn) : null, priorAvg = o.pn ? r2(o.pt / o.pn) : null;
+      rows.push({ key: `${o.book}|${o.vendor}`, book: o.book, vendor: o.vendor, recurring: rec.has(`${o.book}|${o.vendor}`), months, visits: months.reduce((t, x) => t + x.visits, 0),
+        recentAvg, priorAvg, recentVisits: o.rn, priorVisits: o.pn, changePct: o.rn >= 3 && o.pn >= 3 && priorAvg > 0 ? Math.round((recentAvg / priorAvg - 1) * 1000) / 10 : null,
+        charges: o.charges.sort((a, b) => a.date.localeCompare(b.date)) });
+    }
+    return rows;
+  },
+});
+
 dash.calc('cat_trend', {
   title: 'Spending by category in the range',
   description: 'Per book and category: total over the chosen range, the previous period’s total and the change, share of spending, and a month-by-month series. One-time items and transfers are left out.',

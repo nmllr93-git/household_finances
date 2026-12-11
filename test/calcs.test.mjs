@@ -412,3 +412,17 @@ test('spend alerts: a store running well ahead of usual is flagged; a regular bi
   const off = engine({ ...data, prefs: [{ book: 'Personal', key: 'settings', value: JSON.stringify({ paceAlert: { vendors: false } }), createdAt: '2026-11-01' }] }, { range: 'all', today: '2026-11-10' })('spend_alerts');
   assert.ok(!off.some((x) => x.kind === 'vendor'));
 });
+
+test('vendor prices: average per visit by month, recent vs prior change, and every charge for recurring payments', () => {
+  const t = [];
+  ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'].forEach((m) => t.push(tx(m + '-04', 'KWIK STAR', 40), tx(m + '-18', 'KWIK STAR', 40)));
+  ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].forEach((m) => t.push(tx(m + '-04', 'KWIK STAR', 50), tx(m + '-18', 'KWIK STAR', 50)));
+  ['2026-08-03', '2026-09-03', '2026-10-03', '2026-11-03'].forEach((d, i) => t.push(tx(d, 'NETFLIX.COM', i < 2 ? 15.49 : 17.99)));
+  const v = engine({ imports: [imp('a', 'Card', 'credit', t)] })('vendor_prices');
+  const k = v.find((x) => /kwik/i.test(x.vendor));
+  assert.equal(k.months.find((m) => m.month === '2026-11').avg, 50);
+  assert.equal(k.months.find((m) => m.month === '2026-11').visits, 2);
+  assert.equal(k.recentAvg, 50); assert.equal(k.priorAvg, 40); assert.equal(k.changePct, 25);
+  const n = v.find((x) => /netflix/i.test(x.vendor));
+  assert.equal(n.recurring, true); assert.equal(n.charges.length, 4); assert.equal(n.charges[3].amount, 17.99);
+});

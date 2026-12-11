@@ -525,4 +525,14 @@ window.FDI18n.add({
   'A category or store is running well ahead of its usual month (the pace alerts in Settings)': 'Una categoría o tienda va muy por encima de su mes habitual (las alertas de ritmo en Configuración)'
 ,
   'More actions for {0}': 'Más acciones para {0}'
+,
+  'Price history': 'Historial de precios', 'Hide price history': 'Ocultar historial de precios', 'Getting pricier per visit:': 'Más caros por visita:',
+  'Price history: what each visit to {0} cost, month by month': 'Historial de precios: lo que costó cada visita a {0}, mes a mes',
+  'Last 6 months: about {0} a visit, compared with {1} in the 6 months before ({2}).': 'Últimos 6 meses: unos {0} por visita, frente a {1} en los 6 meses anteriores ({2}).',
+  '{0} charges in the last 3 years: {1} at first, {2} now (lowest {3}, highest {4}).': '{0} cargos en los últimos 3 años: {1} al principio, {2} ahora (mínimo {3}, máximo {4}).',
+  'No purchases from this vendor in the last 2 years.': 'No hay compras de este comercio en los últimos 2 años.',
+  'Not enough charges yet to show a price history.': 'Todavía no hay suficientes cargos para mostrar un historial de precios.',
+  'Average per visit': 'Promedio por visita', 'Charge': 'Cargo'
+,
+  '1 purchase in the last 2 years.': '1 compra en los últimos 2 años.', '{0} purchases in the last 2 years.': '{0} compras en los últimos 2 años.'
 });

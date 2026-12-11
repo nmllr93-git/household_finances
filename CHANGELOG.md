@@ -7,6 +7,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
 - Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
 - Spending pace alerts now also cover individual stores (not subscriptions or regular bills), with a setting to turn that part off, and a single regular bill like rent no longer counts as "running ahead" early in the month
+- Spending by vendor: a 📈 button on each vendor shows what a visit there cost, month by month, over the last 2 years, and a "Getting pricier per visit" line points out stores whose average purchase went up 10% or more
+- Subscriptions & recurring bills: "Price history" in each row's ⋯ menu charts every charge from the last 3 years
 - Weekly email summary: lists categories and stores running ahead of usual this month
 - Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
