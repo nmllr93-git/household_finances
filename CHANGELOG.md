@@ -3,11 +3,18 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
-## Unreleased
+## Android 1.6.28
 - Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.
 - Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing
 - Android/iPhone: opening a transaction to edit it now adds a step the phone's back button understands — pressing back closes the editor and returns you to the transaction list, instead of leaving the app
 - Transactions: on phones, the list no longer needs a sideways scroll to see the amount, category or Edit/Ignore buttons — everything now fits the screen width
+- Accounts: editing an account now shows just the basics (name, type, rate, owner) with everything else — notes, sharing, merging duplicates, closing an account — tucked behind a "More options" disclosure, so a quick edit isn't a wall of fields
+- Simple view is now actually simpler, not just Full with some tabs removed: the account and transaction editors drop their advanced fields (merging, sharing, splitting a purchase, assigning to a business, making a rule), the customization tools (Arrange, + Report, Columns, Merge categories, Rules) are hidden, and Everything shows your accounts, budget and transactions first instead of Full's leftover order
+
+## Desktop 1.0.45
+- Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.
+- Security/hardening: the Desktop app's underlying Electron runtime is updated to close out 32 known security advisories that had built up against the older version. No user-visible change.
+- Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing
 - Accounts: editing an account now shows just the basics (name, type, rate, owner) with everything else — notes, sharing, merging duplicates, closing an account — tucked behind a "More options" disclosure, so a quick edit isn't a wall of fields
 - Simple view is now actually simpler, not just Full with some tabs removed: the account and transaction editors drop their advanced fields (merging, sharing, splitting a purchase, assigning to a business, making a rule), the customization tools (Arrange, + Report, Columns, Merge categories, Rules) are hidden, and Everything shows your accounts, budget and transactions first instead of Full's leftover order
 
