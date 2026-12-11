@@ -469,6 +469,10 @@
         <label class="fd-field fd-narrow fd-bizonly">Business share %<input type="number" name="bizPct" min="1" max="100" step="1"></label>
         <label class="fd-field fd-bizonly">Tax line (Schedule C)<select class="dash-select" name="schedC"></select></label>
       </div>
+      <div class="fd-row fd-whorow" hidden>
+        <label class="fd-field">Who it’s for<select class="dash-select" name="who"></select></label>
+        <span class="fd-whocustom fd-setinline" hidden></span>
+      </div>
       <div data-draw="txReceipt" data-source="receipts"></div>
       <label class="fd-check" id="fd-tx-split-row"><input type="checkbox" name="split"> Split across categories</label>
       <div id="fd-splits" hidden>
@@ -492,6 +496,7 @@
       <p class="fd-msg ok" id="fd-tx-ok" hidden>Saved.</p>
       <p class="fd-msg err" id="fd-tx-err" hidden>That wasn’t saved. Only editors can change transactions.</p>
       <p class="fd-msg err" id="fd-tx-miss" hidden>A split needs at least two lines that add up to the full amount.</p>
+      <p class="fd-msg err" id="fd-tx-who" hidden>A custom split needs percentages that add up to 100.</p>
     </form>
 
     <div data-draw="pendingRows" data-source="prefs"></div>

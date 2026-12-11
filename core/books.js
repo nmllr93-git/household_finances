@@ -53,6 +53,12 @@
     const pct = num(d.bizPct);
     return { biz: str(d.biz, 40), bizPct: pct === null ? 100 : Math.min(100, Math.max(1, Math.round(pct))), schedC: str(d.schedC, 8).replace(/[^0-9a-z]/gi, '') };
   }
+  // Shared dashboards: who one purchase is for, when it isn't the dashboard's usual split ([{name, pct}] adding up to 100)
+  function cleanWho(w) {
+    if (!Array.isArray(w)) return null;
+    const l = w.slice(0, 6).map((x) => ({ name: str(x && x.name, 30), pct: Math.min(100, Math.max(0, Math.round((num(x && x.pct) || 0) * 10) / 10)) })).filter((x) => x.name);
+    return l.length && Math.abs(l.reduce((t, x) => t + x.pct, 0) - 100) < 0.05 ? l : null;
+  }
   function cleanDoc(coll, d, label) {
     const now = new Date().toISOString();
     if (coll === 'edits') {
@@ -64,7 +70,7 @@
       }
       const splits = Array.isArray(d.splits) ? d.splits.slice(0, 6).map((s) => ({ category: str(s.category, 40), amount: num(s.amount) })).filter((s) => s.category && s.amount !== null) : null;
       return { book: label, txKey: str(d.txKey, 80), vendor: str(d.vendor, 40), category: str(d.category, 40), type: TYPES_OK.includes(d.type) ? d.type : '',
-        oneTime: !!d.oneTime, splits: splits && splits.length >= 2 ? splits : null, ignored: !!d.ignored, tags: Array.isArray(d.tags) ? d.tags.slice(0, 5).map((x) => str(x, 30)).filter(Boolean) : null, ...bizOf(d), ...(d.note != null ? { note: str(d.note, 500) } : {}), createdAt: now };
+        oneTime: !!d.oneTime, splits: splits && splits.length >= 2 ? splits : null, who: cleanWho(d.who), ignored: !!d.ignored, tags: Array.isArray(d.tags) ? d.tags.slice(0, 5).map((x) => str(x, 30)).filter(Boolean) : null, ...bizOf(d), ...(d.note != null ? { note: str(d.note, 500) } : {}), createdAt: now };
     }
     if (coll === 'rules') {
       const cc = (arr) => (Array.isArray(arr) ? arr.slice(0, 8).map((c) => ({ field: ['description', 'vendor', 'category', 'type', 'amount'].includes(c && c.field) ? c.field : 'description', op: ['is', 'lt', 'gt', 'gte', 'eq'].includes(c && c.op) ? c.op : 'contains', value: str(c && c.value, 60) })).filter((c) => c.value) : []);

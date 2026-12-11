@@ -54,3 +54,11 @@ test('receipt details survive backup and stale edits cannot overwrite an attachm
   const restored = (await api.data('p')).receipts[0];
   assert.equal(restored.vendor, 'Cafe'); assert.equal(restored.total, 10); assert.equal(restored.tip, 2); assert.equal(restored.tipIncluded, false);
 });
+test('an edit keeps who a shared purchase is for only when the shares add up to 100', async () => {
+  const api = core.createBookApi(memStore()), sh = { id: 's', name: 'Shared', label: 'Shared' };
+  await api.handle('POST', ['edits'], sh, async () => ({ txKey: 'i:a:0', category: 'Gifts', who: [{ name: 'Sam', pct: 100 }] }), 'me');
+  await api.handle('POST', ['edits'], sh, async () => ({ txKey: 'i:a:1', category: 'Gifts', who: [{ name: 'Sam', pct: 70 }, { name: 'Nate', pct: 20 }] }), 'me');
+  const e = (await api.handle('GET', ['data'], sh)).body.edits;
+  assert.deepEqual(e.find((x) => x.txKey === 'i:a:0').who, [{ name: 'Sam', pct: 100 }]);
+  assert.equal(e.find((x) => x.txKey === 'i:a:1').who, null);
+});

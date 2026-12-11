@@ -16,6 +16,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Weekly email summary: lists categories and stores running ahead of usual this month
 - Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
+- Shared dashboards: one purchase can be marked as all for one person, or given its own % split, from the transaction editor ("Who it's for"); Who paid what and Settling up count it that way
 
 ## Android 1.6.28
 - Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.

@@ -426,3 +426,17 @@ test('vendor prices: average per visit by month, recent vs prior change, and eve
   const n = v.find((x) => /netflix/i.test(x.vendor));
   assert.equal(n.recurring, true); assert.equal(n.charges.length, 4); assert.equal(n.charges[3].amount, 17.99);
 });
+
+test('household split: one purchase can be for one person or a custom split, and the period statement follows it', () => {
+  const ctx = { dash: { calc: () => {}, params: () => ({}) }, console, Date, Math, JSON, Intl };
+  vm.runInNewContext(SRC, ctx);
+  const people = [{ name: 'Nate', pct: 60 }, { name: 'Sam', pct: 40 }];
+  // $100 usual (60/40) + $50 all for Sam; Nate paid it all
+  const should = { Nate: 60, Sam: 40 + 50 };
+  const s = ctx.settlementStatement(people, { Nate: 150, Sam: 0 }, should);
+  assert.equal(s.net.Nate, 90); assert.equal(s.net.Sam, -90);
+  assert.equal(ctx.settlementStatement(people, { Nate: 150, Sam: 0 }).net.Sam, -60, 'without per-purchase splits it is the usual shares');
+  const edits = [{ book: 'Shared', txKey: 'i:a:0', who: [{ name: 'Sam', pct: 100 }], createdAt: '2026-11-02' }];
+  const t = engine({ imports: [{ ...imp('a', 'Card', 'credit', [tx('2026-10-03', 'TARGET', 50)]), book: 'Shared' }], edits })('txns');
+  assert.deepEqual(JSON.parse(JSON.stringify(t[0].who)), [{ name: 'Sam', pct: 100 }]);
+});

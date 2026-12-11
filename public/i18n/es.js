@@ -548,4 +548,9 @@ window.FDI18n.add({
   'Backup reminders are off.': 'Los recordatorios de copia están desactivados.', 'Next reminder: {0}.': 'Próximo recordatorio: {0}.',
   'Time to save a Larenest backup': 'Hora de guardar una copia de Larenest',
   'Your data is only on this phone. Open Larenest and save a backup file to Drive, iCloud or Files.': 'Tus datos solo están en este teléfono. Abre Larenest y guarda una copia en Drive, iCloud o Archivos.'
+,
+  'Usual split ({0})': 'Reparto habitual ({0})', 'All for {0}': 'Todo para {0}', 'Custom split…': 'Reparto personalizado…', 'Who it’s for': 'Para quién es',
+  'A custom split needs percentages that add up to 100.': 'Un reparto personalizado necesita porcentajes que sumen 100.',
+  '1 purchase is split differently from the usual shares (set in the transaction editor), so “Should pay” counts it its own way.': '1 compra se reparte distinto de lo habitual (se elige al editar la transacción), así que “Debería pagar” la cuenta a su manera.',
+  '{0} purchases are split differently from the usual shares (set in the transaction editor), so “Should pay” counts them their own way.': '{0} compras se reparten distinto de lo habitual (se elige al editar la transacción), así que “Debería pagar” las cuenta a su manera.'
 });

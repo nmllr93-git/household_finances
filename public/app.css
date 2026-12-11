@@ -799,3 +799,8 @@ details.fd-setgrp:not([open]) { margin-bottom: 6px; }
 .fd-subicons { white-space: nowrap; }
 .fd-pricebtn { font-size: 12px; }
 .fd-pricerow > td { padding: 4px 8px 12px; } .fd-pricebox { max-width: 720px; }
+/* transaction editor: who one purchase is for (Shared dashboards) */
+.fd-whorow > .fd-field { flex: 0 1 380px; min-width: 200px; }
+.fd-whocustom:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.fd-whocustom .fd-field { flex: 0 0 96px; min-width: 0; }
+.fd-whocustom .fd-field input { width: 100%; box-sizing: border-box; }

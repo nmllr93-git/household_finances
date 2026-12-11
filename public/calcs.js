@@ -49,10 +49,12 @@ function settlementBalances(periods, payments) {
   while (i < owes.length && j < owed.length) { const m = Math.min(owes[i][1], owed[j][1]); if (m > 0) transfers.push({ from: owes[i][0], to: owed[j][0], amount: m / 100 }); owes[i][1] -= m; owed[j][1] -= m; if (!owes[i][1]) i++; if (!owed[j][1]) j++; }
   return { net: Object.fromEntries(Object.entries(net).map(([n, v]) => [n, v / 100])), transfers, even: transfers.every((t) => t.amount < 0.005) };
 }
-// A period's statement from who paid what: each person's paid minus (their % × the assigned total).
-function settlementStatement(people, paid) {
+// A period's statement from who paid what: each person's paid minus (their % × the assigned total), or minus what they
+// should have paid when given (`should`, dollars per person: purchases split differently from the usual shares count their own way).
+function settlementStatement(people, paid, should) {
   const c = (x) => Math.round(Number(x) * 100), tot = people.reduce((t, p) => t + c(paid[p.name] || 0), 0), net = {};
-  let left = tot; people.forEach((p, k) => { const share = k === people.length - 1 ? left : Math.round(tot * (Number(p.pct) || 0) / 100); left -= share; net[p.name] = (c(paid[p.name] || 0) - share) / 100; });
+  if (should) { let left = tot; people.forEach((p, k) => { const share = k === people.length - 1 ? left : c(should[p.name] || 0); left -= share; net[p.name] = (c(paid[p.name] || 0) - share) / 100; }); }
+  else { let left = tot; people.forEach((p, k) => { const share = k === people.length - 1 ? left : Math.round(tot * (Number(p.pct) || 0) / 100); left -= share; net[p.name] = (c(paid[p.name] || 0) - share) / 100; }); }
   return { total: tot / 100, net, paid: Object.fromEntries(people.map((p) => [p.name, c(paid[p.name] || 0) / 100])), shares: people.map((p) => ({ name: p.name, pct: Number(p.pct) || 0 })) };
 }
 if (typeof window !== 'undefined') { window.FDSettle = settlementBalances; window.FDSettleStatement = settlementStatement; }
@@ -269,6 +271,7 @@ dash.calc('all_txns', {
         if (e.note != null) base.note = String(e.note);
         if (e.biz !== undefined && e.biz !== null) { base.biz = e.biz; base.bizPct = e.bizPct || 100; base.schedC = e.schedC || ''; }
         if (e.oneTime !== undefined && e.oneTime !== null) base.oneTime = !!e.oneTime;
+        if (Array.isArray(e.who) && e.who.length) base.who = e.who;
       }
       for (const { receiptPatch: p } of patches) {
         if (p.category) base.category = p.category;

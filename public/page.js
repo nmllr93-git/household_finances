@@ -1436,7 +1436,7 @@
     keepY = window.scrollY;
     if (btn) btn.disabled = true;
     try { const d = await db(); if (!d) throw new Error('no db');
-      await d.collection('data/household/edits').add({ book: book(), txKey: t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, ...(t.biz != null ? { biz: t.biz, bizPct: t.bizPct || 100, schedC: t.schedC || '' } : {}), ...(t.note ? { note: t.note } : {}), ...extra, createdAt: new Date().toISOString() }); }
+      await d.collection('data/household/edits').add({ book: book(), txKey: t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, ...(t.biz != null ? { biz: t.biz, bizPct: t.bizPct || 100, schedC: t.schedC || '' } : {}), ...(t.note ? { note: t.note } : {}), ...(t.who ? { who: t.who } : {}), ...extra, createdAt: new Date().toISOString() }); }
     catch { if (btn) { btn.disabled = false; btn.textContent = 'Not saved'; } }
   };
   const txMatches = () => {
@@ -1541,6 +1541,26 @@
     if (editorPushed) { editorPushed = false; if (!fromPopstate) history.back(); }
   };
   window.addEventListener('popstate', () => { if (editing) closeEditor(true); });
+  // Shared dashboards: who one purchase is for, when it isn't the usual split (all one person, or custom %)
+  const whoPeople = () => { const s = SET(); return s.type === 'shared' ? s.people.filter((p) => String(p.name || '').trim()) : []; };
+  function whoSetup(f, t) {
+    const row = f.querySelector('.fd-whorow'), sel = f.elements.who, cust = f.querySelector('.fd-whocustom'); if (!row || !sel) return;
+    const ppl = whoPeople(); row.hidden = ppl.length < 2 || t.type === 'income'; if (row.hidden) return;
+    sel.replaceChildren(new Option(TR('Usual split ({0})').replace('{0}', ppl.map((p) => `${p.name} ${p.pct}%`).join(' / ')), ''), ...ppl.map((p) => new Option(TR('All for {0}').replace('{0}', p.name), 'all:' + p.name)), new Option(TR('Custom split…'), 'custom'));
+    const w = Array.isArray(t.who) ? t.who : null, one = w && w.length === 1 ? w[0] : w && w.find((x) => x.pct === 100);
+    sel.value = !w ? '' : one && w.every((x) => x === one || !x.pct) ? 'all:' + one.name : 'custom';
+    const draw = () => { cust.replaceChildren(); cust.hidden = sel.value !== 'custom'; if (cust.hidden) return;
+      ppl.forEach((p, i) => { const l = document.createElement('label'); l.className = 'fd-field fd-narrow'; l.append(p.name + ' %'); const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.max = '100'; inp.step = '1'; inp.dataset.who = p.name;
+        const cur = w && w.find((x) => x.name === p.name); inp.value = cur ? cur.pct : p.pct; l.append(inp); cust.append(l); }); };
+    sel.onchange = draw; draw();
+  }
+  // null = usual split; false = a custom split that doesn't add up to 100
+  function whoRead(f) {
+    const row = f.querySelector('.fd-whorow'), sel = f.elements.who; if (!row || row.hidden || !sel || !sel.value) return null;
+    if (sel.value.startsWith('all:')) return [{ name: sel.value.slice(4), pct: 100 }];
+    const l = [...f.querySelectorAll('.fd-whocustom input[data-who]')].map((i) => ({ name: i.dataset.who, pct: Math.max(0, Math.min(100, Number(i.value) || 0)) })).filter((x) => x.pct > 0);
+    return Math.abs(l.reduce((t, x) => t + x.pct, 0) - 100) < 0.05 ? l : false;
+  }
   const openEditor = (t) => {
     editBack = null;
     const base = t.splitOf ? rows('txns').filter((x) => x.splitOf === t.splitOf) : [t];
@@ -1557,6 +1577,7 @@
       if (t.biz && !L.some((x) => x.name === t.biz)) bs.append(new Option(t.biz, t.biz)); bs.value = t.biz != null ? t.biz : acctMap()[t.source] || ''; f.elements.bizPct.value = t.biz ? t.bizPct || 100 : 100; if (!L.some((x) => x.name === bs.value) && bs.value) bs.append(new Option(bs.value, bs.value));
       const ls = f.elements.schedC; ls.replaceChildren(new Option('Automatic (from the category)', '')); (window.FDSchedC || []).filter(([k]) => k !== 'cogs' || sells()).forEach(([k, l]) => ls.append(new Option(k === 'cogs' ? l : `${k} · ${l}`, k))); ls.value = t.schedC || '';
       const sync = () => { f.querySelectorAll('.fd-bizonly').forEach((x) => { x.hidden = !bs.value; }); }; bs.onchange = sync; sync(); }
+    whoSetup(f, t);
     f.elements.split.checked = base.length > 1;
     for (let i = 1; i <= 4; i++) { const s = base.length > 1 ? base[i - 1] : null; f.elements['sc' + i].value = s ? s.category : ''; f.elements['sa' + i].value = s ? s.amount : ''; }
     f.elements.makeRule.checked = false;
@@ -1570,7 +1591,7 @@
     if (SIMPLE && !t.biz) { const bizRow = f.querySelector('.fd-bizrow'); if (bizRow) bizRow.hidden = true; }
     q('fd-tx-reset').forEach((b) => { b.hidden = !t.edited; });
     q('fd-tx-ignore').forEach((b) => { b.textContent = t.source === 'Manual entry' ? 'Delete entry' : 'Ignore transaction'; });
-    show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'], null);
+    show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss', 'fd-tx-who'], null);
     dash.draw('txEditTitle'); dash.draw('txEditDesc'); dash.draw('splitLeft'); dash.draw('txReceipt');
     f.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
@@ -1631,11 +1652,11 @@
     q('fd-tx-reset').forEach((b) => b.addEventListener('click', async () => {
       if (!editing) return;
       try { const d = await db(); for (const e of rows('edits').filter((e) => e.txKey === editing.key)) await d.doc('data/household/edits/' + e.id).delete(); closeEditor(); }
-      catch { show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'], 'fd-tx-err'); }
+      catch { show(['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss', 'fd-tx-who'], 'fd-tx-err'); }
     }));
     q('fd-tx-ignore').forEach((b) => b.addEventListener('click', async () => {
       if (!editing) return;
-      const ids = ['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'], E = f.elements, t = editing.t;
+      const ids = ['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss', 'fd-tx-who'], E = f.elements, t = editing.t;
       try {
         const d = await db(); if (!d) throw new Error('no db');
         if (t.source === 'Manual entry' && String(editing.key).startsWith('m:')) {
@@ -1651,7 +1672,7 @@
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       if (!editing) return;
-      const E = f.elements, ids = ['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss'];
+      const E = f.elements, ids = ['fd-tx-ok', 'fd-tx-err', 'fd-tx-miss', 'fd-tx-who'];
       let splits = null;
       if (E.split.checked) {
         splits = [];
@@ -1660,6 +1681,7 @@
       }
       const change = { vendor: E.vendor.value.trim().slice(0, 40), category: E.split.checked ? '' : E.category.value.trim().slice(0, 40), type: E.type.value, oneTime: E.oneTime.checked, tags: E.tags ? parseTags(E.tags.value) : editing.t.tags || [] };
       if (E.note) change.note = E.note.value.trim().slice(0, 500);
+      { const w = whoRead(f); if (w === false) { show(ids, 'fd-tx-who'); return; } change.who = w; }
       if (E.biz && hasBiz()) Object.assign(change, { biz: E.biz.value, bizPct: Math.min(100, Math.max(1, Math.round(Number(E.bizPct.value) || 100))), schedC: E.biz.value ? E.schedC.value : '' });
       try {
         const d = await db(); if (!d) throw new Error('no db');
@@ -4884,16 +4906,20 @@
     if (sec && !sec.closest('[hidden]')) sec.hidden = false;
     const people = s.people.filter((p) => p.name.trim());
     if (!people.length) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Add the people and their shares in Settings to see who paid what.'; el.append(p, rbtn('Open settings', () => showGroup('settings'))); return; }
-    const inPer = new Set(period().map((m) => m.month)), paid = Object.fromEntries(people.map((p) => [p.name, 0])); let un = 0, tot = 0; const unSrc = {};
+    const inPer = new Set(period().map((m) => m.month)), paid = Object.fromEntries(people.map((p) => [p.name, 0])), shouldP = Object.fromEntries(people.map((p) => [p.name, 0])); let un = 0, tot = 0, custN = 0; const unSrc = {};
     rows('txns').filter((t) => t.book === book() && t.type === 'expense' && inPer.has(t.month)).forEach((t) => {
       tot += t.amount; const o = ownerOf(t.source).toLowerCase(); const p = people.find((x) => o && (x.name.toLowerCase() === o || o.includes(x.name.toLowerCase())));
-      if (p) paid[p.name] += t.amount; else { un += t.amount; unSrc[t.source || 'Unknown'] = (unSrc[t.source || 'Unknown'] || 0) + t.amount; }
+      if (p) { paid[p.name] += t.amount;
+        // a purchase marked "all for one person" or a custom split counts its own way; everything else uses the usual shares
+        const w = Array.isArray(t.who) ? t.who.filter((x) => people.some((q2) => q2.name === x.name)) : null, wt = w ? w.reduce((s2, x) => s2 + x.pct, 0) : 0;
+        if (w && wt > 0) { custN++; w.forEach((x) => { shouldP[x.name] += t.amount * x.pct / wt; }); } else people.forEach((q2) => { shouldP[q2.name] += t.amount * (q2.pct / 100); }); }
+      else { un += t.amount; unSrc[t.source || 'Unknown'] = (unSrc[t.source || 'Unknown'] || 0) + t.amount; }
     });
     const known = tot - un, cols = ['#2f6fd6', '#f6d84a', '#7b5ea7', '#0b5e31'];
     const sl = people.map((p, i) => ({ label: p.name, value: paid[p.name], color: cols[i % cols.length] })); if (un > 0) sl.push({ label: 'Unassigned', value: un, color: '#9aa3b2' });
     const t = document.createElement('table'); t.className = 'fd-table'; const tb = document.createElement('tbody');
     const hr = document.createElement('tr'); ['Person', 'Share', 'Should pay', 'Paid', 'Difference'].forEach((c, i) => { const th = document.createElement('th'); th.textContent = c; if (!i) th.className = 'fd-l'; hr.append(th); }); tb.append(hr);
-    const diffs = people.map((p) => { const should = known * (p.pct / 100), d = paid[p.name] - should; const tr = document.createElement('tr'); tr.append(td(p.name, 'fd-l'), td(`${p.pct}%`), td(money0(should)), td(money0(paid[p.name])), td((d >= 0 ? '+' : '−') + money0(Math.abs(d)), d >= 0 ? 'fd-good' : 'fd-bad')); tb.append(tr); return [p.name, d]; });
+    const diffs = people.map((p) => { const should = shouldP[p.name], d = paid[p.name] - should; const tr = document.createElement('tr'); tr.append(td(p.name, 'fd-l'), td(`${p.pct}%`), td(money0(should)), td(money0(paid[p.name])), td((d >= 0 ? '+' : '−') + money0(Math.abs(d)), d >= 0 ? 'fd-good' : 'fd-bad')); tb.append(tr); return [p.name, d]; });
     t.append(tb);
     const side = document.createElement('div'); side.style.flex = '1 1 280px'; side.append(t);
     const owe = document.createElement('p'); owe.className = 'fd-rb-h';
@@ -4902,13 +4928,14 @@
     side.append(owe);
     if (un > 0) { const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = `${money0(un)} came from accounts with no Owner set (${Object.keys(unSrc).slice(0, 4).join(', ')}${Object.keys(unSrc).length > 4 ? '…' : ''}). Set Owner on those accounts to count them. Unassigned spending is left out of the split.`; side.append(n); }
     el.append(ringBox(ring(sl, [money0(tot), 'shared spending'], { size: 160, width: 28, labels: true, title: 'Who paid', chart: 'ring-split' }), side, ['Who paid · ' + money0(tot), sl]));
-    settleBox(el, people, paid);
+    if (custN) { const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = TR(custN === 1 ? '1 purchase is split differently from the usual shares (set in the transaction editor), so “Should pay” counts it its own way.' : '{0} purchases are split differently from the usual shares (set in the transaction editor), so “Should pay” counts them their own way.').replace('{0}', custN); side.append(n); }
+    settleBox(el, people, paid, shouldP);
   });
 
   // ---- settlements: close a period (its split is saved and won't change with later rules), record who paid whom ----
   // Kept in this dashboard's settings as totals only (no transaction detail). Payments are separate from spending.
   let stlOpen = false;
-  function settleBox(el, people, paid) {
+  function settleBox(el, people, paid, should) {
     if (!window.FDSettle) return;
     const S0 = prefGet('settlements', { periods: [], payments: [] }) || {}, P = Array.isArray(S0.periods) ? S0.periods : [], PAY = Array.isArray(S0.payments) ? S0.payments : [];
     const save = (next) => prefSet('settlements', { periods: next.periods.slice(-120), payments: next.payments.slice(-500) });
@@ -4923,7 +4950,7 @@
     const overlap = P.find((x) => !(x.to < from || x.from > to));
     const row = document.createElement('div'); row.className = 'fd-rb-row';
     if (from && !overlap) row.append(rbtn(`Close ${label(from, to)}`, async () => {
-      const stm = window.FDSettleStatement(people, paid);
+      const stm = window.FDSettleStatement(people, paid, should);
       await save({ periods: [...P, { id: Date.now().toString(36), from, to, label: label(from, to), closedAt: new Date().toISOString(), ...stm }].sort((a, b) => (a.from < b.from ? -1 : 1)), payments: PAY });
     }, false));
     else if (overlap) { const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = `${overlap.label} is already closed. To close the next period, pick a range after it.`; box.append(n); }
