@@ -440,3 +440,22 @@ test('household split: one purchase can be for one person or a custom split, and
   const t = engine({ imports: [{ ...imp('a', 'Card', 'credit', [tx('2026-10-03', 'TARGET', 50)]), book: 'Shared' }], edits })('txns');
   assert.deepEqual(JSON.parse(JSON.stringify(t[0].who)), [{ name: 'Sam', pct: 100 }]);
 });
+
+test('year-in-review share card: percentages and ranks only, never dollar amounts', () => {
+  const ctx = { dash: { calc: () => {}, params: () => ({}) }, console, Date, Math, JSON, Intl }; vm.runInNewContext(SRC, ctx);
+  const T = []; const add = (month, type, vendor, category, amount, oneTime) => T.push({ month, type, vendor, category, amount, oneTime: !!oneTime });
+  for (let i = 1; i <= 12; i++) { const m = `2026-${String(i).padStart(2, '0')}`, p = `2025-${String(i).padStart(2, '0')}`;
+    add(m, 'income', 'ACME', 'Paycheck', 4000); add(p, 'income', 'ACME', 'Paycheck', 3900);
+    add(m, 'expense', 'Kroger', 'Groceries', 611.37); add(m, 'expense', 'Kroger', 'Groceries', 100); add(m, 'expense', 'Landlord', 'Housing', 1450); add(m, 'expense', 'Chipotle', 'Dining', 223.45);
+    add(p, 'expense', 'Kroger', 'Groceries', 700); add(p, 'expense', 'Landlord', 'Housing', 1450); add(p, 'expense', 'Chipotle', 'Dining', 450);
+    if (i === 7) add(m, 'expense', 'Delta', 'Travel', 2987.65, true); }
+  const f = ctx.yearCardFacts(T, '2026');
+  assert.equal(f.months, 12); assert.equal(f.kept.of, 12); assert.equal(f.kept.n, 11);
+  assert.equal(f.top[0].name, 'Housing'); assert.equal(f.top[0].rank, 1); assert.ok(f.top.every((t) => t.pct > 0 && t.pct <= 100));
+  assert.equal(f.move.name, 'Dining'); assert.equal(f.move.pct, -50);
+  assert.equal(f.store, 'Kroger'); assert.equal(ctx.yearCardFacts(T, '2026', { stores: false }).store, null);
+  assert.ok(f.rate > 0 && f.rate < 100); assert.ok(f.spendChange < 0);
+  const txt = JSON.stringify(f);
+  for (const amt of ['611', '1450', '223', '4000', '2987', '3900']) assert.ok(!txt.includes(amt), 'no dollar figure ' + amt + ' in ' + txt);
+  assert.equal(ctx.yearCardFacts(T, '2024').months, 0);
+});

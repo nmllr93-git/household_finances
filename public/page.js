@@ -3083,7 +3083,7 @@
     if (!ry || !ys.includes(ry)) ry = ys[ys.length - 1];
     const bar = document.createElement('div'); bar.className = 'fd-rb-row';
     const s = document.createElement('select'); s.className = 'dash-select'; ys.slice().reverse().forEach((y) => s.append(new Option(y, y))); s.value = ry;
-    s.addEventListener('change', () => { ry = s.value; rmo = null; ['reviewHead', 'reviewExtra', 'reviewMonths', 'reviewSnap', 'reviewCats'].forEach((d) => dash.draw(d)); });
+    s.addEventListener('change', () => { ry = s.value; rmo = null; ['reviewHead', 'reviewShare', 'reviewExtra', 'reviewMonths', 'reviewSnap', 'reviewCats'].forEach((d) => dash.draw(d)); });
     const lab = document.createElement('span'); lab.textContent = 'Year'; bar.append(lab, s);
     const y = rStats(rTx(ry + '-')), py = rStats(rTx(String(+ry - 1) + '-'));
     const months = [...new Set(rTx(ry + '-').map((t) => t.month))].sort();
@@ -3107,6 +3107,58 @@
       if (a0 && a1 && a1[0] > a0[0] && py.spend) { const infl = ((a1[1] - a0[1]) / a0[1]) * 100, sp = ((y.spend - py.spend) / py.spend) * 100, real = sp - infl;
         g.append(tile('After inflation', `${real >= 0 ? '+' : '−'}${Math.abs(real).toFixed(1)}%`, `spending ${sp >= 0 ? '+' : '−'}${Math.abs(sp).toFixed(1)}% vs prices ${infl >= 0 ? '+' : '−'}${Math.abs(infl).toFixed(1)}%`, real > 0 ? 'fd-bad' : 'fd-good')); } }
     el.append(bar, g, hideBar());
+  });
+  // ---- year in review share card: an image with percentages and ranks only (no dollar amounts), drawn on this device ----
+  let RSHARE = false, RSTORE = true;
+  function yearCardCanvas(f) {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const BR = '#9C4A2F', GOLD = '#E3A848', INK = '#2B2420', MUTE = '#7A6E66', BG = '#FBF6EF', F = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    const fit = (t, max, font) => { g.font = font; let s2 = String(t); if (g.measureText(s2).width <= max) return s2; while (s2.length > 1 && g.measureText(s2 + '…').width > max) s2 = s2.slice(0, -1); return s2 + '…'; };
+    g.fillStyle = BG; g.fillRect(0, 0, W, H); g.fillStyle = BR; g.fillRect(0, 0, W, 14);
+    g.fillStyle = BR; g.font = F(700, 34); g.fillText('Larenest', 80, 100);
+    g.fillStyle = INK; g.font = F(800, 92); g.fillText(fit(TR('{0} in review').replace('{0}', f.year), W - 160, F(800, 92)), 80, 215);
+    if (f.months < 12) { g.fillStyle = MUTE; g.font = F(500, 34); g.fillText(TR('{0} months of data').replace('{0}', f.months), 80, 270); }
+    let y = 330;
+    if (f.rate != null) { g.fillStyle = f.rate >= 0 ? BR : INK; g.font = F(800, 210); const big = (f.rate >= 0 ? '' : '−') + Math.abs(f.rate) + '%'; g.fillText(big, 72, y + 180);
+      const bw = g.measureText(big).width; g.fillStyle = INK; g.font = F(600, 40); g.fillText(f.rate >= 0 ? TR('of income kept') : TR('more spent than came in'), 100 + bw, y + 120);
+      y += 250; }
+    const line = (label, value) => { g.fillStyle = MUTE; g.font = F(500, 34); g.fillText(fit(label, W - 160, F(500, 34)), 80, y); g.fillStyle = INK; g.font = F(700, 46); g.fillText(fit(value, W - 160, F(700, 46)), 80, y + 56); y += 118; };
+    const mon = (m) => new Date(m + '-01T00:00:00Z').toLocaleString(LOC, { month: 'long', timeZone: 'UTC' });
+    if (f.kept && f.kept.of >= 2) line(TR('Months with money left over'), TR('{0} of {1}').replace('{0}', f.kept.n).replace('{1}', f.kept.of));
+    if (f.best) line(TR('Best month'), TR('{0} · {1}% kept').replace('{0}', mon(f.best.month)).replace('{1}', f.best.rate));
+    if (f.spendChange != null) line(TR('Everyday spending vs {0}').replace('{0}', +f.year - 1), f.spendChange === 0 ? TR('About the same') : (f.spendChange < 0 ? TR('{0}% lower') : TR('{0}% higher')).replace('{0}', Math.abs(f.spendChange)));
+    if (f.move) line(TR('Biggest shift vs {0}').replace('{0}', +f.year - 1), `${f.move.name} ${f.move.pct > 0 ? '+' : '−'}${Math.abs(f.move.pct)}%`);
+    if (f.store) line(TR('Most visited'), f.store);
+    if (f.top.length) { y += 10; g.fillStyle = MUTE; g.font = F(500, 34); g.fillText(TR('Where the money went'), 80, y); y += 30;
+      const mx = Math.max(...f.top.map((t) => t.pct || 0), 1);
+      for (const t of f.top) { const bwid = Math.max(8, Math.round(((t.pct || 0) / mx) * 560)); g.fillStyle = t.rank === 1 ? BR : GOLD; g.fillRect(80, y + 14, bwid, 44);
+        g.fillStyle = INK; g.font = F(700, 36); g.fillText(`${t.pct}%`, 80 + bwid + 18, y + 50); g.font = F(500, 34); const lx = 80 + bwid + 18 + g.measureText(`${t.pct}% `).width + 12;
+        g.fillText(fit(`${t.rank}. ${t.name}`, Math.max(120, W - 80 - lx), F(500, 34)), lx, y + 50); y += 72; } }
+    g.fillStyle = MUTE; g.font = F(500, 28); g.fillText(TR('Percentages only, no dollar amounts · made with Larenest'), 80, H - 60);
+    return c;
+  }
+  dash.draw('reviewShare', (el) => {
+    if (st('txns') !== 'ok') return;
+    el.replaceChildren(); { const ys = rYears(); if (!ry || !ys.includes(ry)) ry = ys[ys.length - 1] || null; } if (!ry || !window.FDYearCard) return;
+    const row = document.createElement('div'); row.className = 'fd-row fd-sharerow';
+    row.append(rbtn(RSHARE ? TR('Hide share card') : TR('Make a share card'), () => { RSHARE = !RSHARE; dash.draw('reviewShare'); }));
+    const n = document.createElement('span'); n.className = 'fd-note'; n.textContent = TR('An image you can post: percentages and ranks only, never dollar amounts.'); row.append(n); el.append(row);
+    if (!RSHARE) return;
+    const f = window.FDYearCard(rows('txns').filter((t) => t.book === book()), ry, { stores: RSTORE });
+    const cv = yearCardCanvas(f), box = document.createElement('div'); box.className = 'fd-sharebox';
+    const img = document.createElement('img'); img.className = 'fd-shareimg'; img.alt = TR('{0} in review').replace('{0}', ry); img.src = cv.toDataURL('image/png');
+    const side = document.createElement('div'); side.className = 'fd-shareside';
+    const lab = document.createElement('label'); lab.className = 'fd-check'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = RSTORE;
+    cb.addEventListener('change', () => { RSTORE = cb.checked; dash.draw('reviewShare'); }); lab.append(cb, ' ' + TR('Show the store I visited most'));
+    const name = `larenest-${ry}-in-review.png`;
+    const blob = () => new Promise((res) => cv.toBlob(res, 'image/png'));
+    const save = rbtn(TR('Save image'), async () => { const b = await blob(); if (window.FD_LOCAL && window.FDLocal && window.FDLocal.saveBytes) return window.FDLocal.saveBytes(name, new Uint8Array(await b.arrayBuffer()), 'image/png', TR('Save or share'));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }, false);
+    const acts = document.createElement('div'); acts.className = 'fd-row'; acts.append(save);
+    if (!(window.FD_LOCAL && window.FDLocal) && navigator.canShare) { const test = new File([new Uint8Array(1)], name, { type: 'image/png' });
+      if (navigator.canShare({ files: [test] })) acts.append(rbtn(TR('Share…'), async () => { try { await navigator.share({ files: [new File([await blob()], name, { type: 'image/png' })] }); } catch {} })); }
+    const note = document.createElement('p'); note.className = 'fd-note'; note.textContent = TR('Made on this device; nothing is uploaded. Check the picture before you post it: category and store names are shown.');
+    side.append(lab, acts, note); box.append(img, side); el.append(box);
   });
   // year in review extras: savings rate month by month, net worth over the year, biggest changes vs last year, top vendors
   dash.draw('reviewExtra', (el) => {

@@ -566,3 +566,14 @@ window.FDI18n.add({
   'The calendar app fetches the link itself, so it has to be able to reach this computer at that address and trust its connection. Google Calendar can only fetch links on the public internet, so for Google use the file instead, unless this server is reachable online.': 'La app de calendario abre el enlace por su cuenta, así que tiene que poder llegar a este ordenador en esa dirección y confiar en su conexión. Google Calendar solo puede abrir enlaces de internet público, así que para Google usa el archivo, salvo que este servidor sea accesible en línea.',
   'New link (the old one stops working)': 'Nuevo enlace (el anterior deja de funcionar)', 'Turn off the link': 'Desactivar el enlace', 'Loading…': 'Cargando…',
 });
+window.FDI18n.add({
+  '{0} in review': '{0} en resumen', '{0} months of data': '{0} meses de datos', 'of income kept': 'de los ingresos ahorrado', 'more spent than came in': 'más gastado de lo que entró',
+  'Months with money left over': 'Meses con dinero de sobra', '{0} of {1}': '{0} de {1}', 'Best month': 'Mejor mes', '{0} · {1}% kept': '{0} · {1}% ahorrado',
+  'Everyday spending vs {0}': 'Gasto diario frente a {0}', 'About the same': 'Más o menos igual', '{0}% lower': '{0}% menos', '{0}% higher': '{0}% más',
+  'Biggest shift vs {0}': 'Mayor cambio frente a {0}', 'Most visited': 'Más visitado', 'Where the money went': 'A dónde fue el dinero',
+  'Percentages only, no dollar amounts · made with Larenest': 'Solo porcentajes, sin cantidades en dólares · hecho con Larenest',
+  'Hide share card': 'Ocultar tarjeta para compartir', 'Make a share card': 'Crear tarjeta para compartir',
+  'An image you can post: percentages and ranks only, never dollar amounts.': 'Una imagen que puedes publicar: solo porcentajes y posiciones, nunca cantidades en dólares.',
+  'Show the store I visited most': 'Mostrar la tienda que más visité', 'Save image': 'Guardar imagen', 'Save or share': 'Guardar o compartir', 'Share…': 'Compartir…',
+  'Made on this device; nothing is uploaded. Check the picture before you post it: category and store names are shown.': 'Se crea en este dispositivo; no se sube nada. Revisa la imagen antes de publicarla: se ven los nombres de categorías y tiendas.',
+});

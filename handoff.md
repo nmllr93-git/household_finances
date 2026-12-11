@@ -1,6 +1,6 @@
 # Larenest handoff
 
-Updated 2026-12-11: working through the 2026-12-11 backlog gaps in `docs/FUTURE.md` one at a time (Nate's order: subscriptions, alerts, price history, backups, household split, calendar feed, year-in-review share card; sinking funds on hold). Items 1-6 (subscription detector, alerts beyond the app, price history, backup gaps, per-purchase household split, bills calendar) are committed, not released — see §6 and docs/FUTURE.md. Pushing to `main` waits on Nate's OK of the screenshots (styling rule).
+Updated 2026-12-11: working through the 2026-12-11 backlog gaps in `docs/FUTURE.md` one at a time (Nate's order: subscriptions, alerts, price history, backups, household split, calendar feed, year-in-review share card; sinking funds on hold). All 7 items (subscription detector, alerts beyond the app, price history, backup gaps, per-purchase household split, bills calendar, year-in-review share card) are committed, not released — see §6 and docs/FUTURE.md. Pushing to `main` waits on Nate's OK of the screenshots (styling rule).
 
 Updated 2026-12-02 (later): added a fourth small fix on `main`, not yet released — a one-time Needs-attention tip once a dashboard has 10+ entries saved through "Add income or an expense by hand," pointing out that importing a statement (or bank sync) can save the retyping. See §6. `public/sw.js` cache bumped to `hf-v167`. The user asked where else users might get caught up; candidates discussed but not yet built are in §7 under "Accessibility / less-technical-user pass."
 
@@ -108,6 +108,8 @@ Data conventions worth remembering:
   Re-verified with Playwright against the same synthetic 10-year book (see §6): a real edit now causes exactly 0 `redrawAll()` calls (previously 1, same as the unfixed baseline, even right after commit `1f3283e` alone), and the per-version-bump render-and-draw cost dropped from ~1.1-1.9s to ~300-430ms. **The user reviewed this and decided it's acceptable for now — full E2 is shelved (see §6/§7).**
 
 ## 6. Done recently (all on main; released unless noted)
+
+**Not yet released (2026-12-11): year-in-review share card.** `yearCardFacts(txns, year, {stores})` in `public/calcs.js` (exposed as `window.FDYearCard`) returns only percentages, ranks, month counts and names; `reviewShare` draw in page.js renders it to a canvas (`yearCardCanvas`) and saves via `FDLocal.saveBytes` in phone-only mode, a download elsewhere, plus `navigator.share` when files can be shared. Keep it free of dollar amounts: a test in test/calcs.test.mjs checks the facts JSON.
 
 **Not yet released (2026-12-11): bills calendar (.ics).** `public/ics.js` (`FDIcs.occurrences` + `FDIcs.build`, also `require`d by server.js) turns the subs rows plus confirmed schedules (`scheduleOccurrences` from calcs.js; a confirmed bill replaces the estimate it `replaces`) into all-day events. Upcoming bills section: `calFeed` draw in page.js with "Download calendar file" (uses `saveFile`, so the phone share sheet in phone-only mode) and, not in phone-only mode, "Calendar link…". Server: table `cal_feeds` (token, book_id, username, amounts), `GET/POST/DELETE /api/books/:id/calfeed` (view-only logins allowed), public `GET /api/cal/<token>.ics` before the sign-in check (404 once revoked or the login loses access). The HTTPS-only rule still applies to the feed.
 

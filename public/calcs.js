@@ -59,6 +59,40 @@ function settlementStatement(people, paid, should) {
 }
 if (typeof window !== 'undefined') { window.FDSettle = settlementBalances; window.FDSettleStatement = settlementStatement; }
 
+// Year-in-review share card: only percentages, ranks, counts of months and names — never a dollar amount — so the
+// picture can be posted anywhere. txns: rows of the txns calc for one dashboard. Built on the device; nothing is uploaded.
+function yearCardFacts(txns, year, opts) {
+  const o = opts || {}, Y = String(year), P = String(+Y - 1), pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
+  const of = (pre) => (txns || []).filter((t) => String(t.month || '').startsWith(pre) && (t.type === 'income' || t.type === 'expense'));
+  const tY = of(Y + '-'), tP = of(P + '-');
+  const sum = (l) => { const s = { inc: 0, spend: 0, one: 0, cats: {}, visits: {} };
+    for (const t of l) { const a = Number(t.amount) || 0; if (t.type === 'income') { s.inc += a; continue; }
+      if (t.oneTime) s.one += a; else s.spend += a;
+      const c = t.category || 'Uncategorized'; if (!/^transfers?$/i.test(c)) s.cats[c] = (s.cats[c] || 0) + a;
+      if (t.vendor && !/^transfers?$/i.test(t.vendor)) s.visits[t.vendor] = (s.visits[t.vendor] || 0) + 1; }
+    return s; };
+  const y = sum(tY), months = [...new Set(tY.map((t) => t.month))].sort();
+  const out = { year: Y, months: months.length, rate: y.inc > 0 ? pct(y.inc - y.spend - y.one, y.inc) : null, top: [], kept: null, best: null, spendChange: null, move: null, store: null };
+  if (!months.length) return out;
+  const catTot = Object.values(y.cats).reduce((a, b) => a + b, 0);
+  out.top = Object.entries(y.cats).filter(([k, v]) => v > 0 && k !== 'Uncategorized').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, v], i) => ({ rank: i + 1, name, pct: pct(v, catTot) }));
+  const per = months.map((m) => { const s = sum(tY.filter((t) => t.month === m)); return { m, inc: s.inc, net: s.inc - s.spend - s.one }; });
+  out.kept = { n: per.filter((x) => x.net > 0).length, of: per.length };
+  const withInc = per.filter((x) => x.inc > 0); if (withInc.length >= 2) { const b = withInc.slice().sort((a, b2) => b2.net / b2.inc - a.net / a.inc)[0]; if (b.net > 0) out.best = { month: b.m, rate: pct(b.net, b.inc) }; }
+  // like for like: compare only the months that have data in both years
+  const pm = new Set(tP.map((t) => String(t.month).slice(5))), same = months.filter((m) => pm.has(m.slice(5)));
+  if (same.length >= 3) {
+    const a = sum(tY.filter((t) => same.includes(t.month))), b = sum(tP.filter((t) => same.includes(Y + String(t.month).slice(4))));
+    if (b.spend > 0) out.spendChange = Math.round(((a.spend - b.spend) / b.spend) * 100);
+    const aT = Object.values(a.cats).reduce((x, z) => x + z, 0);
+    const mv = Object.keys(a.cats).filter((k) => k !== 'Uncategorized' && b.cats[k] > 0 && a.cats[k] / aT >= 0.05).map((k) => ({ name: k, pct: Math.round(((a.cats[k] - b.cats[k]) / b.cats[k]) * 100) })).filter((x) => Math.abs(x.pct) >= 10).sort((x, z) => Math.abs(z.pct) - Math.abs(x.pct));
+    if (mv.length) out.move = mv[0];
+  }
+  if (o.stores !== false) { const v = Object.entries(y.visits).sort((a, b) => b[1] - a[1])[0]; if (v && v[1] >= 3) out.store = v[0]; }
+  return out;
+}
+if (typeof window !== 'undefined') window.FDYearCard = yearCardFacts;
+
 // Confirmed bills and paydays for the cash forecast. A schedule repeats from its start date; one occurrence can be
 // skipped or moved (to another date and/or amount) without changing the rest. These are plans, not transactions:
 // they appear only in the forecast and never in actual totals.
