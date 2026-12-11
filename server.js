@@ -71,7 +71,7 @@ const db = new DatabaseSync(DB_FILE);
 const CRYPT = require('./core/crypt');
 let DEK = null; // the data key, in memory only while unlocked
 { const prep = db.prepare.bind(db);
-  const dec = (r) => { if (!r || !DEK) return r; for (const k in r) { const v = r[k]; if (CRYPT.isEncStr(v)) r[k] = CRYPT.decStr(DEK, v); else if (CRYPT.isEncBuf(v)) r[k] = CRYPT.decBuf(DEK, v); } return r; };
+  const dec = (r) => { if (!r || !DEK) return r; for (const k in r) { const v = r[k]; if (CRYPT.isEncBuf(v)) r[k] = CRYPT.decBuf(DEK, v); else if (CRYPT.sealedWith(DEK, v)) r[k] = CRYPT.decStr(DEK, v); } return r; };
   db.prepare = (sql) => { const st = prep(sql); if (!/^\s*SELECT/i.test(sql)) return st; const g = st.get.bind(st), al = st.all.bind(st); st.get = (...x) => dec(g(...x)); st.all = (...x) => al(...x).map(dec); return st; }; }
 let ENC_ON = false; // set once the enc_meta table is read
 const lockedErr = () => Object.assign(new Error('The data is locked. Unlock it with the encryption password first.'), { code: 423 });
@@ -382,16 +382,27 @@ const SF_FILE = path.join(DATA_DIR, 'simplefin.json');
 const sfAll = () => { try { return JSON.parse(fs.readFileSync(SF_FILE, 'utf8')) || {}; } catch { return {}; } };
 const SIMPLEFIN = require('./core/simplefin.js').createSimpleFin({
   request: async (method, url, headers) => { const r = await fetch(url, { method, headers: { 'User-Agent': 'household-finance', ...headers }, signal: AbortSignal.timeout(60000) }); return { status: r.status, text: await r.text() }; },
-  load: (id) => sfAll()[id] || null,
-  save: (id, st) => { const a = sfAll(); if (st) a[id] = st; else delete a[id]; fs.writeFileSync(SF_FILE, JSON.stringify(a)); try { fs.chmodSync(SF_FILE, 0o600); } catch {} },
+  load: (id) => openObj(sfAll()[id]) || null,
+  save: (id, st) => { const a = sfAll(); if (st) a[id] = sealObj(st); else delete a[id]; privWrite(SF_FILE, a); },
   bookData: (id) => { const p = (r) => { try { return JSON.parse(r.json); } catch { return {}; } }; return { imports: BOOKS_STORE.listDocs(id, 'imports').map(p), accounts: BOOKS_STORE.listDocs(id, 'accounts').map(p) }; },
   addDoc: async (id, coll, doc) => { const book = db.prepare('SELECT id, name, label FROM books WHERE id = ?').get(id); const r = await BOOKS.handle('POST', [coll], book, async () => doc, 'SimpleFIN');
     try { logActivity('SimpleFIN', id, 'POST', coll, r, null); } catch {} },
 });
 // ---------- your own Plaid keys (core/banklinks.js); keys and connections in private files, not in backups ----------
 const BK_FILE = path.join(DATA_DIR, 'banklink-keys.json');
-const bankKeys = () => { try { return JSON.parse(fs.readFileSync(BK_FILE, 'utf8')) || {}; } catch { return {}; } };
-const privWrite = (f, obj) => { fs.writeFileSync(f, JSON.stringify(obj)); try { fs.chmodSync(f, 0o600); } catch {} };
+const bankKeys = () => { try { return openObj(JSON.parse(fs.readFileSync(BK_FILE, 'utf8'))) || {}; } catch { return {}; } };
+const privWrite = (f, obj, pretty) => { fs.writeFileSync(f, pretty ? JSON.stringify(obj, null, 2) : JSON.stringify(obj)); try { fs.chmodSync(f, 0o600); } catch {} };
+// A second machine-bound key (same mechanism as the auto-unlock key above, a separate file so compromising one
+// doesn't also open the other), used to wrap bank-sync credentials (SimpleFIN access URLs, Plaid access tokens
+// and client secret) at rest. Unlike the database, these files are deliberately kept outside backups and outside
+// the user's own at-rest-encryption toggle — so without this, the single strongest credential in the app would
+// sit as plaintext JSON protected only by file permissions. This wrapping is always on, independent of that toggle.
+const credKeyFile = () => path.join(AUTO_DIR, 'creds-' + crypto.createHash('sha256').update(path.resolve(DATA_DIR)).digest('hex').slice(0, 16) + '.key');
+const credKey = () => { try { return Buffer.from(fs.readFileSync(credKeyFile(), 'utf8').trim(), 'base64'); } catch {}
+  const k = crypto.randomBytes(32); fs.mkdirSync(AUTO_DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(credKeyFile(), k.toString('base64'), { mode: 0o600 }); return k; };
+const sealObj = (obj) => ({ _sealed: CRYPT.seal(credKey(), Buffer.from(JSON.stringify(obj), 'utf8')).toString('base64') });
+// Back-compat: a file saved before this change is still plain JSON, so it loads as-is until the next save reseals it.
+const openObj = (rec) => { if (rec && typeof rec === 'object' && typeof rec._sealed === 'string') { try { return JSON.parse(CRYPT.open(credKey(), Buffer.from(rec._sealed, 'base64')).toString('utf8')); } catch { return null; } } return rec; };
 // plain HTTPS to the bank-sync service
 const tlsRequest = (method, url, headers, body, tls) => new Promise((resolve, reject) => {
   const u = new URL(url); const r = require('node:https').request({ method, hostname: u.hostname, path: u.pathname + u.search, headers: { 'User-Agent': 'Larenest', ...headers, ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) }, ...(tls ? { cert: tls.cert, key: tls.key } : {}), timeout: 60000 }, (res) => {
@@ -404,8 +415,8 @@ for (const [id, make] of [['plaid', BANKLINKS.createPlaid]]) {
   const label = 'Plaid';
   BANKSYNC[id] = { all, engine: require('./core/simplefin.js').createBankSync({
     provider: make({ request: tlsRequest, keys: bankKeys }),
-    load: (b) => all()[b] || null,
-    save: (b, st) => { const a = all(); if (st) a[b] = st; else delete a[b]; privWrite(file, a); },
+    load: (b) => openObj(all()[b]) || null,
+    save: (b, st) => { const a = all(); if (st) a[b] = sealObj(st); else delete a[b]; privWrite(file, a); },
     bookData: (b) => { const p = (r) => { try { return JSON.parse(r.json); } catch { return {}; } }; return { imports: BOOKS_STORE.listDocs(b, 'imports').map(p), accounts: BOOKS_STORE.listDocs(b, 'accounts').map(p) }; },
     addDoc: async (b, coll, doc) => { const book = db.prepare('SELECT id, name, label FROM books WHERE id = ?').get(b); const r = await BOOKS.handle('POST', [coll], book, async () => doc, label); try { logActivity(label, b, 'POST', coll, r, null); } catch {} },
   }) };
@@ -465,7 +476,7 @@ function logActivity(user, bookId, method, coll, r, before) {
 const DIGEST = require('./digest.js');
 const DIGEST_FILE = () => path.join(DATA_DIR, 'digest.json');
 const digestCfg = () => { try { return JSON.parse(fs.readFileSync(DIGEST_FILE(), 'utf8')) || {}; } catch { return {}; } };
-const digestSave = (c) => fs.writeFileSync(DIGEST_FILE(), JSON.stringify(c, null, 2));
+const digestSave = (c) => privWrite(DIGEST_FILE(), c, true);
 const ownerName = () => (db.prepare('SELECT username FROM users ORDER BY rowid LIMIT 1').get() || {}).username;
 async function digestFor(username) {
   const parts = []; let total = '';
@@ -593,7 +604,7 @@ async function api(req, res, url) {
         if (['sandbox', 'production'].includes(x.env)) pl.env = x.env;
         if (x.clear) delete k.plaid; else k.plaid = pl; }
     } catch (e) { return send(res, e.code || 400, { error: e.message }); }
-    privWrite(BK_FILE, k); return send(res, 200, show());
+    privWrite(BK_FILE, sealObj(k)); return send(res, 200, show());
   }
   if (parts[1] === 'keys') {
     // API keys page: which keys are set (never the keys themselves). Only the first account created (the server owner) can change them.
@@ -605,7 +616,7 @@ async function api(req, res, url) {
       const body = await readJson(req); const allowed = ['finnhub', 'fmp', 'fred', 'bls', 'eia'];
       if (typeof body.state === 'string') { const v = body.state.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); if (v) cur.state = v; else delete cur.state; }
       for (const n of allowed) if (typeof body[n] === 'string') { const v = body[n].trim().replace(/[^\w\-.]/g, '').slice(0, 120); if (v) cur[n] = v; else delete cur[n]; }
-      fs.writeFileSync(file, JSON.stringify(cur, null, 2)); await MARKET.resetKeys();
+      privWrite(file, cur, true); await MARKET.resetKeys();
       return send(res, 200, { ok: true });
     }
   }

@@ -4283,7 +4283,11 @@
       priorTax: Number(Y.priorTax) || null, highIncome: !!Y.highIncome, payments: Y.payments || [] }); };
   const bizYears = () => { const ys = new Set([new Date().getFullYear()]); rows('txns').forEach((t) => { if (t.book === book() && t.biz) ys.add(Number(String(t.date || t.month).slice(0, 4))); }); return [...ys].filter(Boolean).sort((a, b) => b - a); };
   const lineName = (code) => (code === 'income' ? 'Income' : ((window.FDSchedC || []).find((x) => x[0] === code) || [code, code])[1]);
-  const csvEsc = (v) => { const s2 = String(v ?? ''); return /[",\r\n]/.test(s2) ? '"' + s2.replace(/"/g, '""') + '"' : s2; };
+  // Guards against CSV/spreadsheet formula injection: a vendor/note/description field can come from an imported
+  // bank statement or app export, so it isn't something this app controls. If it starts with a character a
+  // spreadsheet reads as a formula (=, +, -, @, or a tab/CR), prefix a single quote so Excel/Sheets/LibreOffice
+  // show it as text instead of executing it.
+  const csvEsc = (v) => { let s2 = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s2)) s2 = "'" + s2; return /[",\r\n]/.test(s2) ? '"' + s2.replace(/"/g, '""') + '"' : s2; };
   const bizPickers = (redraw) => { const w = document.createElement('div'); w.className = 'fd-row fd-bizpick';
     const bs = document.createElement('select'); bs.className = 'dash-select'; bs.setAttribute('aria-label', 'Business'); const L = BIZ().list;
     if (L.length > 1) bs.append(new Option('All businesses', '')); L.forEach((x) => bs.append(new Option(x.name, x.name))); if (L.length === 1) BZSEL.biz = L[0].name; bs.value = BZSEL.biz;

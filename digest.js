@@ -69,8 +69,19 @@ function buildDigest(book, data, now = new Date()) {
 }
 
 // ---------- minimal SMTP client ----------
+// A value with an embedded CR/LF (or other control character) could inject extra SMTP commands (e.g. another
+// RCPT TO) or extra MIME headers once it's spliced into the raw command/header text below, so host/from/each
+// recipient get the same "no control characters, and no < > that would break out of the <...> wrapper" check
+// that Subject already got via hdr()'s base64 fallback.
+function assertHeaderSafe(label, s) {
+  const v = String(s ?? '').trim();
+  if (!v || /[\x00-\x1f\x7f<>]/.test(v)) throw new Error(`${label} doesn’t look like a valid address or host — it can’t contain a line break, control character, or < >.`);
+  return v;
+}
 function sendMail(cfg, { to, subject, text, html }) {
   return new Promise((resolve, reject) => {
+    const host = assertHeaderSafe('Mail server host', cfg.host);
+    cfg = { ...cfg, host };
     const port = Number(cfg.port) || 587, implicit = port === 465 || cfg.secure === true;
     let sock = implicit ? tls.connect({ host: cfg.host, port, servername: cfg.host }) : net.connect({ host: cfg.host, port });
     let buf = '', waiter = null, done = false;
@@ -93,12 +104,13 @@ function sendMail(cfg, { to, subject, text, html }) {
         e = await cmd(`EHLO ${os.hostname().replace(/[^\w.-]/g, '') || 'localhost'}`, [250]);
       } else if (!implicit && cfg.user && !cfg.allowPlain) throw new Error('The mail server doesn’t offer encryption (STARTTLS); not sending the password unencrypted. Use port 465 or 587.');
       if (cfg.user) { await cmd('AUTH LOGIN', [334]); await cmd(b64(cfg.user), [334]); await cmd(b64(cfg.pass || ''), [235]); }
-      const from = cfg.from || cfg.user;
+      const from = assertHeaderSafe('From address', cfg.from || cfg.user);
+      const recipients = [].concat(to).map((r) => assertHeaderSafe('Recipient address', r));
       await cmd(`MAIL FROM:<${from}>`, [250]);
-      for (const r of [].concat(to)) await cmd(`RCPT TO:<${r}>`, [250, 251]);
+      for (const r of recipients) await cmd(`RCPT TO:<${r}>`, [250, 251]);
       await cmd('DATA', [354]);
       const bnd = 'hf' + Date.now().toString(36);
-      const msg = [`From: Larenest <${from}>`, `To: ${[].concat(to).join(', ')}`, `Subject: ${hdr(subject)}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0',
+      const msg = [`From: Larenest <${from}>`, `To: ${recipients.join(', ')}`, `Subject: ${hdr(subject)}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0',
         `Content-Type: multipart/alternative; boundary="${bnd}"`, '', `--${bnd}`, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(text).replace(/.{76}/g, '$&\r\n'),
         `--${bnd}`, 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(html).replace(/.{76}/g, '$&\r\n'), `--${bnd}--`, ''].join('\r\n');
       await cmd(msg.replace(/^\./gm, '..') + '\r\n.', [250]);

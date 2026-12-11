@@ -45,9 +45,16 @@ function autoUnwrap(blob, keyfileKey) { try { return open(keyfileKey, Buffer.fro
 
 const isEncStr = (v) => typeof v === 'string' && v.startsWith(PFX);
 const isEncBuf = (v) => (v instanceof Uint8Array) && v.length > 4 && Buffer.from(v.buffer, v.byteOffset, 4).equals(MAGIC);
-const encStr = (dek, s) => (s == null || isEncStr(s) ? s : PFX + seal(dek, Buffer.from(String(s), 'utf8')).toString('base64'));
+// isEncStr alone isn't safe to use as the "already encrypted, don't re-encrypt / do decrypt" decision: a plaintext
+// field (an imported vendor name, a note) could coincidentally start with the literal "enc1:" prefix, which would
+// otherwise store it unencrypted forever and then fail to decrypt on read. sealedWith actually attempts the open
+// (GCM's auth tag makes a false "yes" cryptographically infeasible), so it's the check the real decision points use.
+function sealedWith(dek, v) { if (!isEncStr(v)) return false; try { open(dek, Buffer.from(v.slice(PFX.length), 'base64')); return true; } catch { return false; } }
+const encStr = (dek, s) => (s == null || sealedWith(dek, s) ? s : PFX + seal(dek, Buffer.from(String(s), 'utf8')).toString('base64'));
+// Unlike encStr, decStr is only ever called when the caller already means to decrypt: if it looks sealed
+// (isEncStr) but the key is wrong, throwing is correct (and expected by callers), not a bypass to guard against.
 const decStr = (dek, s) => (isEncStr(s) ? open(dek, Buffer.from(s.slice(PFX.length), 'base64')).toString('utf8') : s);
 const encBuf = (dek, b) => (b == null || isEncBuf(b) ? b : Buffer.concat([MAGIC, seal(dek, Buffer.from(b))]));
 const decBuf = (dek, b) => (isEncBuf(b) ? open(dek, Buffer.from(b).subarray(4)) : b);
 
-module.exports = { newDek: () => crypto.randomBytes(32), newRecoveryKey, wrapAll, unwrap, autoWrap, autoUnwrap, encStr, decStr, encBuf, decBuf, isEncStr, isEncBuf };
+module.exports = { newDek: () => crypto.randomBytes(32), newRecoveryKey, wrapAll, unwrap, autoWrap, autoUnwrap, encStr, decStr, encBuf, decBuf, isEncStr, isEncBuf, sealedWith, seal, open };

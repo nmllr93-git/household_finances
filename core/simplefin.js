@@ -54,6 +54,41 @@
   }
   function err(code, message) { const e = new Error(message); e.code = code; return e; }
 
+  // SSRF guard: a SimpleFIN setup token decodes to a URL the server will POST to. Reject anything that
+  // resolves to a loopback, private (RFC1918), link-local, or other non-public address, so a malicious or
+  // mistaken token can't be used to probe the server's own network. Best-effort in environments without
+  // Node's `dns` module (e.g. a browser, in phone-only mode) — falls back to the literal-hostname check only.
+  let dnsLookup = null;
+  try { const dns = require('dns'); if (dns && dns.promises && dns.promises.lookup) dnsLookup = (host) => dns.promises.lookup(host, { all: true }); } catch {}
+  function isPrivateAddress(addr) {
+    const a = String(addr || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!a) return true;
+    if (a === 'localhost' || a.endsWith('.local') || a.endsWith('.internal') || a.endsWith('.localdomain')) return true;
+    // IPv6 loopback / unique-local / link-local
+    if (a === '::1' || a === '::' || /^fe80:/.test(a) || /^f[cd][0-9a-f]{2}:/.test(a)) return true;
+    const m = a.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (m) {
+      const [n1, n2] = [Number(m[1]), Number(m[2])];
+      if (n1 === 127) return true; // loopback
+      if (n1 === 10) return true; // RFC1918
+      if (n1 === 172 && n2 >= 16 && n2 <= 31) return true; // RFC1918
+      if (n1 === 192 && n2 === 168) return true; // RFC1918
+      if (n1 === 169 && n2 === 254) return true; // link-local
+      if (n1 === 0) return true; // "this network"
+      if (n1 >= 224) return true; // multicast/reserved
+      return false;
+    }
+    return false; // not a literal IP and not an obviously-local name; resolved below if we can
+  }
+  async function assertPublicUrl(urlString) {
+    const u = new URL(urlString);
+    if (isPrivateAddress(u.hostname)) throw err(400, 'That setup token points to an address this server won’t connect to.');
+    if (dnsLookup) {
+      let addrs; try { addrs = await dnsLookup(u.hostname); } catch { return; } // if lookup fails, let the real request surface the error
+      for (const a of addrs || []) if (isPrivateAddress(a.address)) throw err(400, 'That setup token points to an address this server won’t connect to.');
+    }
+  }
+
   function createSimpleFin(env) {
     const busy = new Set();
     const P = env.provider || { id: 'simplefin', label: 'SimpleFIN', multi: false, connect: (b) => claim(b.token), pull: (access, start) => pull(access, start),
@@ -62,6 +97,7 @@
     async function claim(token) {
       let url; try { url = unb64(String(token || '').trim()); new URL(url); } catch { throw err(400, 'That doesn’t look like a SimpleFIN setup token. Copy the whole token from SimpleFIN Bridge and paste it here.'); }
       if (!/^https:\/\//i.test(url)) throw err(400, 'That setup token doesn’t point to a secure (https) address.');
+      await assertPublicUrl(url);
       const r = await env.request('POST', url, { 'Content-Length': '0' });
       if (r.status === 403) throw err(400, 'SimpleFIN says this setup token was already used or has expired. Make a new one in SimpleFIN Bridge and paste that.');
       if (r.status >= 400) throw err(502, 'SimpleFIN returned an error (HTTP ' + r.status + '). Try again in a few minutes.');
