@@ -3,6 +3,11 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+- Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
+- Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
+- Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
+
 ## Android 1.6.28
 - Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.
 - Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing

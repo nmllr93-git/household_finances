@@ -537,7 +537,7 @@ dash.calc('budget_totals', {
 
 dash.calc('subs', {
   title: 'Subscriptions and recurring bills',
-  description: 'Subscriptions: anything in the Subscriptions category or from a known streaming/software service. Recurring bills: any other vendor charged in at least 3 of the last 12 months at nearly the same amount (within 20% of its usual charge). Amounts are for the chosen range; the yearly cost is the latest charge × 12 for monthly charges.',
+  description: 'Subscriptions: anything in the Subscriptions category or from a known streaming/software service. Recurring bills: any other vendor charged at nearly the same amount (within 20% of its usual charge) on a steady schedule: every week, every 2 weeks, in at least 3 of the last 12 months, or once a year about a year apart. Amounts are for the chosen range; the yearly cost is the latest charge × 52, 26, 12 or 1 depending on how often it comes. cadence says how often (weekly, biweekly, monthly or yearly); firstDate is the first charge seen from that vendor.',
   inputs: ['txns', 'period', 'prefs'],
   fn: (txns, period, prefs) => {
     const add = (m, n) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -545,37 +545,67 @@ dash.calc('subs', {
     const notRec = {};
     for (const p of [...(prefs || [])].filter((p) => p.key === 'notRecurring').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) { try { notRec[p.book] = new Set((JSON.parse(p.value) || []).map((v) => String(v).toLowerCase())); } catch (e) {} }
     const KNOWN = /YouTube TV|HBO Max|Spotify|Netflix|Paramount\+|Google TV|Google Pixel|NBA League Pass|Prime Video|Hulu|Disney\+|Peacock|Apple|Audible|ChatGPT|Claude|GitHub|Microsoft|PlayStation/;
+    const NOT_BILLS = ['Groceries', 'Dining', 'Travel', 'Hobbies', 'Gifts', 'Donations', 'Home Improvement'];
     const all = (txns || []).filter((r) => r.type === 'expense' && !r.oneTime);
     const lastAll = all.reduce((m, r) => (r.month > m ? r.month : m), '');
     if (!lastAll) return [];
-    const yearAgo = add(lastAll, -11);
+    const yearAgo = add(lastAll, -11), twoYears = add(lastAll, -25);
     const idx = Object.fromEntries((period || []).map((m) => [m.month, m.i]));
     const n = (period || []).length || 1;
     const by = {};
     for (const r of all) {
       const k = `${r.book}|${r.vendor}`;
-      const o = (by[k] = by[k] || { book: r.book, vendor: r.vendor, sub: false, cat: r.category, recent: {}, series: new Array(n).fill(0), lastDate: '', last: 0 });
+      const o = (by[k] = by[k] || { book: r.book, vendor: r.vendor, sub: false, cat: r.category, recent: {}, charges: [], series: new Array(n).fill(0), lastDate: '', last: 0, firstDate: '' });
       if (r.month >= yearAgo) o.recent[r.month] = (o.recent[r.month] || 0) + r.amount;
+      if (r.month >= twoYears && /^\d{4}-\d{2}-\d{2}/.test(String(r.date))) o.charges.push({ d: String(r.date).slice(0, 10), a: r.amount });
       if (r.month in idx) o.series[idx[r.month]] += r.amount;
       if (String(r.date) >= o.lastDate) { o.lastDate = String(r.date); o.last = r.amount; }
+      if (r.date && (!o.firstDate || String(r.date) < o.firstDate)) o.firstDate = String(r.date).slice(0, 10);
       if (r.category === 'Subscriptions' || KNOWN.test(r.vendor)) o.sub = true;
     }
     const r2 = (x) => Math.round(x * 100) / 100;
+    const dayN = (d) => Date.parse(d + 'T00:00:00Z') / 864e5;
+    const medOf = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    // How often a vendor charges, from the gaps between its charges of about the same amount (newest first).
+    // Weekly and every-2-weeks need 4+ similar charges whose recent gaps line up; yearly needs two similar charges
+    // 11-13 months apart with nothing else from that vendor in between.
+    const cadenceOf = (charges) => {
+      const c = [...charges].sort((x, y) => x.d.localeCompare(y.d));
+      if (c.length < 2) return null;
+      const lastA = c[c.length - 1].a, recentAmts = c.slice(-8).map((x) => x.a), med = medOf(recentAmts);
+      const sim = c.filter((x) => Math.abs(x.a - med) <= med * 0.2);
+      if (sim.length >= 4) {
+        const gaps = []; for (let i = Math.max(1, sim.length - 7); i < sim.length; i++) gaps.push(dayN(sim[i].d) - dayN(sim[i - 1].d));
+        const g = medOf(gaps), fit = (lo, hi) => gaps.filter((x) => x >= lo && x <= hi).length >= Math.max(3, Math.ceil(gaps.length * 0.75));
+        if (g >= 5 && g <= 9 && fit(5, 9)) return 'weekly';
+        if (g >= 12 && g <= 16 && fit(12, 16)) return 'biweekly';
+      }
+      const a = c[c.length - 1], b = c[c.length - 2], gap = dayN(a.d) - dayN(b.d);
+      if (gap >= 335 && gap <= 395 && Math.abs(a.a - b.a) <= Math.max(a.a, b.a) * 0.2 && lastA > 0) return 'yearly';
+      if (gap >= 26 && gap <= 35 && Math.abs(a.a - b.a) <= Math.max(a.a, b.a) * 0.2) return 'monthly-ish';
+      return null;
+    };
+    const PER_YEAR = { weekly: 52, biweekly: 26, monthly: 12, yearly: 1 };
     const rows = [];
     for (const o of Object.values(by)) {
       const paid = Object.values(o.recent).filter((x) => x > 0);
-      let kind = null;
-      if (o.sub) kind = 'Subscription';
-      else if (paid.length >= 3 && !['Groceries', 'Dining', 'Travel', 'Hobbies', 'Gifts', 'Donations', 'Home Improvement'].includes(o.cat)) {
-        const med = [...paid].sort((a, b) => a - b)[Math.floor(paid.length / 2)];
-        if (paid.filter((x) => Math.abs(x - med) <= med * 0.2).length >= 3) kind = 'Recurring bill';
+      const billOK = !NOT_BILLS.includes(o.cat);
+      const cad = cadenceOf(o.charges);
+      let kind = null, cadence = null;
+      if (o.sub) { kind = 'Subscription'; cadence = cad === 'weekly' || cad === 'biweekly' || cad === 'yearly' ? cad : paid.length >= 3 || cad === 'monthly-ish' ? 'monthly' : 'yearly'; }
+      else if (billOK && (cad === 'weekly' || cad === 'biweekly')) { kind = 'Recurring bill'; cadence = cad; }
+      else if (billOK && paid.length >= 3) {
+        const med = medOf(paid);
+        if (paid.filter((x) => Math.abs(x - med) <= med * 0.2).length >= 3) { kind = 'Recurring bill'; cadence = 'monthly'; }
       }
+      if (!kind && billOK && cad === 'yearly') { kind = 'Recurring bill'; cadence = 'yearly'; }
       if (!kind || (notRec[o.book] && notRec[o.book].has(String(o.vendor).toLowerCase()))) continue;
       const total = o.series.reduce((s, x) => s + x, 0);
       if (!total && o.lastDate.slice(0, 7) < (period[0] || {}).month) continue;
-      const monthly = paid.length >= 3;
-      rows.push({ key: `${o.book}|${o.vendor}`, book: o.book, vendor: o.vendor, kind, total: r2(total), avg: r2(total / n), months: o.series.filter((x) => x > 0).length,
-        lastCharge: r2(o.last), lastDate: o.lastDate, yearly: r2(monthly ? o.last * 12 : paid.reduce((s, x) => s + x, 0)), series: o.series.map(r2) });
+      // a known subscription seen only once or twice, with no clear yearly gap, keeps the old estimate: what was paid in the last 12 months
+      const yearly = o.sub && cadence === 'yearly' && cad !== 'yearly' ? paid.reduce((s, x) => s + x, 0) : o.last * PER_YEAR[cadence];
+      rows.push({ key: `${o.book}|${o.vendor}`, book: o.book, vendor: o.vendor, kind, cadence, total: r2(total), avg: r2(total / n), months: o.series.filter((x) => x > 0).length,
+        lastCharge: r2(o.last), lastDate: o.lastDate, firstDate: o.firstDate, yearly: r2(yearly), series: o.series.map(r2) });
     }
     rows.sort((a, b) => a.kind.localeCompare(b.kind) || b.yearly - a.yearly);
     return rows;

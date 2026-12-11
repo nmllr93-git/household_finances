@@ -33,8 +33,8 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 
 function nextDue(x, today) {
   if (!x.lastDate) return null;
-  const monthly = Math.abs(x.yearly - x.lastCharge * 12) < 1, n = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z');
-  if (isNaN(n)) return null; let g = 0; do { n.setUTCMonth(n.getUTCMonth() + (monthly ? 1 : 12)); } while (n < today && ++g < 60);
+  const cad = x.cadence || (Math.abs(x.yearly - x.lastCharge * 12) < 1 ? 'monthly' : 'yearly'), n = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z');
+  if (isNaN(n)) return null; let g = 0; do { if (cad === 'weekly' || cad === 'biweekly') n.setUTCDate(n.getUTCDate() + (cad === 'weekly' ? 7 : 14)); else n.setUTCMonth(n.getUTCMonth() + (cad === 'yearly' ? 12 : 1)); } while (n < today && ++g < 400);
   return n;
 }
 

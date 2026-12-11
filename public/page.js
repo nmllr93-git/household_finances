@@ -286,7 +286,7 @@
     }
   });
   dash.draw('detailNote', (el) => {
-    const v = P().detail; if (!v || v === 'subs') { el.textContent = v ? 'Average of the months charged in the last 12 months; per year = per month × 12.' : ''; return; }
+    const v = P().detail; if (!v || v === 'subs') { el.textContent = v ? 'Average of the months charged in the last 12 months; per year counts how often each one is charged (weekly, every 2 weeks, monthly or yearly).' : ''; return; }
     const d = latestRows(v === 'cash' ? 'deposit' : 'investment');
     el.textContent = d.month ? `Balances for ${longName(d.month)}. If any account has a balance recorded from a statement for that month, statement balances replace the Google Sheets figures for that kind of account, so record a balance for every account.` + (v === 'cash' ? ' Credit card balances you record are subtracted to give the net figure.' : '') : '';
   });
@@ -1070,11 +1070,20 @@
       const c = td(kind === 'Subscription' ? 'Subscriptions' : 'Recurring bills'); c.colSpan = 6; h.append(c); el.append(h);
       for (const x of g) {
         const tr = document.createElement('tr'); tr.dataset.key = enc(x.key);
-        const vc = td(x.vendor); if (!document.body.classList.contains('fd-readonly')) { vc.append(' ', notRecBtn(x.vendor));
+        const vc = td(x.vendor); if (cadOf(x) !== 'monthly') { const cd = document.createElement('span'); cd.className = 'fd-zero'; cd.textContent = ' · ' + TR(CAD_LABEL[cadOf(x)]); vc.append(cd); }
+        if (!document.body.classList.contains('fd-readonly')) { vc.append(' ', notRecBtn(x.vendor));
           const rm = subRem().find((r) => r.vendor === x.vendor); const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'fd-link fd-rembtn' + (rm ? ' is-on' : ''); bt.textContent = rm ? '🔔 ' + rm.date : '🔔';
           bt.title = rm ? TR(SUB_WHY[rm.why] || SUB_WHY.review).replace('{0}', x.vendor) : TR('Remind me to cancel, call about the price, or review this'); bt.setAttribute('aria-label', bt.title);
           bt.addEventListener('click', () => { const nx = tr.nextElementSibling; if (nx && nx.classList.contains('fd-remrow')) { nx.remove(); return; } const r2 = document.createElement('tr'); r2.className = 'fd-remrow'; const c2 = document.createElement('td'); c2.colSpan = 6; r2.append(c2); tr.after(r2); remEditor(x.vendor, c2); });
-          vc.append(' ', bt); }
+          vc.append(' ', bt);
+          // one click turns a detected charge into a confirmed bill for the forecast (same amount, how often, next date)
+          const conf = schedList().find((y) => y.kind === 'bill' && String(y.replaces || '').toLowerCase() === String(x.vendor).toLowerCase());
+          if (conf) { const ok = document.createElement('span'); ok.className = 'fd-pill fd-conf'; ok.textContent = TR('✓ Confirmed'); ok.title = TR('In Confirmed bills & paydays: the forecast uses it instead of an estimate'); vc.append(' ', ok); }
+          else { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
+            mb.addEventListener('click', async (e) => { e.stopPropagation(); mb.disabled = true; const nd = nextDue(x);
+              const item = { id: Date.now().toString(36), kind: 'bill', label: String(x.vendor).slice(0, 40), amount: Math.round(x.lastCharge * 100) / 100, every: cadOf(x), start: (nd ? nd.date : new Date()).toISOString().slice(0, 10), replaces: String(x.vendor).slice(0, 60), overrides: {} };
+              try { await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; alert('Not saved: ' + err.message); } });
+            vc.append(' ', mb); } }
         { const pc = priceChanges().find((p) => p.vendor === x.vendor && p.diff > 0); if (pc) { const up = document.createElement('span'); up.className = 'fd-pill fd-bad'; up.textContent = `↑ ${pc.pct}%`; up.title = pc.year ? TR('{0}% more than a year ago').replace('{0}', pc.pct) : `${money2(pc.prev)} → ${money2(pc.last)}`; vc.append(' ', up); } }
         tr.append(vc, td(money2(x.lastCharge)), td(String(x.months)), td(money2(x.avg)), td(money0(x.yearly)));
         const sp = document.createElement('td'); window.FD.sparkline(sp, x.series); tr.append(sp);
@@ -2320,13 +2329,18 @@
   });
 
   // ---- upcoming bills and a rough 30-day cash forecast ----
+  // how often a recurring charge comes (subs rows carry it; older rows fall back to monthly vs yearly)
+  const cadOf = (x) => x.cadence || (Math.abs(x.yearly - x.lastCharge * 12) < 1 ? 'monthly' : 'yearly');
+  const CAD_LABEL = { weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly', yearly: 'Yearly' };
+  const PER_YEAR = { weekly: 52, biweekly: 26, monthly: 12, yearly: 1 };
+  const stepDue = (d, cad) => { if (cad === 'weekly' || cad === 'biweekly') d.setUTCDate(d.getUTCDate() + (cad === 'weekly' ? 7 : 14)); else d.setUTCMonth(d.getUTCMonth() + (cad === 'yearly' ? 12 : 1)); return d; };
   const nextDue = (x) => {
     if (!x.lastDate) return null;
-    const monthly = Math.abs(x.yearly - x.lastCharge * 12) < 1;
+    const cadence = cadOf(x), monthly = cadence !== 'yearly';
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     const n = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(n)) return null;
-    let guard = 0; do { n.setUTCMonth(n.getUTCMonth() + (monthly ? 1 : 12)); } while (n < today && ++guard < 60);
-    return { date: n, monthly };
+    let guard = 0; do { stepDue(n, cadence); } while (n < today && ++guard < 400);
+    return { date: n, monthly, cadence };
   };
   const upcoming = () => { const end = Date.now() + 30 * 864e5; return rows('subs').filter((x) => x.book === book()).map((x) => ({ x, due: nextDue(x) })).filter((o) => o.due && o.due.date.getTime() <= end).sort((a, b) => a.due.date - b.due.date); };
   // Android home-screen widget: hand the app a short summary of the open dashboard (kept on the phone only)
@@ -2369,7 +2383,7 @@
     el.replaceChildren();
     const u = upcoming(); if (!u.length) return empty(el, 4, 'Nothing recurring is expected in the next 30 days.');
     const h = document.createElement('tr'); ['Due', 'Bill', 'Expected', 'How often'].forEach((l, i) => { const th = document.createElement('th'); th.textContent = l; if (i !== 2) th.className = 'fd-l'; h.append(th); }); el.append(h);
-    for (const o of u) { const iso = o.due.date.toISOString().slice(0, 10), wd = o.due.date.getUTCDay(), hol = ((ECO && ECO.holidays) || []).find((h) => h[0] === iso); const tr = document.createElement('tr'); tr.append(td(o.due.date.toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) + (hol ? ` · ${hol[1]} (bank holiday)` : wd === 0 || wd === 6 ? ' · weekend' : ''), 'fd-l' + (hol || wd === 0 || wd === 6 ? ' fd-warnt' : '')), td(o.x.vendor, 'fd-l'), td(money2(o.x.lastCharge)), td(o.due.monthly ? 'Monthly' : 'Yearly', 'fd-l fd-zero')); el.append(tr); }
+    for (const o of u) { const iso = o.due.date.toISOString().slice(0, 10), wd = o.due.date.getUTCDay(), hol = ((ECO && ECO.holidays) || []).find((h) => h[0] === iso); const tr = document.createElement('tr'); tr.append(td(o.due.date.toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) + (hol ? ` · ${hol[1]} (bank holiday)` : wd === 0 || wd === 6 ? ' · weekend' : ''), 'fd-l' + (hol || wd === 0 || wd === 6 ? ' fd-warnt' : '')), td(o.x.vendor, 'fd-l'), td(money2(o.x.lastCharge)), td(CAD_LABEL[o.due.cadence] || 'Monthly', 'fd-l fd-zero')); el.append(tr); }
     const tr = document.createElement('tr'); tr.className = 'fd-total'; tr.append(td('Total', 'fd-l'), td(''), td(money2(u.reduce((s, o) => s + o.x.lastCharge, 0))), td('')); el.append(tr);
   });
   dash.draw('fcast', (el) => {
@@ -2379,7 +2393,7 @@
     const m = rows('monthly').filter((r) => r.book === book() && !isCurrent(r.month)).slice(-3);
     const avg = (f) => (m.length ? m.reduce((s, r) => s + r[f], 0) / m.length : 0);
     const bills = upcoming().reduce((s, o) => s + o.x.lastCharge, 0);
-    const recurringMonthly = rows('subs').filter((x) => x.book === book() && Math.abs(x.yearly - x.lastCharge * 12) < 1).reduce((s, x) => s + x.lastCharge, 0);
+    const recurringMonthly = rows('subs').filter((x) => x.book === book() && cadOf(x) !== 'yearly').reduce((s, x) => s + x.yearly / 12, 0);
     const inc = avg('income'), other = Math.max(0, avg('spend') - recurringMonthly);
     const proj = cash.total + inc - bills - other;
     el.textContent = `Cash now ${money0(cash.total)} + typical monthly income ${money0(inc)} − bills below ${money0(bills)} − other typical spending ${money0(other)} ≈ ${money0(proj)} in 30 days (averages of the last ${m.length} full months).`;
@@ -2394,7 +2408,7 @@
       if (tx.length < 2) continue;
       const last = tx[tx.length - 1], prev = tx[tx.length - 2], diff = Math.round((last.amount - prev.amount) * 100) / 100;
       if (Math.abs(diff) < 0.5 || Math.abs(diff) / prev.amount < 0.02 || daysSince(last.date) > 120) continue;
-      out.push({ vendor: s.vendor, kind: s.kind, prev: prev.amount, last: last.amount, diff, pct: Math.round((diff / prev.amount) * 100), date: last.date });
+      out.push({ vendor: s.vendor, kind: s.kind, cad: cadOf(s), prev: prev.amount, last: last.amount, diff, pct: Math.round((diff / prev.amount) * 100), date: last.date });
     }
     // slow creep: the latest charge vs the one about a year before (only when the last-vs-previous check didn't already catch it)
     for (const s of rows('subs').filter((x) => x.book === book())) {
@@ -2404,7 +2418,7 @@
       const lt = Date.parse(String(last.date).slice(0, 10)); const old = tx.filter((t) => { const d = (lt - Date.parse(String(t.date).slice(0, 10))) / 864e5; return d >= 330 && d <= 430; }).pop();
       if (!old) continue; const diff = Math.round((last.amount - old.amount) * 100) / 100;
       if (diff < 1 || diff / old.amount < 0.05) continue;
-      out.push({ vendor: s.vendor, kind: s.kind, prev: old.amount, last: last.amount, diff, pct: Math.round((diff / old.amount) * 100), date: last.date, year: true, since: old.date, extra: Math.round(diff * (Math.abs(s.yearly - s.lastCharge * 12) < 1 ? 12 : 1)) });
+      out.push({ vendor: s.vendor, kind: s.kind, prev: old.amount, last: last.amount, diff, pct: Math.round((diff / old.amount) * 100), date: last.date, year: true, since: old.date, extra: Math.round(diff * (PER_YEAR[cadOf(s)] || 1)) });
     }
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   };
@@ -2413,7 +2427,7 @@
     el.replaceChildren();
     const c = priceChanges(); if (!c.length) return;
     const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = 'Price changes'; el.append(h);
-    for (const x of c) { const p = document.createElement('p'); p.className = 'fd-note ' + (x.diff > 0 ? 'fd-bad' : 'fd-good'); p.textContent = `${x.vendor}: ${money2(x.prev)} → ${money2(x.last)} (${x.diff > 0 ? '+' : ''}${x.pct}%) on ${x.date}${x.diff > 0 ? `, about ${money0(x.diff * 12)} more a year if it's monthly` : ''}`; el.append(p); if (!document.body.classList.contains('fd-readonly')) p.append(' ', notRecBtn(x.vendor)); }
+    for (const x of c) { const p = document.createElement('p'); p.className = 'fd-note ' + (x.diff > 0 ? 'fd-bad' : 'fd-good'); p.textContent = `${x.vendor}: ${money2(x.prev)} → ${money2(x.last)} (${x.diff > 0 ? '+' : ''}${x.pct}%) on ${x.date}${x.diff > 0 && !x.year ? `, about ${money0(x.diff * (PER_YEAR[x.cad] || 12))} more a year` : ''}`; el.append(p); if (!document.body.classList.contains('fd-readonly')) p.append(' ', notRecBtn(x.vendor)); }
   });
 
   // ---- data health: things worth fixing so the numbers stay right ----
@@ -2470,6 +2484,17 @@
             go: 'rulenudge:' + encodeURIComponent(x.vendor) + '|' + encodeURIComponent(x.category) }); });
     } catch (e) {}
     for (const x of econAlerts()) out.push(x);
+    // a recurring charge that only started recently: say so once, instead of letting it quietly join the list
+    try { const mine = rows('txns').filter((t) => t.book === book() && t.date), dts = mine.map((t) => String(t.date).slice(0, 10)).sort();
+      if (dts.length) { const first = dts[0], last = dts[dts.length - 1], dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+        const EVERY = { weekly: 'a week', biweekly: 'every 2 weeks', monthly: 'a month' };
+        for (const s of rows('subs').filter((x) => x.book === book() && x.firstDate)) {
+          if (dd(first, s.firstDate) < 60) continue; // everything looks new on a dashboard with only a little history
+          const age = dd(s.firstDate, last), lim = s.cadence === 'monthly' ? 100 : s.cadence === 'yearly' ? (s.kind === 'Subscription' ? 45 : -1) : 45;
+          if (age > lim) continue;
+          out.push({ id: 'newsub:' + s.vendor, sig: 'v1', lvl: 'info', go: 'subscriptions',
+            text: EVERY[s.cadence] ? TR('New recurring charge: {0}, about {1} {2}, first charged on {3}. Keep it, make it a confirmed bill, or mark it Not recurring.').replace('{0}', s.vendor).replace('{1}', money2(s.lastCharge)).replace('{2}', TR(EVERY[s.cadence])).replace('{3}', s.firstDate)
+              : TR('New subscription: {0}, {1} on {2}. Was this expected?').replace('{0}', s.vendor).replace('{1}', money2(s.lastCharge)).replace('{2}', s.firstDate) }); } } } catch (e) {}
     for (const x of priceChanges()) out.push({ id: 'price:' + x.vendor, sig: x.date, lvl: x.diff > 0 ? 'warn' : 'info', text: x.year ? TR('{0} costs {1}% more than a year ago: {2} → {3}, about {4} more a year. Worth a call to ask for a better price, or cancelling?').replace('{0}', x.vendor).replace('{1}', x.pct).replace('{2}', money2(x.prev)).replace('{3}', money2(x.last)).replace('{4}', money0(x.extra)) : `${x.vendor} ${x.diff > 0 ? 'went up' : 'went down'}: ${money2(x.prev)} → ${money2(x.last)} on ${x.date}.`, go: 'subscriptions' });
     for (const r of subRemindersDue()) out.push({ id: 'subrem:' + r.vendor + ':' + r.date, sig: r.date, lvl: 'warn', text: TR(SUB_WHY[r.why] || SUB_WHY.review).replace('{0}', r.vendor) + ' ' + (r.date <= todayISO() ? TR('(today or earlier)') : TR('(on {0})').replace('{0}', r.date)) + (r.note ? ' · ' + r.note : ''), go: 'subscriptions' });
     try { const tc = (prefGet('settings', {}) || {}).tipCheck || {}, tPct = Number.isFinite(+tc.pct) ? +tc.pct : 30, tMin = Number.isFinite(+tc.min) ? +tc.min : 2;
@@ -3324,13 +3349,13 @@
     const cash = latestTotal(['deposit'])[0];
     if (!cash) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Record your checking and savings balances to see the forecast.'; el.append(p); return; }
     const today = new Date(); today.setUTCHours(0, 0, 0, 0); const DAYS = FC_LEN.includes(Number(prefGet('fcDays', 90))) ? Number(prefGet('fcDays', 90)) : 90, ev = [], LONG = DAYS > 120;
-    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 120 && d - today < DAYS * 864e5; g++) { ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: -x.lastCharge }); d.setUTCMonth(d.getUTCMonth() + (n.monthly ? 1 : 12)); } });
+    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 1200 && d - today < DAYS * 864e5; g++) { ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: -x.lastCharge }); stepDue(d, n.cadence); } });
     const inc = recurringIncome(); inc.forEach((x) => { let d = Date.parse(x.last + 'T00:00:00Z'); while ((d += x.every * 864e5) - today < DAYS * 864e5) if (d >= today) ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: x.amount }); });
     // confirmed bills and paydays (Planning → scheduled items) take the place of the estimates they stand for
     const SCH = schedList(), conf = window.FDSchedule ? window.FDSchedule(SCH, today.toISOString().slice(0, 10), DAYS) : [];
     const merged = window.FDMergeForecast ? window.FDMergeForecast(ev, conf) : ev; ev.length = 0; ev.push(...merged);
     const m = rows('monthly').filter((r) => r.book === book() && !isCurrent(r.month)).slice(-3), avg = (f) => (m.length ? m.reduce((s, r) => s + r[f], 0) / m.length : 0);
-    const recurringMonthly = rows('subs').filter((x) => x.book === book() && Math.abs(x.yearly - x.lastCharge * 12) < 1).reduce((s, x) => s + x.lastCharge, 0);
+    const recurringMonthly = rows('subs').filter((x) => x.book === book() && cadOf(x) !== 'yearly').reduce((s, x) => s + x.yearly / 12, 0);
     const daily = Math.max(0, avg('spend') - recurringMonthly) / 30.4;
     const low = Number(prefGet('fcLow', 500)) || 0;
     let bal = cash.total, minB = bal, minDay = 0; const pts = [];
@@ -3970,7 +3995,7 @@
   const emptyIn = (what) => (hasAnyData() ? `No ${what} in the dates you picked. Try a wider date range at the top of the page.` : 'Nothing here yet. Import a bank or credit card statement (Import tab) and this fills in on its own.');
   const phMsg = (t, cls) => { const p = document.createElement('p'); p.className = 'fd-note' + (cls ? ' ' + cls : ''); p.textContent = t; return p; };
   const billsAhead = (days) => { const end = Date.now() + days * 864e5, out = [];
-    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 6 && d.getTime() <= end; g++) { out.push({ name: x.vendor, amount: money0(x.lastCharge), due: new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString() }); d.setUTCMonth(d.getUTCMonth() + (n.monthly ? 1 : 12)); } });
+    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 6 && d.getTime() <= end; g++) { out.push({ name: x.vendor, amount: money0(x.lastCharge), due: new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString() }); stepDue(d, n.cadence); } });
     subRem().forEach((r) => { if (!r.date) return; const [y, m, d] = r.date.split('-').map(Number); out.push({ name: r.vendor, title: TR(SUB_WHY[r.why] || SUB_WHY.review).replace('{0}', r.vendor), body: r.note || TR('Set in Larenest → Subscriptions'), due: new Date(y, m - 1, d).toISOString(), remind: true }); });
     return out; };
   // keep each dashboard's upcoming bills on the phone, then schedule reminders for all of them together

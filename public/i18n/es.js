@@ -508,3 +508,13 @@ window.FDI18n.add({
   'You’ve set “{0}” to {1} by hand more than once. Make a rule so it’s categorized automatically from now on?':
     'Pusiste “{0}” en {1} a mano más de una vez. ¿Creamos una regla para que se categorice automáticamente de ahora en adelante?'
 });
+window.FDI18n.add({
+  'Weekly': 'Semanal', 'Every 2 weeks': 'Cada 2 semanas', 'Yearly': 'Anual', 'a week': 'a la semana', 'every 2 weeks': 'cada 2 semanas', 'a month': 'al mes',
+  '✓ Confirmed': '✓ Confirmada', 'Make it a bill': 'Convertir en factura',
+  'In Confirmed bills & paydays: the forecast uses it instead of an estimate': 'En Facturas y días de pago confirmados: el pronóstico la usa en lugar de una estimación',
+  'Add {0} to Confirmed bills & paydays with its usual amount and next date': 'Agregar {0} a Facturas y días de pago confirmados con su monto habitual y su próxima fecha',
+  'New recurring charge: {0}, about {1} {2}, first charged on {3}. Keep it, make it a confirmed bill, or mark it Not recurring.': 'Nuevo cargo recurrente: {0}, unos {1} {2}, cobrado por primera vez el {3}. Consérvalo, conviértelo en factura confirmada o márcalo como “No es recurrente”.',
+  'New subscription: {0}, {1} on {2}. Was this expected?': 'Nueva suscripción: {0}, {1} el {2}. ¿Lo esperabas?',
+  '{0}: {1} → {2} ({3}) on {4}, about {5} more a year': '{0}: {1} → {2} ({3}) el {4}, unos {5} más al año',
+  'Average of the months charged in the last 12 months; per year counts how often each one is charged (weekly, every 2 weeks, monthly or yearly).': 'Promedio de los meses con cargo en los últimos 12 meses; el total anual tiene en cuenta la frecuencia de cada cargo (semanal, cada 2 semanas, mensual o anual).'
+});

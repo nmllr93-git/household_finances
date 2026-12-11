@@ -31,9 +31,9 @@
   // when a recurring charge comes next (same rule as the dashboard's bills list)
   function nextDue(x, today) {
     if (!x.lastDate) return null;
-    const monthly = Math.abs(x.yearly - x.lastCharge * 12) < 1;
+    const cad = x.cadence || (Math.abs(x.yearly - x.lastCharge * 12) < 1 ? 'monthly' : 'yearly'), monthly = cad !== 'yearly';
     const n = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(n)) return null;
-    let guard = 0; do { n.setUTCMonth(n.getUTCMonth() + (monthly ? 1 : 12)); } while (n < today && ++guard < 60);
+    let guard = 0; do { if (cad === 'weekly' || cad === 'biweekly') n.setUTCDate(n.getUTCDate() + (cad === 'weekly' ? 7 : 14)); else n.setUTCMonth(n.getUTCMonth() + (monthly ? 1 : 12)); } while (n < today && ++guard < 400);
     return { date: n, monthly };
   }
 

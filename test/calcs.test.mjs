@@ -373,3 +373,28 @@ test('likely duplicates: bank sync vs statement, a day apart, different wording;
   assert.deepEqual(p.map((x) => x.id).sort(), ['i:syn:1|i:csv:1', 'i:syn:2|i:csv:2', 'i:syn:8|m:1'].sort());
   assert.equal(ld(tx, origin, { ok: new Set(['i:csv:1|i:syn:1']) }).length, 2); // marked "not duplicates"
 });
+
+test('subscriptions: weekly, every-2-weeks and yearly charges are detected with the right yearly cost', () => {
+  const days = (start, step, count) => Array.from({ length: count }, (_, i) => new Date(Date.parse(start + 'T00:00:00Z') + i * step * 864e5).toISOString().slice(0, 10));
+  const t = [
+    ...days('2026-08-03', 7, 12).map((d) => tx(d, 'TRUGREEN LAWN SERVICE', 35)),
+    ...days('2026-07-10', 14, 9).map((d) => tx(d, 'DAYCARE KIDS ACADEMY', 410)),
+    tx('2025-09-20', 'STATE FARM INSURANCE', 640), tx('2026-09-18', 'STATE FARM INSURANCE', 655),
+    tx('2026-10-05', 'GROCERY STORE', 20), // padding so the latest month is the same
+  ];
+  const s = engine({ imports: [imp('a', 'Checking', 'deposit', t)] })('subs');
+  const f = (re) => s.find((x) => re.test(x.vendor));
+  assert.equal(f(/trugreen/i)?.cadence, 'weekly'); assert.equal(f(/trugreen/i).yearly, 35 * 52);
+  assert.equal(f(/daycare/i)?.cadence, 'biweekly'); assert.equal(f(/daycare/i).yearly, 410 * 26);
+  assert.equal(f(/state farm/i)?.cadence, 'yearly'); assert.equal(f(/state farm/i).yearly, 655);
+  assert.equal(f(/state farm/i).firstDate, '2025-09-20');
+});
+
+test('subscriptions: monthly bills keep their monthly cadence, and irregular spending is not recurring', () => {
+  const t = ['2026-07-03', '2026-08-03', '2026-09-03', '2026-10-03'].map((d) => tx(d, 'MIDAMERICAN ENERGY', 120))
+    .concat([tx('2026-07-01', 'RANDOM SHOP', 15), tx('2026-07-19', 'RANDOM SHOP', 80), tx('2026-09-02', 'RANDOM SHOP', 33)]);
+  const s = engine({ imports: [imp('a', 'Checking', 'deposit', t)] })('subs');
+  const m = s.find((x) => /midamerican/i.test(x.vendor));
+  assert.equal(m.cadence, 'monthly'); assert.equal(m.yearly, 1440);
+  assert.ok(!s.some((x) => /random/i.test(x.vendor)));
+});

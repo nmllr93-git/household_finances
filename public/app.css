@@ -347,7 +347,7 @@ body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area
   #transactions .fd-table td.c-actions { order: 5; grid-column: 2; text-align: right; }
   #transactions .fd-table td.c-actions .fd-btn { padding: 4px 12px; }
   #transactions .fd-table tbody tr.fd-group, #transactions .fd-table tbody tr td[colspan] { display: block; }
-  .fd-notrec { font-size: 12px; }
+  .fd-notrec, .fd-mkbill { font-size: 12px; }
 }
 
 /* Data sources on phones: one card per source; the description opens with "What's this?" */
@@ -450,7 +450,8 @@ html, body { overflow-x: clip; max-width: 100%; }
   /* account picker: the + button stays beside the dropdown */
   .fd-pickrow { flex-wrap: nowrap !important; align-items: flex-end; } .fd-pickrow .fd-field { flex: 1 1 auto; min-width: 0; } .fd-pickrow .fd-btn { flex: 0 0 auto; margin-bottom: 2px; }
   /* subscriptions: "Not recurring" appears when you tap the row */
-  #subscriptions tbody .fd-notrec { display: none; } #subscriptions tbody tr.fd-open .fd-notrec { display: inline-block; margin-top: 4px; }
+  #subscriptions tbody .fd-notrec, #subscriptions tbody .fd-mkbill { display: none; } #subscriptions tbody tr.fd-open .fd-notrec, #subscriptions tbody tr.fd-open .fd-mkbill { display: inline-block; margin-top: 4px; }
+  #subscriptions tbody .fd-pill.fd-conf { white-space: nowrap; }
   /* settings: bigger tap targets */
   #settings .fd-btn, #settings button:not(.fd-link):not(.fd-api-info), #settings select, #settings .dash-select { min-height: 36px; }
   #settings input[type=checkbox] { width: 20px; height: 20px; }
