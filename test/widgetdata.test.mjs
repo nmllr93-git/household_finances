@@ -62,3 +62,11 @@ test('movers skip penny stocks and leveraged ETFs by default, configurable', () 
   assert.deepEqual(W.build({ name: 'X', movers: { gainers: g } }).markets.gainers.map((x) => x.sym), ['AAPL']);
   assert.deepEqual(W.build({ name: 'X', moverMin: 0, moverLev: false, movers: { gainers: g } }).markets.gainers.map((x) => x.sym), ['WETO', 'NVD', 'AAPL']);
 });
+
+test('spending alerts: carried in the summary with and without dollar amounts', () => {
+  const o = W.build({ now, label: 'Personal', spend: [{ key: 'Personal|vendor|Best Buy|2026-11', kind: 'vendor', name: 'Best Buy', now: 240, pace: 60, usual: 180, pctAhead: 300 }] });
+  assert.equal(o.alerts.length, 1);
+  assert.equal(o.alerts[0].title, 'Spending at Best Buy is running ahead of usual');
+  assert.match(o.alerts[0].body, /\$240 so far this month/);
+  assert.doesNotMatch(o.alerts[0].bodyHidden, /\$/);
+});

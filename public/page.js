@@ -1059,6 +1059,7 @@
     const del = rbtn(cur.date ? 'Remove reminder' : 'Close', async () => { if (cur.date) { await prefSetC('subRemind', subRem().filter((r) => r.vendor !== vendor)); dash.draw('billNotify'); } dash.draw('subsRows'); });
     w.append(why, d, nt, save, del); host.append(w); why.focus();
   };
+  const SUBACT = new Set(); // vendors whose ⋯ actions are open (kept across redraws)
   dash.draw('subsRows', (el) => {
     el.replaceChildren();
     if (st('subs') !== 'ok') return;
@@ -1071,20 +1072,24 @@
       for (const x of g) {
         const tr = document.createElement('tr'); tr.dataset.key = enc(x.key);
         const vc = td(x.vendor); if (cadOf(x) !== 'monthly') { const cd = document.createElement('span'); cd.className = 'fd-zero'; cd.textContent = ' · ' + TR(CAD_LABEL[cadOf(x)]); vc.append(cd); }
-        if (!document.body.classList.contains('fd-readonly')) { vc.append(' ', notRecBtn(x.vendor));
+        const conf = schedList().find((y) => y.kind === 'bill' && String(y.replaces || '').toLowerCase() === String(x.vendor).toLowerCase());
+        if (conf) { const ok = document.createElement('span'); ok.className = 'fd-pill fd-conf'; ok.textContent = TR('✓ Confirmed'); ok.title = TR('In Confirmed bills & paydays: the forecast uses it instead of an estimate'); vc.append(' ', ok); }
+        { const pc = priceChanges().find((p) => p.vendor === x.vendor && p.diff > 0); if (pc) { const up = document.createElement('span'); up.className = 'fd-pill fd-bad'; up.textContent = `↑ ${pc.pct}%`; up.title = pc.year ? TR('{0}% more than a year ago').replace('{0}', pc.pct) : `${money2(pc.prev)} → ${money2(pc.last)}`; vc.append(' ', up); } }
+        if (!document.body.classList.contains('fd-readonly')) {
           const rm = subRem().find((r) => r.vendor === x.vendor); const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'fd-link fd-rembtn' + (rm ? ' is-on' : ''); bt.textContent = rm ? '🔔 ' + rm.date : '🔔';
           bt.title = rm ? TR(SUB_WHY[rm.why] || SUB_WHY.review).replace('{0}', x.vendor) : TR('Remind me to cancel, call about the price, or review this'); bt.setAttribute('aria-label', bt.title);
           bt.addEventListener('click', () => { const nx = tr.nextElementSibling; if (nx && nx.classList.contains('fd-remrow')) { nx.remove(); return; } const r2 = document.createElement('tr'); r2.className = 'fd-remrow'; const c2 = document.createElement('td'); c2.colSpan = 6; r2.append(c2); tr.after(r2); remEditor(x.vendor, c2); });
-          vc.append(' ', bt);
-          // one click turns a detected charge into a confirmed bill for the forecast (same amount, how often, next date)
-          const conf = schedList().find((y) => y.kind === 'bill' && String(y.replaces || '').toLowerCase() === String(x.vendor).toLowerCase());
-          if (conf) { const ok = document.createElement('span'); ok.className = 'fd-pill fd-conf'; ok.textContent = TR('✓ Confirmed'); ok.title = TR('In Confirmed bills & paydays: the forecast uses it instead of an estimate'); vc.append(' ', ok); }
-          else { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
+          // the less-used actions sit behind one ⋯ button: Not recurring, and Make it a bill (adds it to Confirmed bills & paydays: same amount, how often, next date)
+          const more = document.createElement('button'); more.type = 'button'; more.className = 'fd-link fd-subact'; more.textContent = '⋯'; more.title = TR('More actions for {0}').replace('{0}', x.vendor); more.setAttribute('aria-label', more.title);
+          const acts = document.createElement('span'); acts.className = 'fd-subacts'; acts.hidden = !SUBACT.has(x.vendor); more.setAttribute('aria-expanded', String(!acts.hidden));
+          more.addEventListener('click', (e) => { e.stopPropagation(); acts.hidden = !acts.hidden; more.setAttribute('aria-expanded', String(!acts.hidden)); if (acts.hidden) SUBACT.delete(x.vendor); else SUBACT.add(x.vendor); });
+          acts.append(notRecBtn(x.vendor));
+          if (!conf) { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
             mb.addEventListener('click', async (e) => { e.stopPropagation(); mb.disabled = true; const nd = nextDue(x);
               const item = { id: Date.now().toString(36), kind: 'bill', label: String(x.vendor).slice(0, 40), amount: Math.round(x.lastCharge * 100) / 100, every: cadOf(x), start: (nd ? nd.date : new Date()).toISOString().slice(0, 10), replaces: String(x.vendor).slice(0, 60), overrides: {} };
-              try { await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; alert('Not saved: ' + err.message); } });
-            vc.append(' ', mb); } }
-        { const pc = priceChanges().find((p) => p.vendor === x.vendor && p.diff > 0); if (pc) { const up = document.createElement('span'); up.className = 'fd-pill fd-bad'; up.textContent = `↑ ${pc.pct}%`; up.title = pc.year ? TR('{0}% more than a year ago').replace('{0}', pc.pct) : `${money2(pc.prev)} → ${money2(pc.last)}`; vc.append(' ', up); } }
+              try { SUBACT.delete(x.vendor); await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; alert('Not saved: ' + err.message); } });
+            acts.append(mb); }
+          const ic = document.createElement('span'); ic.className = 'fd-subicons'; ic.append(bt, more); vc.append(' ', ic, acts); }
         tr.append(vc, td(money2(x.lastCharge)), td(String(x.months)), td(money2(x.avg)), td(money0(x.yearly)));
         const sp = document.createElement('td'); window.FD.sparkline(sp, x.series); tr.append(sp);
         el.append(tr);
@@ -2501,19 +2506,11 @@
       for (const f of (PEND.book === (window.HF && window.HF.state.bookId) && !tc.off ? PEND.flags : [])) { if (Date.now() - Date.parse(f.at || f.date) > 30 * 864e5) continue;
         if ((f.posted / f.pending - 1) * 100 < tPct || f.posted - f.pending < tMin) continue;
       out.push({ id: 'tip:' + f.key, sig: String(f.posted), lvl: 'warn', text: TR('{0} posted for {1}, but was {2} while pending (+{3}%), on {4}. A big tip or a hold that grew? Worth checking the receipt.').replace('{0}', f.description).replace('{1}', money2(f.posted)).replace('{2}', money2(f.pending)).replace('{3}', Math.round((f.posted / f.pending - 1) * 100)).replace('{4}', f.account), go: 'tx' }); } } catch (e) {}
-    // spending pace: a category running well ahead of its usual month (the last 3 full months), checked once a week
-    try { const sp = (prefGet('settings', {}) || {}).paceAlert || {}; if (!sp.off && st('txns') === 'ok') {
-      const ahead = Number.isFinite(+sp.pct) ? +sp.pct : 50, now = new Date(), ym = (d) => d.toISOString().slice(0, 7);
-      const thisM = ym(new Date(Date.UTC(now.getFullYear(), now.getMonth(), 15))), prev = [1, 2, 3].map((k) => ym(new Date(Date.UTC(now.getFullYear(), now.getMonth() - k, 15))));
-      const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), frac = now.getDate() / dim;
-      if (now.getDate() >= 7) {
-        const by = {}; for (const t of rows('txns')) { if (t.book !== book() || t.type !== 'expense' || t.oneTime || t.ignored || !t.category || /^(uncategorized|transfer)$/i.test(t.category)) continue;
-          const m = t.month || String(t.date).slice(0, 7); const i = m === thisM ? 0 : prev.indexOf(m) + 1; if (i < 0 || (i === 0 && m !== thisM)) continue; const o = (by[t.category] = by[t.category] || [0, 0, 0, 0]); o[i] += Number(t.amount) || 0; }
-        const wk = Math.ceil(now.getDate() / 7);
-        Object.entries(by).map(([c, a]) => { const usual = (a[1] + a[2] + a[3]) / 3, pace = usual * frac; return { c, now: a[0], usual, pace, full: a[1] && a[2] && a[3] }; })
-          .filter((x) => x.full && x.usual >= 50 && x.now - x.pace >= 50 && x.now >= x.pace * (1 + ahead / 100)).sort((a, b) => (b.now - b.pace) - (a.now - a.pace)).slice(0, 3)
-          .forEach((x) => out.push({ id: `pace:${x.c}:${thisM}`, sig: String(wk), lvl: 'info', text: TR('{0} is running ahead of usual: {1} so far this month, compared with about {2} by now in a typical month ({3} for a whole month).').replace('{0}', x.c).replace('{1}', money0(x.now)).replace('{2}', money0(x.pace)).replace('{3}', money0(x.usual)), go: 'budgetcat:' + x.c }));
-      } } } catch (e) {}
+    // spending pace: a category or store running well ahead of its usual month (the last 3 full months), checked once a week (rules in calcs.js spend_alerts)
+    try { if (st('spend_alerts') === 'ok') for (const x of rows('spend_alerts').filter((r) => r.book === book())) {
+      const txt = TR(x.kind === 'vendor' ? 'Spending at {0} is running ahead of usual: {1} so far this month, compared with about {2} by now in a typical month ({3} for a whole month).' : '{0} is running ahead of usual: {1} so far this month, compared with about {2} by now in a typical month ({3} for a whole month).')
+        .replace('{0}', x.name).replace('{1}', money0(x.now)).replace('{2}', money0(x.pace)).replace('{3}', money0(x.usual));
+      out.push({ id: x.kind === 'vendor' ? `vpace:${x.name}:${x.month}` : `pace:${x.name}:${x.month}`, sig: String(x.week), lvl: 'info', text: txt, go: x.kind === 'vendor' ? 'vendors' : 'budgetcat:' + x.name }); } } catch (e) {}
     // a gentle feedback nudge after a week of use (and once more after six weeks); dismissing it is remembered like any other item
     try { let first = Number(localStorage.getItem('fd-first-use')) || 0; if (!first) { first = Date.now(); localStorage.setItem('fd-first-use', String(first)); }
       const days = (Date.now() - first) / 864e5, k = days >= 42 ? '42d' : days >= 7 ? '7d' : '';
@@ -2541,6 +2538,7 @@
       setTimeout(() => { const r = document.getElementById('rules'); if (r) r.open = true; document.querySelector('#rules')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
       return;
     }
+    if (where === 'vendors') { showGroup('expenses'); setTimeout(() => document.querySelector('#vendors')?.scrollIntoView({ behavior: 'smooth' }), 150); return; }
     const g = { import: 'import', accounts: 'accounts', subscriptions: 'expenses', tx: 'tx' }[where] || 'all';
     showGroup(g); setTimeout(() => document.querySelector('#' + (where === 'subscriptions' ? 'subscriptions' : where === 'accounts' ? 'accounts' : 'import'))?.scrollIntoView({ behavior: 'smooth' }), 100);
   };
@@ -2564,7 +2562,7 @@
       if (HDONE[it.id]) { confirmRow(r, it); el.append(r); continue; }
       const t = document.createElement('span'); t.textContent = (it.lvl === 'warn' ? '⚠ ' : '• ') + it.text;
       const acts = document.createElement('span'); acts.className = 'fd-hl-acts';
-      acts.append(rbtn(({ import: 'Import', accounts: 'Open', needs: 'Show', subscriptions: 'Show', feedback: 'Send feedback' }[it.go] || (String(it.go).startsWith('budgetcat:') ? 'Show' : String(it.go).startsWith('rulenudge:') ? 'Make a rule' : '')) || 'Open', () => goTo(it.go)));
+      acts.append(rbtn(({ import: 'Import', accounts: 'Open', needs: 'Show', subscriptions: 'Show', vendors: 'Show', feedback: 'Send feedback' }[it.go] || (String(it.go).startsWith('budgetcat:') ? 'Show' : String(it.go).startsWith('rulenudge:') ? 'Make a rule' : '')) || 'Open', () => goTo(it.go)));
       if (!document.body.classList.contains('fd-readonly')) { const x = rbtn('Dismiss', () => {
         if (!it.acct) { r.remove(); saveDis({ ...DIS, [it.id]: it.sig }); return; }
         HDONE[it.id] = true; confirmRow(r, it); saveDis({ ...DIS, [it.id]: it.sig }); }); // an account alert: offer to stop checking that account
@@ -4621,10 +4619,10 @@
       const box = (key, text) => { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!o[key];
         i.addEventListener('change', () => { o[key] = i.checked; try { localStorage.setItem('fd-alerts', JSON.stringify(o)); } catch {}
           let ok = true; try { ok = N.alertsAllowed(i.checked); } catch {}
-          msg.className = 'fd-note' + (ok ? '' : ' fd-bad'); msg.textContent = ok || !i.checked ? (o.bills || o.budget ? 'Alerts are on for this phone.' : 'Alerts are off.') : 'Allow notifications for Larenest when your phone asks (or in its settings), then try again.';
+          msg.className = 'fd-note' + (ok ? '' : ' fd-bad'); msg.textContent = ok || !i.checked ? (o.bills || o.budget || o.spending ? 'Alerts are on for this phone.' : 'Alerts are off.') : 'Allow notifications for Larenest when your phone asks (or in its settings), then try again.';
           pushWidget(true); });
         l.append(i, ' ' + text); return l; };
-      w.append(box('bills', 'A bill is due tomorrow'), box('budget', 'A dashboard passes 90% of its budget (and again at 100%)'), msg,
+      w.append(box('bills', 'A bill is due tomorrow'), box('budget', 'A dashboard passes 90% of its budget (and again at 100%)'), box('spending', 'A category or store is running well ahead of its usual month (the pace alerts in Settings)'), msg,
         phMsg('Worked out on this phone from your dashboards; nothing extra is sent anywhere. Alerts arrive when the widgets update, so turn on background refresh above for timely ones.'));
       row('Phone alerts', w); }
     if (widgetApi()) { const w = document.createElement('div'), o = wMovers(), r = document.createElement('div'); r.className = 'fd-rb-row';
@@ -4668,8 +4666,9 @@
       const on = chk('Tell me when a category is running at least', !pa.off, (v) => { s.paceAlert = { ...pa, ...(s.paceAlert || {}), off: !v }; });
       const i = document.createElement('input'); i.type = 'number'; i.min = '10'; i.max = '999'; i.step = '5'; i.value = pa.pct; i.className = 'fd-in fd-numsm'; i.addEventListener('input', () => { s.paceAlert = { ...pa, ...(s.paceAlert || {}), pct: Math.max(10, Number(i.value) || 50) }; });
       const t = document.createElement('span'); t.textContent = TR('% ahead of its usual month');
-      w.append(on, i, t);
-      row('Spending pace alerts', w, 'Compares this month so far with the same point in your last 3 months, in Needs attention, at most once a week per category. Only categories you spend $50 or more on in a usual month, and only when it’s $50 or more ahead.'); }
+      const vd = chk('Also check stores (not subscriptions or regular bills)', pa.vendors !== false, (v) => { s.paceAlert = { ...pa, ...(s.paceAlert || {}), vendors: v }; });
+      w.append(on, i, t, vd);
+      row('Spending pace alerts', w, 'Compares this month so far with the same point in your last 3 months, in Needs attention, at most once a week per category or store. Only ones you spend $50 or more on in a usual month, and only when it’s $50 or more ahead. The weekly email summary and the Android app’s phone alerts can include them too.'); }
     box.append(rhead('Categories & sections'));
     { const det = document.createElement('details'); det.className = 'fd-showset'; const sm = document.createElement('summary'); sm.textContent = 'Sections & details to show (untick to hide)'; det.append(sm);
       const NAMES = { overview: 'Overview', accounts: 'Accounts', expenses: 'Expenses', budget: 'Budget', markets: 'Markets', review: 'Year in review' };

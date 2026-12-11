@@ -518,3 +518,11 @@ window.FDI18n.add({
   '{0}: {1} → {2} ({3}) on {4}, about {5} more a year': '{0}: {1} → {2} ({3}) el {4}, unos {5} más al año',
   'Average of the months charged in the last 12 months; per year counts how often each one is charged (weekly, every 2 weeks, monthly or yearly).': 'Promedio de los meses con cargo en los últimos 12 meses; el total anual tiene en cuenta la frecuencia de cada cargo (semanal, cada 2 semanas, mensual o anual).'
 });
+window.FDI18n.add({
+  'Spending at {0} is running ahead of usual: {1} so far this month, compared with about {2} by now in a typical month ({3} for a whole month).': 'El gasto en {0} va por encima de lo habitual: {1} en lo que va del mes, frente a unos {2} a esta altura de un mes típico ({3} en un mes completo).',
+  'Also check stores (not subscriptions or regular bills)': 'Revisar también tiendas (no suscripciones ni facturas regulares)',
+  'Compares this month so far with the same point in your last 3 months, in Needs attention, at most once a week per category or store. Only ones you spend $50 or more on in a usual month, and only when it’s $50 or more ahead. The weekly email summary and the Android app’s phone alerts can include them too.': 'Compara lo que va del mes con el mismo punto de tus últimos 3 meses, en Requiere atención, como máximo una vez por semana por categoría o tienda. Solo las que suelen sumar $50 o más al mes, y solo cuando van $50 o más por encima. El resumen semanal por correo y las alertas del teléfono de la app de Android también pueden incluirlas.',
+  'A category or store is running well ahead of its usual month (the pace alerts in Settings)': 'Una categoría o tienda va muy por encima de su mes habitual (las alertas de ritmo en Configuración)'
+,
+  'More actions for {0}': 'Más acciones para {0}'
+});

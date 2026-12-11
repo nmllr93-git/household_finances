@@ -629,6 +629,45 @@ dash.calc('subs_totals', {
   },
 });
 
+dash.calc('spend_alerts', {
+  title: 'Spending running ahead of usual',
+  description: 'For the current calendar month (from day 7): categories, and stores that aren’t subscriptions or recurring bills, whose spending so far is at least the dashboard’s pace-alert percentage (default 50%) and $50 ahead of the same point in a typical month (the average of the last 3 full months, all three with spending, at least $50 a month). A single charge that is about its usual whole-month amount (rent, one utility bill) is not counted as running ahead. At most 3 categories and 3 stores per dashboard. The setting is paceAlert in the dashboard settings: {pct, off, vendors}; vendors:false turns off the store alerts. Uses today’s date, or the "today" parameter when given.',
+  inputs: ['txns', 'prefs', 'subs'],
+  fn: (txns, prefs, subs) => {
+    const par = (typeof dash.params === 'function' && dash.params()) || {};
+    const now = /^\d{4}-\d{2}-\d{2}$/.test(par.today || '') ? new Date(par.today + 'T12:00:00Z') : new Date();
+    const y = now.getUTCFullYear(), m = now.getUTCMonth(), day = now.getUTCDate();
+    if (day < 7) return [];
+    const ym = (k) => new Date(Date.UTC(y, m - k, 15)).toISOString().slice(0, 7);
+    const thisM = ym(0), prev = [ym(1), ym(2), ym(3)];
+    const frac = day / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const setting = {};
+    for (const p of [...(prefs || [])].filter((p) => p.key === 'settings').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) { try { setting[p.book] = (JSON.parse(p.value) || {}).paceAlert || {}; } catch (e) {} }
+    const recurring = new Set((subs || []).map((x) => `${x.book}|${String(x.vendor).toLowerCase()}`));
+    const by = {};
+    for (const t of txns || []) {
+      if (t.type !== 'expense' || t.oneTime || t.ignored || /^transfer$/i.test(t.category || '')) continue;
+      const mo = t.month || String(t.date).slice(0, 7), i = mo === thisM ? 0 : prev.indexOf(mo) + 1; if (i < 0 || (i === 0 && mo !== thisM)) continue;
+      const add = (kind, name) => { const k = `${t.book}|${kind}|${name}`; const o = (by[k] = by[k] || { book: t.book, kind, name, a: [0, 0, 0, 0], n: 0 }); o.a[i] += Number(t.amount) || 0; if (i === 0) o.n++; };
+      if (t.category && !/^uncategorized$/i.test(t.category)) add('category', t.category);
+      if (t.vendor && !recurring.has(`${t.book}|${String(t.vendor).toLowerCase()}`)) add('vendor', t.vendor);
+    }
+    const r2 = (x) => Math.round(x * 100) / 100, out = [];
+    const cand = Object.values(by).map((o) => { const usual = (o.a[1] + o.a[2] + o.a[3]) / 3; return { ...o, now: o.a[0], usual, pace: usual * frac, full: o.a[1] > 0 && o.a[2] > 0 && o.a[3] > 0 }; });
+    for (const book of [...new Set(cand.map((o) => o.book))]) {
+      const sp = setting[book] || {}; if (sp.off) continue;
+      const ahead = Number.isFinite(+sp.pct) && +sp.pct > 0 ? +sp.pct : 50;
+      for (const kind of ['category', 'vendor']) {
+        if (kind === 'vendor' && sp.vendors === false) continue;
+        cand.filter((o) => o.book === book && o.kind === kind && o.full && o.usual >= 50 && o.now - o.pace >= 50 && o.now >= o.pace * (1 + ahead / 100) && !(o.n <= 1 && o.now <= o.usual * 1.2))
+          .sort((a, b) => (b.now - b.pace) - (a.now - a.pace)).slice(0, 3)
+          .forEach((o) => out.push({ key: `${book}|${kind}|${o.name}|${thisM}`, book, kind, name: o.name, month: thisM, now: r2(o.now), pace: r2(o.pace), usual: r2(o.usual), pctAhead: Math.round((o.now / o.pace - 1) * 100), week: Math.ceil(day / 7) }));
+      }
+    }
+    return out;
+  },
+});
+
 dash.calc('balances', {
   title: 'Account balances by month',
   description: 'Month-end balances from the sheets, plus statement balances recorded on this page, for the months in the chosen range. For a book, kind of account and month that has any recorded statement balance, the statements replace the sheet figure.',

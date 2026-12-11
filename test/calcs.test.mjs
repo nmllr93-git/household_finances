@@ -398,3 +398,17 @@ test('subscriptions: monthly bills keep their monthly cadence, and irregular spe
   assert.equal(m.cadence, 'monthly'); assert.equal(m.yearly, 1440);
   assert.ok(!s.some((x) => /random/i.test(x.vendor)));
 });
+
+test('spend alerts: a store running well ahead of usual is flagged; a regular bill is not', () => {
+  const t = [];
+  [['2026-08', 30], ['2026-09', 60], ['2026-10', 90]].forEach(([m, a]) => t.push(tx(m + '-05', 'BEST BUY', a), tx(m + '-03', 'RENT - RIVERFRONT APTS', 1450 + a)));
+  t.push(tx('2026-11-02', 'BEST BUY', 150), tx('2026-11-08', 'BEST BUY', 90), tx('2026-11-01', 'RENT - RIVERFRONT APTS', 1510));
+  const data = { imports: [imp('a', 'Checking', 'deposit', t)] };
+  const a = engine(data, { range: 'all', today: '2026-11-10' })('spend_alerts');
+  const v = a.find((x) => x.kind === 'vendor' && /best buy/i.test(x.name));
+  assert.ok(v, 'Best Buy should be flagged'); assert.equal(v.now, 240); assert.equal(v.month, '2026-11');
+  assert.ok(!a.some((x) => /rent/i.test(x.name)), 'one rent payment is its usual whole-month amount, not running ahead');
+  assert.equal(engine(data, { range: 'all', today: '2026-11-05' })('spend_alerts').length, 0, 'nothing before day 7');
+  const off = engine({ ...data, prefs: [{ book: 'Personal', key: 'settings', value: JSON.stringify({ paceAlert: { vendors: false } }), createdAt: '2026-11-01' }] }, { range: 'all', today: '2026-11-10' })('spend_alerts');
+  assert.ok(!off.some((x) => x.kind === 'vendor'));
+});

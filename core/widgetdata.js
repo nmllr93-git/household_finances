@@ -65,6 +65,12 @@
       .map((o) => ({ name: String(o.x.vendor || '').slice(0, 40), amount: r2(o.x.lastCharge), date: o.due.date.toISOString().slice(0, 10), days: Math.round((o.due.date - today) / DAY) }));
     out.monthlySubs = r2(subs.reduce((t, x) => t + num(x.yearly) / 12, 0));
 
+    // spending running well ahead of usual this month (categories and stores), for the Android app's phone alerts
+    out.alerts = (i.spend || []).slice(0, 6).map((x) => ({ id: String(x.key || '').slice(0, 120),
+      title: (x.kind === 'vendor' ? 'Spending at ' + String(x.name).slice(0, 40) : String(x.name).slice(0, 40)) + ' is running ahead of usual',
+      body: '$' + Math.round(num(x.now)).toLocaleString('en-US') + ' so far this month, about $' + Math.round(num(x.pace)).toLocaleString('en-US') + ' by now in a typical month',
+      bodyHidden: num(x.pctAhead) + '% more than usual by this point in the month' }));
+
     // investments: today's value, and how it moved over 1, 7 and 30 days (from daily closes)
     const held = (i.holdings || []).map((h) => ({ sym: String(h.symbol || '').toUpperCase(), qty: sharesHeld(h), manual: num(h.manualPrice) })).filter((h) => h.sym && h.qty > 0);
     const q = i.quotes || {}, hist = i.history || {};

@@ -6,6 +6,9 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Unreleased
 - Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
 - Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
+- Spending pace alerts now also cover individual stores (not subscriptions or regular bills), with a setting to turn that part off, and a single regular bill like rent no longer counts as "running ahead" early in the month
+- Weekly email summary: lists categories and stores running ahead of usual this month
+- Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
 
 ## Android 1.6.28

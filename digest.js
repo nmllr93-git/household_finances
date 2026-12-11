@@ -40,8 +40,8 @@ function nextDue(x, today) {
 
 // book: { id, name, label }, data: what /api/books/<id>/data returns
 function buildDigest(book, data, now = new Date()) {
-  const get = engine(data), label = book.label;
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const get = engine(data, { range: '12m', today: today.toISOString().slice(0, 10) }), label = book.label;
   const wkStart = new Date(today - 7 * 864e5), txns = get('txns').filter((t) => t.book === label);
   const spendIn = (from, to) => txns.filter((t) => t.type === 'expense' && !t.oneTime && t.date >= ymd(from) && t.date < ymd(to));
   const week = spendIn(wkStart, today), weekTotal = week.reduce((s, t) => s + t.amount, 0);
@@ -60,6 +60,8 @@ function buildDigest(book, data, now = new Date()) {
   sec('Last 7 days', [`Spent ${money(weekTotal)} across ${week.length} purchase${week.length === 1 ? '' : 's'}${vs}`, ...topCats.map(([c, v]) => `${c}: ${money(v)}`)]);
   if (bud && bud.available > 0) sec(`Budget · ${bud.label}`, [`${money(bud.spent)} of ${money(bud.available)} spent (${Math.round((bud.spent / bud.available) * 100)}%)` + (bud.projected != null ? ` · on pace for ${money(bud.projected)}` : '')]);
   sec('Bills in the next 7 days', bills.map((o) => `${o.due.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}: ${o.x.vendor} about ${money(o.x.lastCharge)}`));
+  const ahead = get('spend_alerts').filter((x) => x.book === label);
+  sec('Running ahead of usual this month', ahead.map((x) => `${x.kind === 'vendor' ? 'At ' + x.name : x.name}: ${money(x.now)} so far, about ${money(x.pace)} by now in a typical month (${money(x.usual)} for a whole month)`));
   const more = []; if (cash) more.push(`Checking & savings: ${money(cash.total)} (as of ${cash.label})`); if (needs) more.push(`${needs} transaction${needs === 1 ? '' : 's'} still need a category`);
   sec('Also', more);
   const subject = `${book.name}: ${money(weekTotal)} spent this week${bills.length ? ` · ${bills.length} bill${bills.length === 1 ? '' : 's'} coming up` : ''}`;
