@@ -25,3 +25,10 @@ jobs:
       - name: Build (debug)
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleDebug
+      # So a real phone can test unreleased changes without a release: download the APK from this run's
+      # Artifacts and sideload it. Debug-signed, so it installs fresh (not over the release-signed app).
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: larenest-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
