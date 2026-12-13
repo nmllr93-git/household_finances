@@ -71,6 +71,15 @@ jobs:
           name: mapping-${{ steps.ver.outputs.version }}
           path: mobile/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 90
+      # Native debug symbols for this version: upload in Play Console (App bundle explorer)
+      # so native crash stacks from ML Kit code stay readable.
+      - name: Keep the native debug symbols
+        if: steps.ver.outputs.new == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-debug-symbols-${{ steps.ver.outputs.version }}
+          path: mobile/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
+          retention-days: 90
       - name: Publish
         if: steps.ver.outputs.new == 'true'
         env: { GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}' }
