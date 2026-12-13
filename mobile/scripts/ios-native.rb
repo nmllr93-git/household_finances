@@ -64,9 +64,19 @@ unless proj.targets.any? { |t| t.name == 'LarenestWidget' }
 end
 proj.save
 
-# 3. the storyboard opens our view controller (it registers the plugins) instead of Capacitor's own
+# 3. the app opens our view controller (it registers the plugins) instead of Capacitor's own.
+# Capacitor 9 templates host CAPBridgeViewController from SwiftUI (CapacitorView.swift);
+# older templates used Main.storyboard. Patch whichever this template has.
+cv = File.join(APP, 'App', 'CapacitorView.swift')
 sb = File.join(APP, 'App', 'Base.lproj', 'Main.storyboard')
-x = File.read(sb)
-x = x.sub(/customClass="CAPBridgeViewController" customModule="Capacitor"/, 'customClass="LarenestViewController" customModule="App" customModuleProvider="target"')
-File.write(sb, x)
+if File.exist?(cv)
+  x = File.read(cv).gsub('CAPBridgeViewController', 'LarenestViewController')
+  File.write(cv, x)
+elsif File.exist?(sb)
+  x = File.read(sb)
+  x = x.sub(/customClass="CAPBridgeViewController" customModule="Capacitor"/, 'customClass="LarenestViewController" customModule="App" customModuleProvider="target"')
+  File.write(sb, x)
+else
+  abort('Neither CapacitorView.swift nor Main.storyboard found to patch for LarenestViewController')
+end
 puts "iOS native parts added (widget #{app_id}.widget, app group group.com.larenest.app)"
