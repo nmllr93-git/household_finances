@@ -3,7 +3,27 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
-## Unreleased
+## Android 1.6.29
+
+- Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
+- Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
+- Spending pace alerts now also cover individual stores (not subscriptions or regular bills), with a setting to turn that part off, and a single regular bill like rent no longer counts as "running ahead" early in the month
+- Spending by vendor: "Price history" in each vendor's ⋯ menu shows what a visit there cost, month by month, over the last 2 years, and a "Getting pricier per visit" line points out stores whose average purchase went up 10% or more
+- Subscriptions & recurring bills: "Price history" in each row's ⋯ menu charts every charge from the last 3 years
+- Backup files can be protected with a password before they're saved or shared (phones and the browser), and restoring asks for it
+- Android/iPhone (phone-only mode): a reminder notification to save a backup file off the phone, every week, 2 weeks (default) or month
+- Weekly email summary: lists categories and stores running ahead of usual this month
+- Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
+- Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
+- Shared dashboards: one purchase can be marked as all for one person, or given its own % split, from the transaction editor ("Who it's for"); Who paid what and Settling up count it that way
+- Upcoming bills: "Download calendar file" saves the next 12 months of bills and confirmed paydays as a calendar file to import into Google Calendar, Outlook or Apple Calendar, with or without amounts. Calendar reminders are off unless you tick "Remind me the day before each bill"
+- Year in review: "Make a share card" draws an image of your year to save or post, with percentages and ranks only and never dollar amounts (share of income kept, best month, top categories by share, changes vs last year, and optionally your most-visited store). It's made on your device and nothing is uploaded
+- Phone setup is calmer: one walkthrough that finishes on the Overview tab at the top of the page, with a new Simple-or-Full step explaining each view and where to change it later (⚙ Settings → View)
+- Fixed: bill-reminder permission no longer pops up on its own during setup or browsing; it only asks when you turn reminders on, and reminders start off
+- Switching tabs now lands at the top of the page
+- Updated the app's underlying framework (Capacitor 9) with code shrinking on release builds. No user-visible change
+
+## Desktop 1.0.46
 
 - Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
 - Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
@@ -13,14 +33,14 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Desktop: "Encrypt the cloud copies" (Host options → Data & backups) seals each backup in your cloud folder with its own backup password and recovery key, even when data-folder encryption is off; readable copies already there are removed
 - Desktop: guided restore. Pick a backup (a local copy or an encrypted cloud copy), enter its password if needed, and Larenest puts it in place, keeping what was there first. The setup screen on a new computer offers the same, so moving to a new PC is one step
 - Backup files can be protected with a password before they're saved or shared (phones and the browser), and restoring asks for it
-- Android/iPhone (phone-only mode): a reminder notification to save a backup file off the phone, every week, 2 weeks (default) or month
 - Weekly email summary: lists categories and stores running ahead of usual this month
-- Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
 - Shared dashboards: one purchase can be marked as all for one person, or given its own % split, from the transaction editor ("Who it's for"); Who paid what and Settling up count it that way
 - Upcoming bills: "Download calendar file" saves the next 12 months of bills and confirmed paydays as a calendar file to import into Google Calendar, Outlook or Apple Calendar, with or without amounts. Calendar reminders are off unless you tick "Remind me the day before each bill"
 - PC host: a private "Calendar link" a calendar app can subscribe to so bills stay up to date on their own; you can make a new link or turn it off any time (Google Calendar can only use links reachable on the internet, so use the file for Google)
 - Year in review: "Make a share card" draws an image of your year to save or post, with percentages and ranks only and never dollar amounts (share of income kept, best month, top categories by share, changes vs last year, and optionally your most-visited store). It's made on your device and nothing is uploaded
+- Switching tabs now lands at the top of the page
+- Fixed: on rare fresh installs the generated HTTPS certificate could be rejected, leaving HTTPS off
 
 ## Android 1.6.28
 

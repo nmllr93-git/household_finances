@@ -1,6 +1,6 @@
 {
   "name": "larenest-mobile",
-  "version": "1.6.28",
+  "version": "1.6.29",
   "private": true,
   "license": "MIT",
   "description": "Larenest for Android (connects to your Larenest server).",

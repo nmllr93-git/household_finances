@@ -1,7 +1,7 @@
 {
   "name": "larenest-desktop",
   "productName": "Larenest",
-  "version": "1.0.45",
+  "version": "1.0.46",
   "description": "Larenest for Windows, Mac and Linux: runs your finance server and dashboard in one app.",
   "main": "main.js",
   "private": true,
