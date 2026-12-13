@@ -38,9 +38,11 @@ test('build: valid all-day events, escaping, folding, amounts can be hidden', ()
   assert.match(t, /SUMMARY:Payday: ACME pay · \+\$2\\,350/);
   for (const line of t.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, line);
   const bills = items.filter((x) => x.kind !== 'pay').length;
-  assert.equal((t.match(/BEGIN:VALARM/g) || []).length, bills); // one reminder per bill, none on paydays
-  assert.match(t, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Netflix due · \$15\.49\r\nTRIGGER:-P1D\r\nEND:VALARM/);
-  const hidden = ICS.build({ name: 'Personal', items, amounts: false });
+  assert.doesNotMatch(t, /BEGIN:VALARM/); // reminders are off unless asked for
+  const reminded = ICS.build({ name: 'Personal', items, reminders: true, now: '2026-12-11T00:00:00Z' });
+  assert.equal((reminded.match(/BEGIN:VALARM/g) || []).length, bills); // one reminder per bill, none on paydays
+  assert.match(reminded, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Netflix due · \$15\.49\r\nTRIGGER:-P1D\r\nEND:VALARM/);
+  const hidden = ICS.build({ name: 'Personal', items, amounts: false, reminders: true });
   assert.doesNotMatch(hidden, /\$/);
   assert.equal((hidden.match(/BEGIN:VALARM/g) || []).length, bills);
   assert.doesNotMatch(hidden, /DESCRIPTION:[^\r\n]*\d/); // alarm text carries no amounts when amounts are hidden

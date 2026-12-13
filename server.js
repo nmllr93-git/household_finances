@@ -100,7 +100,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS activity (at TEXT NOT NULL, username TEXT, book_id TEXT NOT NULL, action TEXT NOT NULL, coll TEXT, summary TEXT);
   CREATE INDEX IF NOT EXISTS activity_book ON activity (book_id, at);
   CREATE TABLE IF NOT EXISTS cal_feeds (token TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-    username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, amounts INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL);
+    username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, amounts INTEGER NOT NULL DEFAULT 1, reminders INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
 `;
 try { db.exec(SCHEMA); } catch (e) { if (!/readonly/i.test(e.message)) throw e; DB_WRITABLE = false; try { db.exec('PRAGMA foreign_keys = ON;'); } catch {} }
 
@@ -124,6 +124,7 @@ function seedIfEmpty() {
 }
 // read-only logins: members.role is 'edit' (default) or 'view' (added to databases made before this existed)
 try { if (!db.prepare('PRAGMA table_info(members)').all().some((c) => c.name === 'role')) db.exec("ALTER TABLE members ADD COLUMN role TEXT NOT NULL DEFAULT 'edit'"); } catch {}
+try { if (!db.prepare('PRAGMA table_info(cal_feeds)').all().some((c) => c.name === 'reminders')) db.exec("ALTER TABLE cal_feeds ADD COLUMN reminders INTEGER NOT NULL DEFAULT 0"); } catch {}
 if (DB_WRITABLE) { try { db.exec('CREATE TABLE IF NOT EXISTS _write_check (x INTEGER); DELETE FROM _write_check;'); } catch (e) { DB_WRITABLE = false; } }
 if (!DB_WRITABLE) console.error('\n*** ' + WRITE_HELP + '\n');
 try { seedIfEmpty(); } catch (e) { if (!/readonly/i.test(e.message)) throw e; }
@@ -455,7 +456,7 @@ function calcFns() { // calcs.js's plain helpers (scheduleOccurrences), run once
   require('node:vm').runInNewContext(CALCS_SRC, ctx, { timeout: 2000 });
   return (CALC_FNS = { schedule: ctx.scheduleOccurrences });
 }
-async function calendarText(book, amounts) {
+async function calendarText(book, amounts, reminders) {
   if (!CALCS_SRC) CALCS_SRC = fs.readFileSync(path.join(__dirname, 'public', 'calcs.js'), 'utf8');
   const data = (await BOOKS.handle('GET', ['data'], book, async () => ({}))).body;
   const get = WIDGETS.runCalcs(CALCS_SRC, data, { range: '12m' });
@@ -464,9 +465,9 @@ async function calendarText(book, amounts) {
   let sched = []; try { sched = pref ? JSON.parse(pref.value) || [] : []; } catch {}
   const today = new Date().toISOString().slice(0, 10), days = 365;
   const confirmed = Array.isArray(sched) && sched.length ? calcFns().schedule(sched, today, days) : [];
-  return ICS.build({ name: book.name, amounts, feed: true, items: ICS.occurrences({ subs: mine(get('subs')), confirmed, today, days }) });
+  return ICS.build({ name: book.name, amounts, reminders: !!reminders, feed: true, items: ICS.occurrences({ subs: mine(get('subs')), confirmed, today, days }) });
 }
-const calFeedOf = (user, bookId) => db.prepare('SELECT token, amounts, created FROM cal_feeds WHERE username = ? AND book_id = ?').get(user, bookId);
+const calFeedOf = (user, bookId) => db.prepare('SELECT token, amounts, reminders, created FROM cal_feeds WHERE username = ? AND book_id = ?').get(user, bookId);
 
 const sfSyncAll = () => { SIMPLEFIN.syncAll(Object.keys(sfAll())).catch(() => {}); for (const v of Object.values(BANKSYNC)) v.engine.syncAll(Object.keys(v.all())).catch(() => {}); };
 
@@ -588,10 +589,10 @@ async function api(req, res, url) {
 
   // Calendar link: calendar apps can't sign in, so the link's own random token is the permission (turned off or replaced in the app)
   if (parts[1] === 'cal' && parts[2] && (req.method === 'GET' || req.method === 'HEAD')) {
-    const tok = String(parts[2]).replace(/\.ics$/i, ''), row = /^[\w-]{20,60}$/.test(tok) ? db.prepare('SELECT book_id, username, amounts FROM cal_feeds WHERE token = ?').get(tok) : null;
+    const tok = String(parts[2]).replace(/\.ics$/i, ''), row = /^[\w-]{20,60}$/.test(tok) ? db.prepare('SELECT book_id, username, amounts, reminders FROM cal_feeds WHERE token = ?').get(tok) : null;
     if (!row || !canUse(row.username, row.book_id)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
     const book = db.prepare('SELECT id, name, label FROM books WHERE id = ?').get(row.book_id);
-    return send(res, 200, await calendarText(book, !!row.amounts), { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="larenest-bills.ics"', 'Cache-Control': 'private, max-age=3600' });
+    return send(res, 200, await calendarText(book, !!row.amounts, !!row.reminders), { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="larenest-bills.ics"', 'Cache-Control': 'private, max-age=3600' });
   }
 
   const user = sessionUser(req);
@@ -744,11 +745,11 @@ async function api(req, res, url) {
     if (parts[3] === 'simplefin') { const r = await SIMPLEFIN.handle(req.method, parts.slice(4), bookId, getBody); return send(res, r.status, r.body); }
     if (parts[3] === 'calfeed') {
       // this login's calendar link for this dashboard: GET shows it, POST makes a new one (the old link stops working), DELETE turns it off
-      if (req.method === 'GET') { const f = calFeedOf(user, bookId); return send(res, 200, f ? { on: true, token: f.token, amounts: !!f.amounts, created: f.created } : { on: false }); }
-      if (req.method === 'POST') { const b = await getBody(); const token = crypto.randomBytes(24).toString('base64url'), amounts = b.amounts === false ? 0 : 1;
+      if (req.method === 'GET') { const f = calFeedOf(user, bookId); return send(res, 200, f ? { on: true, token: f.token, amounts: !!f.amounts, reminders: !!f.reminders, created: f.created } : { on: false }); }
+      if (req.method === 'POST') { const b = await getBody(); const token = crypto.randomBytes(24).toString('base64url'), amounts = b.amounts === false ? 0 : 1, reminders = b.reminders === true ? 1 : 0;
         db.prepare('DELETE FROM cal_feeds WHERE username = ? AND book_id = ?').run(user, bookId);
-        db.prepare('INSERT INTO cal_feeds (token, book_id, username, amounts, created) VALUES (?, ?, ?, ?, ?)').run(token, bookId, user, amounts, new Date().toISOString());
-        return send(res, 200, { on: true, token, amounts: !!amounts }); }
+        db.prepare('INSERT INTO cal_feeds (token, book_id, username, amounts, reminders, created) VALUES (?, ?, ?, ?, ?, ?)').run(token, bookId, user, amounts, reminders, new Date().toISOString());
+        return send(res, 200, { on: true, token, amounts: !!amounts, reminders: !!reminders }); }
       if (req.method === 'DELETE') { db.prepare('DELETE FROM cal_feeds WHERE username = ? AND book_id = ?').run(user, bookId); return send(res, 200, { on: false }); }
     }
     if (parts[3] === 'widgets' && req.method === 'GET') {

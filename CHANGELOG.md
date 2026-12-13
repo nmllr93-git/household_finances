@@ -18,7 +18,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Android: a new phone alert for a category or store running well ahead of its usual month (Settings → Phone alerts)
 - Subscriptions & recurring bills: a "Make it a bill" button adds a detected charge to Confirmed bills & paydays with its usual amount, how often and next date, so the forecast uses it
 - Shared dashboards: one purchase can be marked as all for one person, or given its own % split, from the transaction editor ("Who it's for"); Who paid what and Settling up count it that way
-- Upcoming bills: "Download calendar file" saves the next 12 months of bills and confirmed paydays as a calendar file to import into Google Calendar, Outlook or Apple Calendar, with or without amounts, and a reminder the day before each bill
+- Upcoming bills: "Download calendar file" saves the next 12 months of bills and confirmed paydays as a calendar file to import into Google Calendar, Outlook or Apple Calendar, with or without amounts. Calendar reminders are off unless you tick "Remind me the day before each bill"
 - PC host: a private "Calendar link" a calendar app can subscribe to so bills stay up to date on their own; you can make a new link or turn it off any time (Google Calendar can only use links reachable on the internet, so use the file for Google)
 - Year in review: "Make a share card" draws an image of your year to save or post, with percentages and ranks only and never dollar amounts (share of income kept, best month, top categories by share, changes vs last year, and optionally your most-visited store). It's made on your device and nothing is uploaded
 

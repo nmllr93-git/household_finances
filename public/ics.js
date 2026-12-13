@@ -60,7 +60,7 @@
       const desc = e.kind === 'pay' ? 'Confirmed payday in Larenest.' : e.confirmed ? 'Confirmed bill in Larenest.' : 'Expected from past charges in Larenest. The date and amount can differ.';
       L.push('BEGIN:VEVENT', 'UID:' + esc(e.uid) + '@larenest', 'DTSTAMP:' + dstamp(now), 'DTSTART;VALUE=DATE:' + dval(e.date), 'DTEND;VALUE=DATE:' + dval(next(e.date)),
         'SUMMARY:' + esc(title), 'DESCRIPTION:' + esc(desc), 'TRANSP:TRANSPARENT');
-      if (e.kind !== 'pay') L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(title), 'TRIGGER:-P1D', 'END:VALARM');
+      if (i.reminders === true && e.kind !== 'pay') L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(title), 'TRIGGER:-P1D', 'END:VALARM');
       L.push('END:VEVENT');
     }
     L.push('END:VCALENDAR');

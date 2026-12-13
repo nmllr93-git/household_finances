@@ -353,9 +353,13 @@ test('calendar link: made, fetched without signing in, view-only allowed, replac
   await req('POST', `/api/books/${b}/prefs`, { key: 'schedules', value: JSON.stringify([{ id: 's1', kind: 'bill', label: 'Water bill', amount: 42, every: 'monthly', start: d }]) });
   assert.equal((await req('GET', `/api/books/${b}/calfeed`)).json.on, false);
   const on = await req('POST', `/api/books/${b}/calfeed`, { amounts: true }); assert.equal(on.status, 200); assert.ok(on.json.token.length >= 30);
+  assert.equal(on.json.reminders, false); // day-before reminders are off by default
   const r = await fetch(`${base}/api/cal/${on.json.token}.ics`); const t = await r.text();
   assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/calendar/);
   assert.match(t, /BEGIN:VCALENDAR/); assert.match(t, /SUMMARY:Water bill due · \$42/);
+  assert.doesNotMatch(t, /BEGIN:VALARM/);
+  const reminded = await req('POST', `/api/books/${b}/calfeed`, { amounts: true, reminders: true }); assert.equal(reminded.json.reminders, true);
+  assert.match(await (await fetch(`${base}/api/cal/${reminded.json.token}.ics`)).text(), /BEGIN:VALARM\r\nACTION:DISPLAY/);
   const v = await req('POST', `/api/books/${b}/calfeed`, { amounts: false }, cookieC); assert.equal(v.status, 200); // view-only login: its own link
   assert.doesNotMatch(await (await fetch(`${base}/api/cal/${v.json.token}.ics`)).text(), /\$42/);
   const again = await req('POST', `/api/books/${b}/calfeed`, {}); assert.notEqual(again.json.token, on.json.token);
