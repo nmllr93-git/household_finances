@@ -50,5 +50,12 @@ fs.writeFileSync(man, x);
 const gradle = path.join(M, 'android', 'app', 'build.gradle'); let g = fs.readFileSync(gradle, 'utf8');
 const deps = ['androidx.biometric:biometric:1.1.0', 'com.google.mlkit:text-recognition:16.0.1', 'com.google.android.gms:play-services-code-scanner:16.1.0'];
 for (const d of deps) if (!g.includes(d.split(':').slice(0, 2).join(':'))) g = g.replace(/\ndependencies\s*\{/, (m) => `${m}\n    implementation "${d}"`);
+// R8 (android-r8 branch): shrink release builds. The Capacitor 9 template already
+// enables minify; add resource shrinking and native debug symbols, and install our
+// keep rules (Capacitor plugins, the JS bridge, ML Kit) over the template comments.
+fs.copyFileSync(path.join(N, 'proguard-rules.pro'), path.join(M, 'android', 'app', 'proguard-rules.pro'));
+if (!/release\s*\{[^}]*shrinkResources true/.test(g)) g = g.replace(/(\n\s*release\s*\{)/, '$1\n            shrinkResources true');
+if (g.includes('minifyEnabled false')) g = g.replace(/minifyEnabled false/g, 'minifyEnabled true');
+if (!g.includes('debugSymbolLevel')) g = g.replace(/(testInstrumentationRunner\s+"[^"]*")/, `$1\n        ndk { debugSymbolLevel 'SYMBOL_TABLE' }`);
 fs.writeFileSync(gradle, g);
 console.log('Android project configured');

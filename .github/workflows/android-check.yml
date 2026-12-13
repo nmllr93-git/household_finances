@@ -32,3 +32,21 @@ jobs:
           name: larenest-debug-apk
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+      # R8 branch (android-r8): also build the shrunk release APK. The release block gets
+      # the debug signing config in the generated project only, so the APK installs on a
+      # test phone; the upload-attached mapping.txt is what Play Console deobfuscation needs.
+      - name: Build shrunk release APK (debug-signed, for phone testing)
+        working-directory: mobile/android
+        run: |
+          sed -i '/release {/a\            signingConfig signingConfigs.debug' app/build.gradle
+          ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: larenest-r8-test-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: larenest-r8-mapping
+          path: mobile/android/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
