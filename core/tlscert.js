@@ -16,7 +16,7 @@ const len = (n) => (n < 128 ? Buffer.from([n]) : n < 256 ? Buffer.from([0x81, n]
 const tlv = (tag, body) => Buffer.concat([Buffer.from([tag]), len(body.length), body]);
 const seq = (...x) => tlv(0x30, Buffer.concat(x));
 const set = (...x) => tlv(0x31, Buffer.concat(x));
-const int = (buf) => { if (buf[0] & 0x80) buf = Buffer.concat([Buffer.from([0]), buf]); return tlv(0x02, buf); };
+const int = (buf) => { let b = Buffer.from(buf); while (b.length > 1 && b[0] === 0 && !(b[1] & 0x80)) b = b.subarray(1); if (b[0] & 0x80) b = Buffer.concat([Buffer.from([0]), b]); return tlv(0x02, b); };
 const oid = (s) => { const p = s.split('.').map(Number), out = [40 * p[0] + p[1]];
   for (const v of p.slice(2)) { const b = []; let n = v; do { b.unshift(n & 127); n = Math.floor(n / 128); } while (n); for (let i = 0; i < b.length - 1; i++) b[i] |= 128; out.push(...b); }
   return tlv(0x06, Buffer.from(out)); };
