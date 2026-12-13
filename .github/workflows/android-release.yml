@@ -71,14 +71,19 @@ jobs:
           name: mapping-${{ steps.ver.outputs.version }}
           path: mobile/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 90
-      # Native debug symbols for this version: upload in Play Console (App bundle explorer)
-      # so native crash stacks from ML Kit code stay readable.
+      # Native debug symbols for this version: AGP 9 emits no symbols zip for prebuilt
+      # .so files, so package the merged (pre-strip) libraries Play matches by build ID.
+      # Upload in Play Console (App bundle explorer) so ML Kit crash stacks stay readable.
+      - name: Package native debug symbols
+        if: steps.ver.outputs.new == 'true'
+        working-directory: mobile/android/app/build/intermediates/merged_native_libs/release/out
+        run: zip -r "$GITHUB_WORKSPACE/native-debug-symbols.zip" lib
       - name: Keep the native debug symbols
         if: steps.ver.outputs.new == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: native-debug-symbols-${{ steps.ver.outputs.version }}
-          path: mobile/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
+          path: native-debug-symbols.zip
           retention-days: 90
       - name: Publish
         if: steps.ver.outputs.new == 'true'

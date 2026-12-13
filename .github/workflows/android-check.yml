@@ -50,11 +50,16 @@ jobs:
           name: larenest-r8-mapping
           path: mobile/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 90
+      - name: Package native debug symbols (verify the release workflow step works)
+        if: always()
+        working-directory: mobile/android/app/build/intermediates/merged_native_libs/release/out
+        run: zip -r "$GITHUB_WORKSPACE/native-debug-symbols.zip" lib
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: larenest-r8-debug-symbols
-          path: mobile/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
+          path: native-debug-symbols.zip
+          if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

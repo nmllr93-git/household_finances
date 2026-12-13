@@ -56,10 +56,8 @@ for (const d of deps) if (!g.includes(d.split(':').slice(0, 2).join(':'))) g = g
 fs.copyFileSync(path.join(N, 'proguard-rules.pro'), path.join(M, 'android', 'app', 'proguard-rules.pro'));
 if (!/release\s*\{[^}]*shrinkResources true/.test(g)) g = g.replace(/(\n\s*release\s*\{)/, '$1\n            shrinkResources true');
 if (g.includes('minifyEnabled false')) g = g.replace(/minifyEnabled false/g, 'minifyEnabled true');
-if (!g.includes('debugSymbolLevel')) g = g.replace(/(testInstrumentationRunner\s+"[^"]*")/, `$1\n        ndk { debugSymbolLevel 'SYMBOL_TABLE' }`);
-// Play native debug symbols: the setting must also sit in the release build type for
-// AGP to package symbols into the .aab (and emit native-debug-symbols.zip for upload).
-if (!/release\s*\{[^}]*debugSymbolLevel/.test(g)) g = g.replace(/(\n\s*release\s*\{[^}]*shrinkResources true)/, `$1\n            ndk { debugSymbolLevel 'SYMBOL_TABLE' }`);
+// Note: ndk.debugSymbolLevel is a no-op under AGP 9 (no symbol-packaging task runs).
+// Play debug symbols are packaged manually in the workflows from the merged .so files.
 // Keep supporting Android 7 devices (API 24) as before Capacitor 9: its template
 // variables raise minSdkVersion to 26, which Play reports as losing phones still in
 // use. If a dependency ever forces 26, the manifest merger fails this build loudly.
