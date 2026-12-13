@@ -76,8 +76,15 @@ jobs:
       # Upload in Play Console (App bundle explorer) so ML Kit crash stacks stay readable.
       - name: Package native debug symbols
         if: steps.ver.outputs.new == 'true'
-        working-directory: mobile/android/app/build/intermediates/merged_native_libs/release/out
-        run: zip -r "$GITHUB_WORKSPACE/native-debug-symbols.zip" lib
+        run: |
+          mkdir -p symbols-out/lib
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            f=$(find mobile/android/app/build/intermediates -path "*merged*" -name "libmlkit_google_ocr_pipeline.so" | grep "/$abi/" | head -1)
+            if [ -z "$f" ]; then f=$(find mobile/android/app/build/intermediates -name "libmlkit_google_ocr_pipeline.so" | grep "/$abi/" | head -1); fi
+            if [ -n "$f" ]; then mkdir -p "symbols-out/lib/$abi"; cp "$f" "symbols-out/lib/$abi/"; fi
+          done
+          (cd symbols-out && zip -r "$GITHUB_WORKSPACE/native-debug-symbols.zip" lib)
+          unzip -l native-debug-symbols.zip
       - name: Keep the native debug symbols
         if: steps.ver.outputs.new == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
