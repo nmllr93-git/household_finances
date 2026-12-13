@@ -39,7 +39,7 @@ jobs:
         working-directory: mobile/android
         run: |
           sed -i '/release {/a\            signingConfig signingConfigs.debug' app/build.gradle
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: larenest-r8-test-apk
@@ -55,4 +55,9 @@ jobs:
         with:
           name: larenest-r8-debug-symbols
           path: mobile/android/app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: larenest-r8-bundle
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
