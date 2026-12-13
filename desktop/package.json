@@ -75,6 +75,9 @@
           "target": "zip"
         }
       ],
+      "signIgnore": [
+        "\\.pak$"
+      ],
       "icon": "icons/icon-512.png",
       "category": "public.app-category.finance",
       "artifactName": "Larenest-${version}-mac-${arch}.${ext}",
