@@ -3,6 +3,7 @@
   // month and day names follow the chosen language; amounts and number formats stay US
   const LOC = window.FDI18n && window.FDI18n.lang === 'es' ? 'es-US' : 'en-US';
   const TR = (x) => (window.FDI18n && window.FDI18n.tr ? window.FDI18n.tr(x) : x);
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {} // landings start at the top, never mid-page after a reload
   const { money0, money2, enc, placeholder } = window.FD;
   const book = () => window.FD.book();
   const P = () => ({ range: '6m', ...dash.params() });
@@ -315,6 +316,7 @@
   const npSave = () => { try { localStorage.setItem('fd-nav', JSON.stringify(NP)); } catch {} };
   let scrollGroup = null, markPhoneNav = () => {};
   let showGroup = (g) => {
+    const grpChanged = NP.group !== g;
     NP.group = g; npSave();
     const on = new Set(g === 'all' ? ALL : GROUPS[g] || ALL);
     if (SIMPLE && SIMPLE_GROUPS.has(g)) return showGroup('all');
@@ -323,6 +325,7 @@
     { let on = false; try { on = hasBiz(); } catch {} if (!on) ['biz-summary', 'biz-tx', 'biz-mark', 'biz-tax', 'biz-miles'].forEach((id) => q(id).forEach((x) => { x.hidden = true; })); } // business: only once one is added // "Who paid what" is for shared dashboards only
     simpleNav(); ['kpis', 'fd-start', 'lede', 'range'].forEach((id) => { const x = document.getElementById(id); if (x) x.classList.toggle('fd-hide-set', g === 'settings'); }); // Settings: just the dashboard picker on top (no tiles, summary, date range or getting-started)
     document.querySelectorAll('.fd-navb').forEach((b) => { b.classList.toggle('is-on', b.dataset.group === g); b.setAttribute('aria-pressed', b.dataset.group === g ? 'true' : 'false'); }); { const nav = document.getElementById('fd-nav'), on = nav && nav.querySelector('.fd-navb.is-on'); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2; }
+    if (grpChanged) window.scrollTo(0, 0); // landing on a new tab starts at the top; same-tab redraws keep position
   };
   // Phone section menus: defaults below; each phone can rename, add, remove and regroup them (⚙ Settings → Phone menus). Saved on this device.
   const NAV_DEFAULT = [['Overview', ['all', 'overview']], ['Spending', ['expenses', 'budget', 'tx']], ['Wealth', ['accounts', 'planning', 'markets']], ['More', ['business', 'review', 'import']]];
@@ -4269,7 +4272,7 @@
     if (!PH() || walkShown) return; walkShown = true; const L = window.FDLocal; if (await L.getKV('onboarded')) return;
     const ov = document.createElement('div'); ov.className = 'fd-walk'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     const card = document.createElement('div'); card.className = 'fd-walk-card'; ov.append(card); document.body.append(ov);
-    const st0 = { name: 'Personal', shared: false, sharedName: 'Shared household', remind: false };
+    const st0 = { name: 'Personal', shared: false, sharedName: 'Shared household', remind: false, view: 'full' };
     // the walkthrough replaces the first-run tour on the phone: mark the tour seen so
     // the two onboarding sequences never play back to back (tour stays replayable in Help).
     // done() also lands on Overview: a fresh install has no remembered tab, so it would
@@ -4279,6 +4282,7 @@
       () => ['Welcome 👋', '<p>Larenest keeps your budget, accounts and spending <b>only on this phone</b>. No account to create, no server, and nothing is sent to us.</p><p>Let’s set up a few things. It takes about a minute.</p>'],
       () => ['Name your dashboard', '<p>A dashboard holds one set of accounts and budgets.</p><label class="fd-field">Your dashboard<input id="w-name" maxlength="40"></label><label class="fd-check"><input type="checkbox" id="w-sh"> Also add a shared household dashboard</label><label class="fd-field" id="w-shw" hidden>Shared dashboard name<input id="w-shn" maxlength="40"></label><p class="fd-note">You can rename or add dashboards later under ⚙ Settings.</p>'],
       () => ['Bill reminders', `<p>The app spots recurring bills (rent, phone, streaming…) in your statements. It can remind you before each one is due.</p><label class="fd-check"><input type="checkbox" id="w-rem"> Remind me the day before bills are due</label>${L.notificationsSupported() ? '' : '<p class="fd-note">Reminders work in the Android and iPhone apps.</p>'}`],
+      () => ['Simple or Full?', '<p>Larenest has two views. Switch any time under ⚙ Settings → View (this phone only); nothing is deleted either way.</p><p><b>Full</b> shows everything: every tab, markets, planning, year in review, custom reports and the advanced fields in the editors.</p><p><b>Simple</b> focuses on accounts, budget and transactions. It hides Markets, Planning and Year in review, plus customization tools like Arrange and custom reports.</p><label class="fd-check"><input type="radio" name="w-view" value="full" id="w-full"> Full — everything</label><label class="fd-check"><input type="radio" name="w-view" value="simple" id="w-simple"> Simple — the essentials</label>'],
       () => ['Keep a backup', '<p><b>Your data only lives on this phone.</b> If you uninstall the app or clear its storage, it’s gone.</p><p>Every so often, use <b>Download backup</b> (top of the page) to save a backup file to Google Drive, Files or email. You can restore it on any phone, or on a PC running Larenest.</p>'],
       () => ['You’re set', '<p>Start by importing a statement from your bank (CSV, PDF, OFX or QFX). Or record account balances by hand.</p>'],
     ];
@@ -4289,11 +4293,13 @@
       if (i === 1) { const n = card.querySelector('#w-name'), sh = card.querySelector('#w-sh'), shw = card.querySelector('#w-shw'), shn = card.querySelector('#w-shn'); n.value = st0.name; sh.checked = st0.shared; shn.value = st0.sharedName; shw.hidden = !st0.shared;
         sh.addEventListener('change', () => { shw.hidden = !sh.checked; }); card._save = () => { st0.name = n.value.trim() || 'Personal'; st0.shared = sh.checked; st0.sharedName = shn.value.trim() || 'Shared household'; }; }
       if (i === 2) { const r = card.querySelector('#w-rem'); r.checked = st0.remind; card._save = () => { st0.remind = r.checked; }; }
+      if (i === 3) { const f = card.querySelector('#w-full'), s = card.querySelector('#w-simple'); f.checked = st0.view !== 'simple'; s.checked = st0.view === 'simple'; card._save = () => { st0.view = s.checked ? 'simple' : 'full'; }; }
       if (i > 0) bar.append(rbtn('Back', () => { card._save && card._save(); card._save = null; i--; show(); }));
       if (i < steps.length - 1) bar.append(rbtn(i === 0 ? 'Get started' : 'Next', async () => {
         card._save && card._save(); card._save = null;
         if (i === 1) { try { const list = await L.books(); await L.saveBook({ id: list[0].id, name: st0.name }); if (st0.shared && !list.some((b) => b.label === 'Shared')) await L.saveBook({ name: st0.sharedName, shared: true }); } catch (e) { alert(e.message); return; } }
         if (i === 2) { await L.setKV('billNotify', { on: st0.remind && L.notificationsSupported(), daysBefore: 1, hour: 9 }); if (st0.remind && L.notificationsSupported()) { try { await L.notifyPermission(); } catch (e) {} } }
+        if (i === 3) { SIMPLE = st0.view === 'simple'; try { localStorage.setItem('fd-simple', SIMPLE ? '1' : '0'); } catch (e) {} simpleNav(); }
         i++; show(); }, false));
       else { bar.append(rbtn('Look around first', async () => { await done(false); location.reload(); }), rbtn('Import a statement', async () => { await done(true); location.reload(); }, false)); }
       bar.append(rbtn('Skip setup', async () => { await done(false); }));
