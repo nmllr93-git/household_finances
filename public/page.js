@@ -4271,8 +4271,10 @@
     const card = document.createElement('div'); card.className = 'fd-walk-card'; ov.append(card); document.body.append(ov);
     const st0 = { name: 'Personal', shared: false, sharedName: 'Shared household', remind: false };
     // the walkthrough replaces the first-run tour on the phone: mark the tour seen so
-    // the two onboarding sequences never play back to back (tour stays replayable in Help)
-    const done = async (goImport) => { await L.setKV('onboarded', Date.now()); try { localStorage.setItem('fd-tour-v1', '1'); } catch (e) {} ov.remove(); if (goImport) { const b = document.querySelector('.fd-navb[data-group=import]'); if (b) b.click(); } };
+    // the two onboarding sequences never play back to back (tour stays replayable in Help).
+    // done() also lands on Overview: a fresh install has no remembered tab, so it would
+    // otherwise drop the user onto the full Everything page, which is a lot at once.
+    const done = async (goImport) => { await L.setKV('onboarded', Date.now()); try { localStorage.setItem('fd-tour-v1', '1'); } catch (e) {} showGroup('overview'); ov.remove(); if (goImport) { const b = document.querySelector('.fd-navb[data-group=import]'); if (b) b.click(); } };
     const steps = [
       () => ['Welcome 👋', '<p>Larenest keeps your budget, accounts and spending <b>only on this phone</b>. No account to create, no server, and nothing is sent to us.</p><p>Let’s set up a few things. It takes about a minute.</p>'],
       () => ['Name your dashboard', '<p>A dashboard holds one set of accounts and budgets.</p><label class="fd-field">Your dashboard<input id="w-name" maxlength="40"></label><label class="fd-check"><input type="checkbox" id="w-sh"> Also add a shared household dashboard</label><label class="fd-field" id="w-shw" hidden>Shared dashboard name<input id="w-shn" maxlength="40"></label><p class="fd-note">You can rename or add dashboards later under ⚙ Settings.</p>'],
