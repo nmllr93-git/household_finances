@@ -6,7 +6,7 @@
 name: Desktop release
 on:
   push:
-    branches: [release]   # releases happen only when main is pushed to the release branch (when you ask)
+    branches: [release] # releases happen only when main is pushed to the release branch (when you ask)
   workflow_dispatch:
     inputs:
       mac_test:
@@ -30,8 +30,8 @@ jobs:
       new: ${{ steps.ver.outputs.new }}
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Is this version new?
@@ -51,7 +51,7 @@ jobs:
         run: sed -i "s/GITHUB_OWNER/${GITHUB_REPOSITORY_OWNER}/" desktop/package.json
       - run: npm test
         if: steps.ver.outputs.new == 'true'
-      - run: npm install
+      - run: npm ci
         if: steps.ver.outputs.new == 'true'
         working-directory: desktop
       - run: node scripts/prepare.js && npx electron-builder --win --publish never
@@ -80,16 +80,23 @@ jobs:
     env:
       HAS_CERT: ${{ secrets.MAC_CERT_P12 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: sed -i '' "s/GITHUB_OWNER/${GITHUB_REPOSITORY_OWNER}/" desktop/package.json
-      - run: npm install
+      - run: npm ci
         working-directory: desktop
       - name: Signing and notarizing setup
         shell: bash
-        env: { P8: "${{ secrets.APPSTORE_KEY_P8 }}", KID: "${{ secrets.APPSTORE_KEY_ID }}", ISS: "${{ secrets.APPSTORE_ISSUER_ID }}", P12: "${{ secrets.MAC_CERT_P12 }}", PW: "${{ secrets.MAC_CERT_PASSWORD }}" }
+        env:
+          {
+            P8: '${{ secrets.APPSTORE_KEY_P8 }}',
+            KID: '${{ secrets.APPSTORE_KEY_ID }}',
+            ISS: '${{ secrets.APPSTORE_ISSUER_ID }}',
+            P12: '${{ secrets.MAC_CERT_P12 }}',
+            PW: '${{ secrets.MAC_CERT_PASSWORD }}'
+          }
         run: |
           if [ "$HAS_CERT" = "true" ]; then
             echo "$P12" | tr -d ' \r\n' > "$RUNNER_TEMP/cert.b64"
@@ -118,7 +125,7 @@ jobs:
           for a in mac-arm64/Larenest.app mac/Larenest.app; do [ -d "$a" ] && codesign --verify --deep --strict --verbose=2 "$a" && spctl -a -vvv -t exec "$a" || true; done
       - name: Keep the Mac test build as a download
         if: ${{ !inputs.mac_publish }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: mac-test, path: desktop/dist/*.dmg, retention-days: 7 }
       - name: Add the Mac files to the release
         if: inputs.mac_publish
@@ -136,12 +143,12 @@ jobs:
     if: needs.windows.outputs.new == 'true' || inputs.linux_test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: sed -i "s/GITHUB_OWNER/${GITHUB_REPOSITORY_OWNER}/" desktop/package.json
-      - run: npm install
+      - run: npm ci
         working-directory: desktop
       - name: Build for x86-64
         working-directory: desktop
@@ -158,8 +165,24 @@ jobs:
           ls -la desktop/dist
       - name: Keep the Linux test build as a download
         if: ${{ inputs.linux_test }}
-        uses: actions/upload-artifact@v4
-        with: { name: linux-test, path: "desktop/dist/*.AppImage\ndesktop/dist/*.deb\ndesktop/dist/*.tar.gz", retention-days: 7 }
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          {
+            name: linux-test,
+            path: "desktop/dist/*.AppImage\ndesktop/dist/*.deb\ndesktop/dist/*.tar.gz\ndesktop/dist/*.tar.gz.sha256",
+            retention-days: 7
+          }
+      - name: Sign the server checksum (release provenance)
+        if: needs.windows.outputs.new == 'true'
+        working-directory: desktop/dist
+        env:
+          SIGN_KEY: ${{ secrets.LARENEST_SIGNING_KEY }}
+        run: |
+          [ -n "$SIGN_KEY" ] || { echo "::error::LARENEST_SIGNING_KEY secret is missing; refusing to publish an unsigned server download."; exit 1; }
+          printf '%s' "$SIGN_KEY" > "$RUNNER_TEMP/signing.pem"; chmod 600 "$RUNNER_TEMP/signing.pem"
+          for f in larenest-server-*.tar.gz.sha256; do openssl pkeyutl -sign -inkey "$RUNNER_TEMP/signing.pem" -rawin -in "$f" -out "$f.sig"; done
+          rm -f "$RUNNER_TEMP/signing.pem"
+          ls -la larenest-server-*
       - name: Add the Linux files to the release
         if: needs.windows.outputs.new == 'true'
         working-directory: desktop/dist
@@ -167,4 +190,4 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           V=$(node -p "require('../package.json').version")
-          gh release upload "v$V" --clobber --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" *.AppImage *.deb latest-linux*.yml larenest-server-*.tar.gz install-linux.sh
+          gh release upload "v$V" --clobber --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" *.AppImage *.deb latest-linux*.yml larenest-server-*.tar.gz larenest-server-*.tar.gz.sha256 larenest-server-*.tar.gz.sha256.sig install-linux.sh

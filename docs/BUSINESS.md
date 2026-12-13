@@ -7,10 +7,12 @@ For people who freelance or run a business on their own, without an LLC or separ
 > file anything. Check unusual items with a tax professional.
 
 ## Turn it on
+
 ⚙ Settings → **This dashboard** → **Business** → type a name (for example "Miller Photography") → **+ Add a business**.
 You can add more than one (an Etsy shop and a photography business, say). Each dashboard has its own businesses.
 
 Once a business is added you get:
+
 - a **Business** tab (in the **More ▾** menu on phones),
 - a business section in the transaction editor,
 - business tiles you can put on any tab (✎ Arrange → Add a tile),
@@ -20,10 +22,11 @@ Remove the last business and all of it hides again. Transactions keep their mark
 name brings everything back.
 
 ## Marking transactions
+
 - **One at a time:** open any transaction (Edit) → **Business** → choose the business. Optionally:
   - **Business share %**: for mixed personal and business costs, such as 30% of a phone bill or 15% of home internet.
     Only that share counts.
-  - **Tax line (Schedule C)**: leave it on *Automatic* and Larenest picks the line from the category (Supplies → line 22,
+  - **Tax line (Schedule C)**: leave it on _Automatic_ and Larenest picks the line from the category (Supplies → line 22,
     Dining → 24b Meals, Phone or Internet → 25 Utilities, and so on). Pick a line yourself to override it.
 - **Many at once:** Business tab → **Mark business transactions**:
   1. Type text from the description (for example `ADOBE`), pick an account (for example your business card), or both.
@@ -31,9 +34,10 @@ name brings everything back.
   3. **Mark these** marks every match in the selected year.
   4. **Also mark future ones (make a rule)** saves a rule, so new transactions containing that text are marked
      automatically. Rules show in the Rules list with "business …".
-- **Income:** mark payments you receive (Stripe, Etsy, Square, client checks) the same way, choosing *Income*.
+- **Income:** mark payments you receive (Stripe, Etsy, Square, client checks) the same way, choosing _Income_.
 
 ## Business tab
+
 - **Business:** the year's income, expenses, mileage deduction, home office deduction, net profit, and an amount to set
   aside for taxes. Expenses are grouped by Schedule C line. Pick a business (or all) and a tax year at the top.
   - **Download transactions (CSV):** every business transaction with its line, business share and receipt status.
@@ -56,17 +60,19 @@ name brings everything back.
 - **Mileage log:** add each business trip (date, miles, purpose, business). The deduction uses the IRS standard mileage
   rate for the trip's date:
 
-  | Trips on or after | Rate |
-  |---|---|
-  | 2024-01-01 | 67¢ a mile |
-  | 2025-01-01 | 70¢ |
-  | 2026-01-01 | 72.5¢ |
-  | 2026-07-01 | 76¢ (mid-year increase) |
+  | Trips on or after | Rate                    |
+  | ----------------- | ----------------------- |
+  | 2024-01-01        | 67¢ a mile              |
+  | 2025-01-01        | 70¢                     |
+  | 2026-01-01        | 72.5¢                   |
+  | 2026-07-01        | 76¢ (mid-year increase) |
 
   Use **either** the mileage log **or** actual car costs (line 9), not both. Download the log as CSV.
 
 ## Optional details (all folded away until you open them)
+
 Each one is in a closed **(optional)** box. Leave it closed and nothing changes.
+
 - **⚙ Settings → Business → More details:**
   - **Sells physical products:** adds inventory and cost of goods sold, plus an "Inventory and materials for resale" line
     for purchases.
@@ -76,20 +82,21 @@ Each one is in a closed **(optional)** box. Leave it closed and nothing changes.
   start + resale purchases − end (Schedule C Part III). The summary then shows cost of goods sold and gross profit.
 - **Mileage log → Vehicle details for Schedule C Part IV:**
   - **How you deduct the car:**
-    - *Standard mileage rate*: line 9 car costs stop counting; parking and tolls still count as 27a.
-    - *Actual car costs*: the mileage log stops counting.
-    - *Not chosen*: both count, with a reminder not to use both.
+    - _Standard mileage rate_: line 9 car costs stop counting; parking and tolls still count as 27a.
+    - _Actual car costs_: the mileage log stops counting.
+    - _Not chosen_: both count, with a reminder not to use both.
   - Date placed in service, total miles and commuting miles. Other miles are worked out from these and your log.
 - **Quarterly estimated taxes → Make the estimates more accurate:**
-  - **Last year's total tax** (and whether last year's AGI was over $150,000) gives the *safe harbor*: paying 100%
+  - **Last year's total tax** (and whether last year's AGI was over $150,000) gives the _safe harbor_: paying 100%
     (or 110%) of last year's tax on time in four parts generally avoids an underpayment penalty. Each quarter then asks
     for the smaller of its share of that and the set-aside amount.
-  - **Payments made:** record each estimated payment for the year (including January's). The table adds *Paid* and
-    *Still to pay*.
+  - **Payments made:** record each estimated payment for the year (including January's). The table adds _Paid_ and
+    _Still to pay_.
 
 The open or closed state of each box is remembered on each device.
 
 ## How the numbers work
+
 - **Business share:** amount × share %.
 - **Meals (line 24b):** the full amount is shown, and 50% counts toward the deduction.
 - **Home office:** the IRS simplified method, $5 a square foot up to 300 sq ft ($1,500 max). Set the square feet for each
@@ -103,13 +110,16 @@ The open or closed state of each box is remembered on each device.
 - Transfers never count. Splits count per part.
 
 ## Settings (⚙ Settings → This dashboard → Business)
+
 - Add or remove businesses.
 - Home office square feet for each business.
 - Set-aside % for quarterly estimates.
 - The receipt reminder amount.
 
 ## Yearly upkeep (for developers)
+
 Rates that change each year live in `public/calcs.js`:
+
 - `MILEAGE` holds the standard mileage rates by start date; add the new year's rate when the IRS announces it, usually
   in December.
 - `SCHED_C` holds the expense lines and `SCHED_GUESS` the category guesses.
@@ -119,5 +129,6 @@ Data: businesses are stored in the dashboard pref `business` (with `sells` and `
 `bizPct` and `schedC` on edits and rules (cleaned in `core/books.js`).
 
 ## Pro
+
 Business features are planned for the Pro tier (see [PRO-TIERS.md](PRO-TIERS.md)). For now every dashboard gets
 everything for free.

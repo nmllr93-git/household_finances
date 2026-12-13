@@ -69,18 +69,21 @@ Questions or ideas: contact@larenest.app
 The definition Google uses: data is **collected** if the app sends it off the device, and **shared** if it goes to a third party. Data that stays on the device doesn't need to be disclosed.
 
 ### What reaches the developer
+
 Nothing. There is no Larenest server, analytics or crash reporting SDK. Feedback is an email the user chooses to send from their own mail app.
 
 ### What leaves the phone, and why
-| Flow | Data | When |
-|---|---|---|
-| Phone ↔ the user's own Larenest PC (connected mode) | Everything they view/enter (financial info) | Only if they connect to their own computer; never in phone-only mode |
-| Phone → Finnhub / FMP / Stooq / Yahoo | Stock symbols (+ their own API key) | Only if they add holdings or a watchlist |
-| Phone → NHTSA | A VIN or make/model/year they type | Only if they use vehicle lookup |
-| Phone → SimpleFIN Bridge | Their SimpleFIN access link (to pull their own data in) | Only if they connect bank sync |
-| FRED, BLS, EIA, Treasury, holidays, exchange rates | No personal data (API key only) | Optional economy panel |
+
+| Flow                                                | Data                                                    | When                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| Phone ↔ the user's own Larenest PC (connected mode) | Everything they view/enter (financial info)             | Only if they connect to their own computer; never in phone-only mode |
+| Phone → Finnhub / FMP / Stooq / Yahoo               | Stock symbols (+ their own API key)                     | Only if they add holdings or a watchlist                             |
+| Phone → NHTSA                                       | A VIN or make/model/year they type                      | Only if they use vehicle lookup                                      |
+| Phone → SimpleFIN Bridge                            | Their SimpleFIN access link (to pull their own data in) | Only if they connect bank sync                                       |
+| FRED, BLS, EIA, Treasury, holidays, exchange rates  | No personal data (API key only)                         | Optional economy panel                                               |
 
 ### Suggested answers
+
 I'd go with the careful reading: **declare the connected-mode traffic**. The phone sends financial data off the device to a server the user runs. Google's form doesn't have an exception for "the user's own server", so not declaring it is the riskier choice.
 
 1. **Does your app collect or share any of the required user data types?** Yes
@@ -100,6 +103,7 @@ I'd go with the careful reading: **declare the connected-mode traffic**. The pho
    - The developer holds no data, so there's nothing to request from us.
 
 **Data types to declare**
+
 - **Financial info → Other financial info** (transactions, balances, budgets)
   - Collected: Yes. Shared: No.
   - Processed ephemerally: No. It's stored, on the user's own server.
@@ -115,12 +119,14 @@ I'd go with the careful reading: **declare the connected-mode traffic**. The pho
 **Security practices to tick:** "Data is encrypted in transit" and "You can request that data be deleted."
 
 ### Permissions and why (for review notes)
+
 - **Internet:** connect to the user's own PC and to optional data services
 - **Camera:** scan the QR code shown on the PC to connect (processed on the phone)
 - **Notifications:** bill reminders and budget alerts, worked out on the phone
 - **Run at startup** (RECEIVE_BOOT_COMPLETED): put the widgets' background refresh back after a restart
 
 ### App content answers (other Play Console sections)
+
 - Ads: No ads
 - Target audience: 18+ (financial tool)
 - Financial features declaration: "Personal finance: budgeting / tracking" only. No loans, payments, crypto trading or banking services

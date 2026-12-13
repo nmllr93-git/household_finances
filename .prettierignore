@@ -1,0 +1,15 @@
+node_modules/
+desktop/dist/
+desktop/node_modules/
+desktop/app-server/
+desktop/runtime/
+desktop/icons/
+mobile/www/
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+public/vendor/
+package-lock.json
+desktop/package-lock.json
+mobile/package-lock.json
+test/

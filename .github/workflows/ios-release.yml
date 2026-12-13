@@ -1,6 +1,9 @@
 # Builds the iPhone app on GitHub's Macs and uploads it to App Store Connect (TestFlight).
-# Runs only by hand (Actions → iOS release → Run workflow): Mac build minutes count 10x, so it stays off releases until the
-# Apple developer account is set up. To build on every release again, add  push: branches: [release]  under on:.
+# Runs only by hand (Actions → iOS release → Run workflow): Mac build minutes count 10x, and Apple builds are
+# ask-first at every release. The paid Apple Developer account is active and TestFlight builds are shipping.
+# The iPhone version stays frozen at 1.6.14 (workflow input below) so testers get new builds without another
+# beta review; Android keeps following mobile/package.json. To build on every release again, add
+# push: branches: [release] under on:.
 # Skips quietly until these secrets exist (see mobile/README.md → iPhone):
 #   APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 (the .p8 file's text), APPLE_TEAM_ID
 # Signing is automatic: Xcode uses the App Store Connect API key to create the certificate and profile.
@@ -9,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version for TestFlight (leave empty to use mobile/package.json). Reuse an approved version so testers get it without another beta review.'
+        description: 'Version for TestFlight. Keep 1.6.14 (the approved version, so testers get builds without another beta review); only change for a deliberate App Store release.'
         type: string
-        default: ''
+        default: '1.6.14'
       native:
         description: 'Include the Face ID lock, receipt scanning and the home-screen widget (needs the app group set up)'
         type: boolean
@@ -24,11 +27,11 @@ jobs:
     steps:
       - name: Are the Apple secrets set?
         id: ok
-        env: { K: "${{ secrets.APPSTORE_KEY_ID }}", T: "${{ secrets.APPLE_TEAM_ID }}" }
+        env: { K: '${{ secrets.APPSTORE_KEY_ID }}', T: '${{ secrets.APPLE_TEAM_ID }}' }
         run: if [ -n "$K" ] && [ -n "$T" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "Apple secrets not set yet; skipping the iOS build."; echo "go=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.ok.outputs.go == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.ok.outputs.go == 'true'
         with: { node-version: 22 }
       - name: Use the newest Xcode
@@ -37,21 +40,21 @@ jobs:
       - name: Create the iOS project
         if: steps.ok.outputs.go == 'true'
         working-directory: mobile
-        env: { IOS_BUILD: "${{ github.run_number }}", IOS_VERSION: "${{ inputs.version }}" }
-        run: npm install && npm run ios:add
+        env: { IOS_BUILD: '${{ github.run_number }}', IOS_VERSION: '${{ inputs.version }}' }
+        run: npm ci && npm run ios:add
       - name: Add the app's Swift code and the widget
         if: steps.ok.outputs.go == 'true' && inputs.native
-        env: { APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}" }
+        env: { APPLE_TEAM_ID: '${{ secrets.APPLE_TEAM_ID }}' }
         run: |
           gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
           ruby mobile/scripts/ios-native.rb
       - name: API key
         if: steps.ok.outputs.go == 'true'
-        env: { P8: "${{ secrets.APPSTORE_KEY_P8 }}", KID: "${{ secrets.APPSTORE_KEY_ID }}" }
+        env: { P8: '${{ secrets.APPSTORE_KEY_P8 }}', KID: '${{ secrets.APPSTORE_KEY_ID }}' }
         run: mkdir -p ~/.appstoreconnect/private_keys && printf '%s' "$P8" > ~/.appstoreconnect/private_keys/AuthKey_$KID.p8
       - name: Build and archive
         if: steps.ok.outputs.go == 'true'
-        env: { KID: "${{ secrets.APPSTORE_KEY_ID }}", ISS: "${{ secrets.APPSTORE_ISSUER_ID }}", TEAM: "${{ secrets.APPLE_TEAM_ID }}" }
+        env: { KID: '${{ secrets.APPSTORE_KEY_ID }}', ISS: '${{ secrets.APPSTORE_ISSUER_ID }}', TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
         run: |
           xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" archive DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
@@ -59,7 +62,7 @@ jobs:
           # App Store, letting Xcode create the distribution certificate and profile through the API key.
       - name: Export and upload to TestFlight
         if: steps.ok.outputs.go == 'true'
-        env: { KID: "${{ secrets.APPSTORE_KEY_ID }}", ISS: "${{ secrets.APPSTORE_ISSUER_ID }}", TEAM: "${{ secrets.APPLE_TEAM_ID }}" }
+        env: { KID: '${{ secrets.APPSTORE_KEY_ID }}', ISS: '${{ secrets.APPSTORE_ISSUER_ID }}', TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
         run: |
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

@@ -31,6 +31,9 @@ const os = require('node:os');
 //   2. "dataDir" in a config.json next to server.js (handy for a portable install)
 //   3. the desktop/phone apps set FD_APPMODE, which uses the per-user folder:
 //        Windows %APPDATA%\HouseholdFinances · macOS ~/Library/Application Support/HouseholdFinances · Linux ~/.local/share/household-finances
+// Brand note: the app is Larenest, but those folder names (and the hf_session cookie,
+// FD_* globals, and phone IndexedDB name) deliberately keep their pre-Larenest values.
+// Renaming any of them would orphan existing installs' data or sign everyone out.
 //   4. otherwise ./data next to server.js (how the self-hosted install has always worked)
 const argOf = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ''; };
 const readCfg = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { return {}; } };
@@ -537,7 +540,7 @@ async function api(req, res, url) {
   { const m = /(?:^|:)100\.(\d+)\.\d+\.\d+$/.exec(ip || ''); if (m && +m[1] >= 64 && +m[1] <= 127 && !lanAddrs().includes(ip.replace(/^::ffff:/, ''))) TS_SEEN = Date.now(); }
 
   // ping: lets the desktop/phone connect screen confirm an address really is this app (no login, no data)
-  if (parts[1] === 'ping') { res.setHeader('Access-Control-Allow-Origin', '*'); if (!CFG.serverId) { try { saveCfg({ serverId: crypto.randomBytes(9).toString('base64url') }); } catch {} } return send(res, 200, { app: 'household-finances', version: require('./package.json').version, id: CFG.serverId || '', name: os.hostname(), tls: SELFTLS ? { fp: SELFTLS.fp } : null, tsUrl: tsHttps().url }); }
+  if (parts[1] === 'ping') { res.setHeader('Access-Control-Allow-Origin', '*'); if (!CFG.serverId) { try { saveCfg({ serverId: crypto.randomBytes(9).toString('base64url') }); } catch {} } return send(res, 200, { app: 'larenest', version: require('./package.json').version, id: CFG.serverId || '', name: os.hostname(), tls: SELFTLS ? { fp: SELFTLS.fp } : null, tsUrl: tsHttps().url }); }
 
   // encryption: status and unlock work without signing in (the password is the permission); everything else waits for unlock
   if (parts[1] === 'encryption' && (parts[2] === 'status' || parts[2] === 'unlock')) {
@@ -763,18 +766,43 @@ async function api(req, res, url) {
 }
 
 // ---------- backups: one copy a day, keep the last 30 ----------
+// A backup must never carry live credentials: anyone holding the file could
+// sign in with a copied session token, redeem a copied invite, or impersonate
+// the server with its TLS private key. So every backup is scrubbed before it
+// is kept or copied anywhere: sessions, invite tokens, and the tls_self key
+// are deleted, then the file is VACUUMed so the deleted rows are gone from
+// the bytes, not just marked free. Logins stay, so a restore is still usable;
+// restoring signs everyone out once and phones re-pair to the new certificate.
+function scrubBackupFile(file) {
+  let c;
+  try {
+    c = new DatabaseSync(file);
+    const has = new Set(c.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
+    c.exec('BEGIN');
+    try {
+      if (has.has('sessions')) c.exec('DELETE FROM sessions');
+      if (has.has('invites')) c.exec('DELETE FROM invites');
+      if (has.has('tls_self')) c.exec('DELETE FROM tls_self');
+      c.exec('COMMIT');
+    } catch (e) { try { c.exec('ROLLBACK'); } catch {} throw e; }
+    c.exec('VACUUM');
+  } finally { try { c && c.close(); } catch {} }
+}
 function backup() {
   const stem = path.join(BACKUP_DIR, `finance-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16)}`);
   let file = stem + '.db';
   for (let i = 2; fs.existsSync(file); i++) file = `${stem}-${i}.db`;
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  try { scrubBackupFile(file); } catch (e) { try { fs.unlinkSync(file); } catch {} throw e; } // fail closed: no unscrubbed backup is kept
+  try { fs.chmodSync(file, 0o600); } catch {}
   const all = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort();
   for (const f of all.slice(0, Math.max(0, all.length - 30))) fs.unlinkSync(path.join(BACKUP_DIR, f));
   cloudCopy(file);
   return file;
 }
 // Optional: also keep backups in a cloud-synced folder (OneDrive, iCloud Drive, Google Drive, Dropbox…), so a copy
-// leaves this computer without any service of ours. Keeps the newest 14 there.
+// leaves this computer without any service of ours. Keeps the newest 14 there. Copies are the scrubbed backup
+// files (no sessions, invites, or TLS key), but the financial contents are readable unless encryption at rest is on.
 const cloudTarget = () => (CFG.cloudDir ? path.join(CFG.cloudDir, 'Larenest backups') : '');
 // With "encrypt cloud copies" on, each copy there is sealed with its own backup key (core/crypt.js sealBackup) as
 // finance-….lnbak, openable on any computer with the backup password or recovery key. This is separate from
@@ -809,7 +837,7 @@ function setCloudEncryption(o) {
   saveCfg({ cloudEnc: { key: bek.toString('base64'), hdr: CRYPT.wrapAll(bek, o.password, recovery) } });
   const dir = cloudTarget(); let removed = 0;
   if (dir && fs.existsSync(dir)) {
-    const latest = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort().pop(); cloudCopy(latest ? path.join(BACKUP_DIR, latest) : backup());
+    const latest = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort().pop(); if (latest) { const f = path.join(BACKUP_DIR, latest); try { scrubBackupFile(f); } catch {} cloudCopy(f); } else backup();
     for (const f of fs.readdirSync(dir).filter((f) => /^finance-.*\.db$/.test(f))) { try { fs.unlinkSync(path.join(dir, f)); removed++; } catch {} }
   }
   return { ...cloudInfo(), recovery, removed };
@@ -818,7 +846,7 @@ function setCloudDir(dir) {
   dir = dir ? String(dir) : '';
   if (dir && !fs.existsSync(dir)) throw new Error('That folder doesn\u2019t exist.');
   saveCfg({ cloudDir: dir, cloudError: '' });
-  if (dir) { const latest = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort().pop(); cloudCopy(latest ? path.join(BACKUP_DIR, latest) : backup()); }
+  if (dir) { const latest = fs.readdirSync(BACKUP_DIR).filter((f) => /^finance-.*\.db$/.test(f)).sort().pop(); if (latest) { const f = path.join(BACKUP_DIR, latest); try { scrubBackupFile(f); cloudCopy(f); } catch (e) { try { saveCfg({ cloudError: 'That backup could not be made safe to copy: ' + e.message }); } catch {} } } else backup(); }
   return cloudInfo();
 }
 // Open the newest backup copy read-only and make sure it's a whole, readable database (PRAGMA integrity_check),
@@ -885,7 +913,8 @@ function start(opts = {}) {
   // HTTPS on the same port: the first byte of each connection says which (TLS starts with 0x16), so old http:// links keep working
   let hs = null;
   try {
-    // kept in the database too, so backups (and a restore after reinstalling) keep the same certificate and paired phones keep working
+    // kept in the database too, so a restart on the same install keeps the same certificate and paired phones keep working.
+    // Backups deliberately exclude this key (see scrubBackupFile), so a restore makes a fresh certificate and phones re-pair once.
     const row = db.prepare('SELECT cert, key FROM tls_self WHERE id = 1').get();
     if (row) SELFTLS = { cert: row.cert, key: row.key, fp: TLS.fingerprint(TLS.derOf(row.cert)) };
     else { SELFTLS = TLS.loadOrMake(path.join(DATA_DIR, 'tls'), lanAddrs()); try { db.prepare('INSERT OR REPLACE INTO tls_self (id, cert, key) VALUES (1, ?, ?)').run(SELFTLS.cert, SELFTLS.key); } catch (e) {} }

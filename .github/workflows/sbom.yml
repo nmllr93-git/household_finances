@@ -1,0 +1,52 @@
+# SPDX software bill of materials for the three npm packages (root dev tools,
+# desktop, mobile), generated from the committed lockfiles with `npm sbom`.
+# Runs on release pushes and by hand. The SBOMs are kept as a workflow
+# artifact and attached to the matching public releases when they exist.
+name: SBOM
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Generate SBOMs from the lockfiles
+        run: |
+          mkdir -p sbom
+          RV=$(node -p "require('./package.json').version")
+          DV=$(node -p "require('./desktop/package.json').version")
+          MV=$(node -p "require('./mobile/package.json').version")
+          (cd desktop && npm sbom --sbom-format spdx --package-lock-only > "../sbom/larenest-desktop-$DV.spdx.json")
+          (cd mobile && npm sbom --sbom-format spdx --package-lock-only > "../sbom/larenest-mobile-$MV.spdx.json")
+          npm sbom --sbom-format spdx --package-lock-only > "sbom/larenest-$RV.spdx.json"
+          ls -la sbom
+          echo "rv=$RV" >> "$GITHUB_OUTPUT"
+          echo "dv=$DV" >> "$GITHUB_OUTPUT"
+          echo "mv=$MV" >> "$GITHUB_OUTPUT"
+        id: sbom
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom
+          path: sbom/*.spdx.json
+          retention-days: 90
+      - name: Attach to the matching public releases (when published)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RV: ${{ steps.sbom.outputs.rv }}
+          DV: ${{ steps.sbom.outputs.dv }}
+          MV: ${{ steps.sbom.outputs.mv }}
+        run: |
+          REPO="${GITHUB_REPOSITORY_OWNER}/household_finances-releases"
+          if gh release view "v$DV" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "v$DV" "sbom/larenest-desktop-$DV.spdx.json" "sbom/larenest-$RV.spdx.json" --clobber --repo "$REPO"
+          fi
+          if gh release view "android-v$MV" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "android-v$MV" "sbom/larenest-mobile-$MV.spdx.json" --clobber --repo "$REPO"
+          fi

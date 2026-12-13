@@ -4,6 +4,7 @@ Each release on the releases page uses its section below as its description. Add
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
+
 - Subscriptions & recurring bills: weekly, every-2-weeks and yearly charges are now caught (not just monthly ones), each shows how often it comes, and the yearly cost, upcoming bills, forecast and bill reminders use the right schedule
 - Needs attention: a one-time heads-up when a new recurring charge or subscription first shows up, instead of it quietly joining the list
 - Spending pace alerts now also cover individual stores (not subscriptions or regular bills), with a setting to turn that part off, and a single regular bill like rent no longer counts as "running ahead" early in the month
@@ -22,6 +23,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Year in review: "Make a share card" draws an image of your year to save or post, with percentages and ranks only and never dollar amounts (share of income kept, best month, top categories by share, changes vs last year, and optionally your most-visited store). It's made on your device and nothing is uploaded
 
 ## Android 1.6.28
+
 - Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.
 - Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing
 - Android/iPhone: opening a transaction to edit it now adds a step the phone's back button understands — pressing back closes the editor and returns you to the transaction list, instead of leaving the app
@@ -30,6 +32,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Simple view is now actually simpler, not just Full with some tabs removed: the account and transaction editors drop their advanced fields (merging, sharing, splitting a purchase, assigning to a business, making a rule), the customization tools (Arrange, + Report, Columns, Merge categories, Rules) are hidden, and Everything shows your accounts, budget and transactions first instead of Full's leftover order
 
 ## Desktop 1.0.45
+
 - Security/hardening: closed out the findings from the 2026-12-10 code review — bank-sync setup can no longer be pointed at an address on the server's own network, credential files are always permissioned to the owner only, CSV/spreadsheet exports neutralize values that would otherwise run as a formula when opened, a data field that happened to resemble already-encrypted text can no longer slip past encryption-at-rest unencrypted, outgoing email no longer accepts an address containing a line break, and SimpleFIN/Plaid bank-sync credentials are now encrypted at rest with a machine-bound key independent of the database encryption toggle. No user-visible change.
 - Security/hardening: the Desktop app's underlying Electron runtime is updated to close out 32 known security advisories that had built up against the older version. No user-visible change.
 - Receipt capture: the scanned vendor name now prefers the plain typed business name over a stylized logo line when both are on the receipt, and checks every early line (not just the first) against vendor names already in this book before guessing
@@ -37,6 +40,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Simple view is now actually simpler, not just Full with some tabs removed: the account and transaction editors drop their advanced fields (merging, sharing, splitting a purchase, assigning to a business, making a rule), the customization tools (Arrange, + Report, Columns, Merge categories, Rules) are hidden, and Everything shows your accounts, budget and transactions first instead of Full's leftover order
 
 ## Android 1.6.27
+
 - Android/iPhone: the very first time you open the app, it now asks plainly whether you're connecting to a computer that already has Larenest, or keeping everything on this phone — instead of landing on the "enter a server address" form as if a server already exists
 - Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit
 - Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
@@ -46,6 +50,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Needs attention: once you've recategorized the same vendor to the same category by hand more than once, a one-time nudge offers to make a rule for it, pre-filled and ready to save
 
 ## Desktop 1.0.44
+
 - Transactions: dragging a column border now resizes it like a spreadsheet instead of just stretching the table, and the sheet always fills the available width instead of sometimes needing a sideways scroll just to reach Edit
 - Receipt capture: when the scanned store name doesn't quite match anything, we check it against vendor names already in this book and suggest the close one, so a logo or stylized font that reads wrong (e.g. "Hy-Vee" as "Ilvee") gets fixed automatically once that vendor has shown up before
 - Settings: the main settings box for a dashboard now always shows first, above Business and Help & feedback, and its settings are grouped under labels (General, Display & layout, This phone, Other dashboards & server, Alerts, Categories & sections) instead of one long flat list
@@ -54,6 +59,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Needs attention: once you've recategorized the same vendor to the same category by hand more than once, a one-time nudge offers to make a rule for it, pre-filled and ready to save
 
 ## Android 1.6.26
+
 - Everything's default section order now follows the tabs; customized layouts are kept
 - Choose how many transactions to show initially on each device; Show more still reveals additional rows
 - Rules can be collapsed, and their open or closed state is remembered on this device
@@ -65,6 +71,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Improved spacing around the receipt-saved confirmation
 
 ## Desktop 1.0.43
+
 - Everything's default section order now follows the tabs; customized layouts are kept
 - Choose how many transactions to show initially on each device; Show more still reveals additional rows
 - Rules can be collapsed, and their open or closed state is remembered on this device
@@ -76,48 +83,58 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Improved spacing around the receipt-saved confirmation
 
 ## Android 1.6.25
+
 - Save receipts before their transactions arrive, correct the scanned details and tip, and review or attach waiting receipts; confident single matches attach automatically
 - Fixed: when resolving a possible duplicate transaction (bank sync vs. a statement or hand-typed entry), a receipt photo on the copy being dropped now moves to the copy that stays, instead of being orphaned
 
 ## Desktop 1.0.42
+
 - Save receipts before their transactions arrive, correct the scanned details and tip, and review or attach waiting receipts; confident single matches attach automatically
 - Fixed: when resolving a possible duplicate transaction (bank sync vs. a statement or hand-typed entry), a receipt photo on the copy being dropped now moves to the copy that stays, instead of being orphaned
 
 ## Android 1.6.24
+
 - Fixed: an investment account that hasn't had a new statement yet this month now stays in the Investments tile and chart totals (using its last known balance), instead of dropping out until its next update
 - The "shared" badge now shows → for an account or asset you're sharing out to another dashboard and ← for one shared in from another, in blue and orange, instead of the same ⇄ for both
 
 ## Desktop 1.0.41
+
 - Fixed: an investment account that hasn't had a new statement yet this month now stays in the Investments tile and chart totals (using its last known balance), instead of dropping out until its next update
 - The "shared" badge now shows → for an account or asset you're sharing out to another dashboard and ← for one shared in from another, in blue and orange, instead of the same ⇄ for both
 - Phones connecting to a computer running Larenest: the section menus at the top no longer push the ⚙ button off the edge of the screen, spread across the full width instead of bunching up on the left, and the investment returns table scrolls sideways instead of running off the screen (already in Android 1.6.22/1.6.23; this brings the computer-hosted pages up to the same fix)
 
 ## Android 1.6.23
+
 - Phones: the section menus at the top spread across the full width instead of bunching up on the left
 
 ## Android 1.6.22
+
 - iPhone app: the Scan QR code button now shows on the Connect screen (the app's own add-ons, like QR reading, receipt scanning and Face ID lock, could load too late for the page to see them)
 - Phone apps: while your server's page loads, the app shows where it's going and a Back to connect screen button. If the connection drops mid-load (say the phone switches networks), you get the connect screen with what went wrong instead of a blank screen that stayed blank after reopening
 - iPhone app: the connect screen no longer sits under the clock and battery, and Switch server now goes back to the connect screen
 - Large phones (iPhone Pro Max and similar): the section menus at the top no longer push the ⚙ button off the edge of the screen, and the new investment returns table scrolls sideways instead of running off the screen
 
 ## Android 1.6.21
+
 - **Bulk edit in Transactions:** tick Select, choose transactions (or all shown), then set their category, add a tag, change the type or one-time, or hide them, all at once
 - **Move from Mint, Monarch, YNAB or Empower:** import their transaction export as is. Larenest recognises the file, splits it by account and keeps each transaction's category, tags and notes
 - **Investment returns:** under Investment accounts, each account's gain for the period with the money you put in taken out, found on statements or bank transfers, or entered as a monthly amount for paycheck 401(k) deposits
 - **Donations category:** gifts to charities, churches and nonprofits are filed under Donations automatically, and the Taxes summary counts them as charitable giving
 
 ## Desktop 1.0.40
+
 - **Bulk edit in Transactions:** tick Select, choose transactions (or all shown), then set their category, add a tag, change the type or one-time, or hide them, all at once
 - **Move from Mint, Monarch, YNAB or Empower:** import their transaction export as is. Larenest recognises the file, splits it by account and keeps each transaction's category, tags and notes
 - **Investment returns:** under Investment accounts, each account's gain for the period with the money you put in taken out, found on statements or bank transfers, or entered as a monthly amount for paycheck 401(k) deposits
 - **Donations category:** gifts to charities, churches and nonprofits are filed under Donations automatically, and the Taxes summary counts them as charitable giving
 
 ## Android 1.6.20
+
 - Fixed: Scan QR code on the Android app could do nothing when tapped. It now opens Google's own scanner screen (no camera permission needed)
 - iPhone app: Scan QR code now works too: take a photo of the code on your computer's screen and the app reads it
 
 ## Desktop 1.0.39
+
 - **Spending pace alerts:** a heads-up in Needs attention when a category is running well ahead of its usual month (compared with the same point in your last 3 months), at most once a week per category. Set how far ahead counts (default 50%), or turn it off, in Settings for this dashboard
 - Accessibility: every form field now has a name screen readers can read out (33 settings and editor fields didn't), messages like "Saved" are announced, and the page language follows the app language. Checked at large text sizes on a phone-sized screen with no sideways scrolling
 - A gentle "How's Larenest going?" note in Needs attention after a week of use (and once more after six weeks), with a Send feedback button. Dismiss it and it stays gone
@@ -130,6 +147,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Bank sync settings now explain the timing: SimpleFIN gets new transactions from your banks about once a day, and Larenest checks SimpleFIN about every 6 hours
 
 ## Android 1.6.19
+
 - **Spending pace alerts:** a heads-up in Needs attention when a category is running well ahead of its usual month (compared with the same point in your last 3 months), at most once a week per category. Set how far ahead counts (default 50%), or turn it off, in Settings for this dashboard
 - Accessibility: every form field now has a name screen readers can read out (33 settings and editor fields didn't), messages like "Saved" are announced, and the page language follows the app language. Checked at large text sizes on a phone-sized screen with no sideways scrolling
 - A gentle "How's Larenest going?" note in Needs attention after a week of use (and once more after six weeks), with a Send feedback button. Dismiss it and it stays gone
@@ -142,12 +160,15 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Bank sync settings now explain the timing: SimpleFIN gets new transactions from your banks about once a day, and Larenest checks SimpleFIN about every 6 hours
 
 ## Desktop 1.0.38
+
 - **Merge categories** (⚙ Settings → Settings for this dashboard): combine two names that mean the same thing, like Health/Medical and Health/medical. Look-alike names are suggested for you. The old name counts as the new one in transactions, budgets and reports, and Undo brings it back
 
 ## Android 1.6.18
+
 - **Merge categories** (⚙ Settings → Settings for this dashboard): combine two names that mean the same thing, like Health/Medical and Health/medical. Look-alike names are suggested for you. The old name counts as the new one in transactions, budgets and reports, and Undo brings it back
 
 ## Desktop 1.0.37
+
 - Fixed: possible duplicates weren't found when a statement and bank sync used different names for the same (merged) account, such as "Hills Bank Checking" and "Hills Bank"
 - Bank sync: the first sync now brings in up to 90 days of history (was 60), where the bank provides it
 - Settings: every group (This dashboard, Bank & data connections, People & devices and so on) can be folded; what you fold is remembered on that device
@@ -158,6 +179,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Business: editing a business transaction (for example to add a receipt) now returns you to Business transactions, at the same spot, after you save or cancel
 
 ## Android 1.6.17
+
 - Fixed: possible duplicates weren't found when a statement and bank sync used different names for the same (merged) account, such as "Hills Bank Checking" and "Hills Bank"
 - Bank sync: the first sync now brings in up to 90 days of history (was 60), where the bank provides it
 - Settings: every group (This dashboard, Bank & data connections, People & devices and so on) can be folded; what you fold is remembered on that device
@@ -168,6 +190,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Business: editing a business transaction (for example to add a receipt) now returns you to Business transactions, at the same spot, after you save or cancel
 
 ## Desktop 1.0.36
+
 - **Receipts can be PDFs** (e-receipts and invoices): attach them to transactions and manual entries; a PDF receipt fills in the store, date and total on any device
 - Fixed: adding a JPG or PNG receipt photo was refused (and saved photos didn't show) when using the dashboard from the PC server
 - Fixed: a receipt added in Add income or an expense by hand wasn't kept with the entry
@@ -175,6 +198,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phones: the Business tab's download buttons are an even, full-width stack
 
 ## Android 1.6.16
+
 - **Receipts can be PDFs** (e-receipts and invoices): attach them to transactions and manual entries; a PDF receipt fills in the store, date and total on any device
 - Fixed: adding a JPG or PNG receipt photo was refused (and saved photos didn't show) when using the dashboard from the PC server
 - Fixed: a receipt added in Add income or an expense by hand wasn't kept with the entry
@@ -182,6 +206,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phones: the Business tab's download buttons are an even, full-width stack
 
 ## Desktop 1.0.35
+
 - **Logins (server owner):** see everyone else who can sign in, set a new password for someone who forgot theirs, or remove a login, from ⚙ Settings in any browser
 - **Moving to the https:// address keeps this device's settings** (language, layout, open sections); the old http:// address now carries them over automatically
 - **Year in review:** savings rate by month, net worth over the year, biggest category changes vs last year, and top vendors with visits and average spend
@@ -194,6 +219,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phones: the "Warn me below" box on the cash forecast no longer stretches tall
 
 ## Android 1.6.15
+
 - **Logins (server owner):** see everyone else who can sign in, set a new password for someone who forgot theirs, or remove a login, from ⚙ Settings in any browser
 - **Moving to the https:// address keeps this device's settings** (language, layout, open sections); the old http:// address now carries them over automatically
 - **Year in review:** savings rate by month, net worth over the year, biggest category changes vs last year, and top vendors with visits and average spend
@@ -206,26 +232,31 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phones: the "Warn me below" box on the cash forecast no longer stretches tall
 
 ## Desktop 1.0.34
+
 - **Delete my login:** people who joined a server with an invite can delete their own login from the ☰ account menu (it asks for the password). Budgets stay for the others who use them; the login that set up the server can't be deleted this way
 - iPhone: the camera permission message now mentions scanning the server's QR code as well as receipt photos
 - Mac and iPhone apps are now built with Xcode 27 and the iOS 27 / macOS 27 SDKs
 
 ## Android 1.6.14
+
 - **Delete my login:** people who joined a server with an invite can delete their own login from the ☰ account menu (it asks for the password). Budgets stay for the others who use them; the login that set up the server can't be deleted this way
 - iPhone: the camera permission message now mentions scanning the server's QR code as well as receipt photos
 - Mac and iPhone apps are now built with Xcode 27 and the iOS 27 / macOS 27 SDKs
 
 ## Desktop 1.0.33
+
 - **Español (beta):** choose it under ⚙ Settings → Language. Most screens are translated, including the built-in example categories; categories and budget items you create stay as you typed them. Some longer help text is still in English
 - **Local prices follow your state:** choose it under ⚙ Settings → Data sources. Home prices, home electricity, gas prices and inflation by category then use your state and region; without one they show US figures. Previously these were fixed to one area
 - Privacy: removed example names, local business names and setup notes left over from the developer's own data. Vendor cleanup now strips city names using the state code instead of a fixed list of cities
 
 ## Android 1.6.13
+
 - **Español (beta):** choose it under ⚙ Settings → Language. Most screens are translated, including the built-in example categories; categories and budget items you create stay as you typed them. Some longer help text is still in English
 - **Local prices follow your state:** choose it under ⚙ Settings → Data sources. Home prices, home electricity, gas prices and inflation by category then use your state and region; without one they show US figures. Previously these were fixed to one area
 - Privacy: removed example names, local business names and setup notes left over from the developer's own data. Vendor cleanup now strips city names using the state code instead of a fixed list of cities
 
 ## Desktop 1.0.32
+
 - **Possible duplicates:** when bank sync brings in a purchase that's already there from a statement or typed in by hand (same account and amount, a few days apart, often a pending charge that posted later), Needs attention points to a list where you keep one copy, keep all the bank-sync copies at once, or mark a pair as not duplicates
 - **Notes on transactions:** add a note in the transaction editor (up to 500 characters). Notes show under the vendor, are searchable, and are included in the business and tax packet downloads
 - Home, vehicles and other assets shared from another dashboard now show in that list too, marked ⇄
@@ -233,6 +264,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Account tiles include accounts shared into the dashboard ("incl. $X shared ⇄"), following each share's counted-here checkboxes; new **Home, vehicles & other** tile, on the Accounts tab by default
 
 ## Android 1.6.12
+
 - **Possible duplicates:** when bank sync brings in a purchase that's already there from a statement or typed in by hand (same account and amount, a few days apart, often a pending charge that posted later), Needs attention points to a list where you keep one copy, keep all the bank-sync copies at once, or mark a pair as not duplicates
 - **Notes on transactions:** add a note in the transaction editor (up to 500 characters). Notes show under the vendor, are searchable, and are included in the business and tax packet downloads
 - Home, vehicles and other assets shared from another dashboard now show in that list too, marked ⇄
@@ -240,6 +272,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Account tiles include accounts shared into the dashboard ("incl. $X shared ⇄"), following each share's counted-here checkboxes; new **Home, vehicles & other** tile, on the Accounts tab by default
 
 ## Desktop 1.0.31
+
 - **Business features** for freelancers and side businesses without an LLC (⚙ Settings → This dashboard → Business; hidden until you add one):
   - mark transactions as business, one at a time, in bulk by text or account, or with a rule; a business share % for mixed costs (e.g. 30% of a phone bill); more than one business
   - IRS Schedule C lines picked from the category, or chosen yourself; business income and net profit
@@ -252,6 +285,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Mac app: signed and notarized by Apple, so it opens without the "unidentified developer" warning
 
 ## Android 1.6.11
+
 - **Business features** for freelancers and side businesses without an LLC (⚙ Settings → This dashboard → Business; hidden until you add one):
   - mark transactions as business, one at a time, in bulk by text or account, or with a rule; a business share % for mixed costs (e.g. 30% of a phone bill); more than one business
   - IRS Schedule C lines picked from the category, or chosen yourself; business income and net profit
@@ -263,6 +297,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - More account types: Roth 401(k), Solo 401(k), TSP, Coverdell ESA, UTMA/UGMA, ABLE account, annuity and Treasury bonds (investments), and FSA (cash)
 
 ## Desktop 1.0.30
+
 - Encrypt the data folder (optional, Settings → Backup & privacy): a password protects transactions, budgets, receipts, Google Sheets history and the activity log. You get a one-time recovery key; change the password any time; turn it off again
 - Unlock automatically when this computer starts (host setting). Without it, after a restart the app shows an unlock page and bank sync, email summaries and backups wait until someone unlocks. Docker/Linux can unlock at startup with HF_ENC_PASSWORD. Backups made before encryption can be deleted from the same place
 - Tiles now show charts: trend lines for account balances and net worth, month bars for spending, income and savings rate, a meter for budget used, and short lists (top categories, unusual spending, budgets closest to their limit, subscriptions, upcoming paydays and bills, vendors without a category). Your own report tiles show bars or their top items
@@ -273,6 +308,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Small phones and foldables: the menu bar fits from 344px wide; tabs become drop-down menus below 1060px so ⚙ and ✎ always fit; grids shrink inside narrow sections
 
 ## Android 1.6.10
+
 - Encrypt the data folder (optional, Settings → Backup & privacy): a password protects transactions, budgets, receipts, Google Sheets history and the activity log. You get a one-time recovery key; change the password any time; turn it off again
 - Unlock automatically when this computer starts (host setting). Without it, after a restart the app shows an unlock page and bank sync, email summaries and backups wait until someone unlocks. Docker/Linux can unlock at startup with HF_ENC_PASSWORD. Backups made before encryption can be deleted from the same place
 - Tiles now show charts: trend lines for account balances and net worth, month bars for spending, income and savings rate, a meter for budget used, and short lists (top categories, unusual spending, budgets closest to their limit, subscriptions, upcoming paydays and bills, vendors without a category). Your own report tiles show bars or their top items
@@ -283,6 +319,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Small phones and foldables: the menu bar fits from 344px wide; tabs become drop-down menus below 1060px so ⚙ and ✎ always fit; grids shrink inside narrow sections
 
 ## Desktop 1.0.29
+
 - Tiles for each tab: Accounts, Expenses, Budget, Planning and Transactions each get their own row of tiles at the top; click one to jump to the section behind it
 - ✎ Arrange: move, resize, add and remove tiles and sections on any tab. Saved per dashboard and synced across devices; phones use arrows. Tabs you never arrange keep the built-in layout
 - Your own reports: spending, income, income minus spending, number or average of purchases, or account balances, grouped by category, vendor, account, tag, month or weekday, with filters, as bars, a line, a table or one number. Place them on any tab or add one as a tile
@@ -293,11 +330,13 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: the economic calendar no longer lists the Fed every day
 
 ## Android 1.6.9
+
 - Tiles for each tab, ✎ Arrange (with arrows on phones) and your own reports (see Desktop 1.0.29)
 - Cash forecast up to 2 years ahead
 - Fixed: deleted accounts stay deleted; the economic calendar no longer lists the Fed every day
 
 ## Desktop 1.0.28
+
 - Check a statement adds up: type its opening balance while importing and Larenest compares opening + transactions with the ending balance, to the cent, and points at a missing or sign-flipped row. It never changes anything for you
 - Import history: source, rows added and skipped, and whether the statement added up. Undo shows what it removes first; changes and receipts on those transactions go only if you tick them
 - Column choices are remembered per account and reused when the same bank's file comes back
@@ -310,11 +349,13 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Other devices must use the encrypted (https) address; Host options has a switch to allow http:// for an old device
 
 ## Android 1.6.8
+
 - Statement check, import history with undo, backup health, settling up and confirmed bills in the forecast (see Desktop 1.0.28)
 - Phone-only mode: undo and restore are all or nothing; the safety copy before a restore keeps receipt photos
 - Switching dashboards quickly no longer shows the wrong dashboard's numbers
 
 ## Desktop 1.0.27
+
 - Linux: desktop app as AppImage (updates itself) and .deb, for x86-64 and ARM64
 - Linux servers: Docker image (x86-64 and ARM64, including Raspberry Pi 4/5) and a one-line installer that sets Larenest up as a service; see larenest.app/linux
 - Forgot a password? Set a new one from Host options on the computer running Larenest
@@ -323,10 +364,12 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Sign-in cookie is now marked secure on the app's own HTTPS connections
 
 ## Android 1.6.7
+
 - Send feedback now includes diagnostic info (app version, connection, recent errors; never financial data)
 - Works with Larenest servers on Linux and Docker
 
 ## Desktop 1.0.26
+
 - Vehicle values follow an age curve (steep early, a few % a year after about 7) instead of a flat %; choose Typical, Holds value well or Loses value fast, or keep a fixed %
 - Odometer readings: your own miles per month worked out from them, estimated mileage between readings (≈), and a small capped mileage adjustment to the value
 - Free value checks: links to Kelley Blue Book, Edmunds and VinAudit; the estimate continues from the value you enter; reminder every 3 months
@@ -335,11 +378,13 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Teller removed (its service closed to new sign-ups); bank sync is SimpleFIN or your own Plaid keys
 
 ## Android 1.6.6
+
 - Market movers widget hides penny stocks and leveraged/inverse ETFs by default; change it in Settings → Market movers widget
 - Stock prices stay visible on the Markets and Market movers widgets with "hide amounts" (your own figures stay hidden)
 - Plus the vehicle, budget tile, tour and bank sync changes from Desktop 1.0.26
 
 ## Desktop 1.0.25
+
 - Encrypted connections on your home network: your PC makes its own HTTPS certificate (free), and the Larenest apps trust exactly that one via the QR code
 - Warns you if a computer's certificate ever changes; the certificate is kept in backups, so restores keep phones paired
 - Tailscale HTTPS: a no-warning browser address when Tailscale's free certificates are turned on; status in Host options
@@ -353,6 +398,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phone header: just ⟳ and a ☰ menu (Backup, Sign out, Switch server, Send feedback)
 
 ## Android 1.6.5
+
 - Encrypted connection to your PC (HTTPS, trusting only your PC's certificate); phones paired before switch over on their own
 - New Market movers widget: today's top gainers and losers, your followed sectors first (★)
 - Choose which dashboard each widget shows; tap a widget to open its section
@@ -362,6 +408,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - After updating, this device's settings (Larenest look, followed sectors, widget and alert options) reset once, because the encrypted address counts as a new one. Your data isn't affected.
 
 ## Desktop 1.0.24
+
 - New Larenest look (logo and warm colors), with an off switch in Settings
 - Pull down to refresh on phones
 - Accounts from a Google Sheet can now be deleted, including retirement accounts
@@ -370,6 +417,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Supplies the data for the new phone widgets
 
 ## Android 1.6.4
+
 - Four home-screen widgets: Budget & bills, Investments (with a 30-day chart), Markets, and Bills & subscriptions
 - A refresh button on each widget, plus an optional background refresh (every 1, 2 or 4 hours)
 - "Hide amounts" also applies to the widgets
@@ -378,12 +426,14 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Desktop 1.0.23
 
 ### Changes
+
 - **Accounts shared into a dashboard now appear in its Accounts list**, marked ⇄ “Shared from …”, and count in its totals, so duplicates are easy to spot.
-- **Old account names can be removed:** Edit an account → *Other names for this account* → Remove (the account itself stays).
+- **Old account names can be removed:** Edit an account → _Other names for this account_ → Remove (the account itself stays).
 - First-time defaults: the top tiles open as **Ring**; Spending by category opens as **Share** on phones and **Trend** on computers.
 - Host options: the cloud backup dropdown matches the rest of the page.
 
 ### Fixes
+
 - Switching dashboards closes an open account editor.
 - Category boxes show the full list when you tap them, without deleting the current category first.
 - No blank space above Settings.
@@ -391,30 +441,36 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Android 1.6.3
 
 ### Fixes
+
 - Same changes as Desktop 1.0.23.
 
 ## Desktop 1.0.22
 
 ### Fixes
+
 - **Updates install reliably on Windows:** the app now stops its server before the installer starts, so the installer no longer gives up after the “allow changes” prompt. The installer shows its window (so any problem is visible) and reopens Larenest when it’s done. If you’re on 1.0.21 or earlier, install this version once from [larenest.app/download](https://larenest.app/download/); updates after that install on their own.
 
 ## Desktop 1.0.21
 
 ### Changes
+
 - **Settings are organized into sections:** This dashboard, Bank & data connections, People & devices, Notifications, Backup & privacy, and a folded **Advanced** section (your own bank keys, phone menus, sections to show, recent changes). The email sending account folds away once it’s set up.
 - The dashboard tiles are hidden on the Settings tab; Download backup is a normal button.
 
 ### Fixes
+
 - Home-screen widget: pages from your computer can now update it (needs Android 1.6.2), and ⚙ Settings → Phone widget appears on the phone.
 
 ## Android 1.6.2
 
 ### Fixes
+
 - The widget now works when the app shows your computer’s dashboards; plus the Settings changes from Desktop 1.0.21.
 
 ## Desktop 1.0.20
 
 ### Phone layout
+
 - Bank sync accounts show as cards; the weekly email has the address on its own row with day and time side by side.
 - Saved imports show as cards; the account picker’s + button stays beside the dropdown.
 - Dashboard tile view buttons (Numbers / Ring / Bars) always fit on one line.
@@ -423,17 +479,20 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - The page can no longer be dragged sideways past its right edge.
 
 ### Fixes
+
 - Home-screen widget: dashboards opened from your computer now update it. ⚙ Settings → Phone widget has **Update widget now** and shows whether it worked.
 
 ## Android 1.6.1
 
 ### Fixes
+
 - Same phone layout and widget fixes as Desktop 1.0.20.
 
 ## Desktop 1.0.19
 
 ### New
-- **Bank sync with your own Teller or Plaid keys:** ⚙ Settings → *Your own bank-sync keys* (server owner only; kept in a private file outside backups). Connect each bank in Teller’s or Plaid’s own window; mapping, duplicate checks and syncing work like SimpleFIN. **Flip ±** per account if spending shows up as income.
+
+- **Bank sync with your own Teller or Plaid keys:** ⚙ Settings → _Your own bank-sync keys_ (server owner only; kept in a private file outside backups). Connect each bank in Teller’s or Plaid’s own window; mapping, duplicate checks and syncing work like SimpleFIN. **Flip ±** per account if spending shows up as income.
 - **Simple / Full view** (⚙ Settings → View, per device): Simple hides Markets, Planning, Year in review and the deeper spending and investment sections.
 - **Where your data lives** (⚙ Settings): what’s stored where, and which outside services are turned on here.
 - **Connection help:** when a phone or PC can’t reach the host, it lists the likely causes and fixes; if the host drops off while a dashboard is open, a banner says so and keeps retrying.
@@ -441,6 +500,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - **Shared accounts can have their own name** on the receiving dashboard (⚙ on the shared row).
 
 ### Fixes
+
 - Renaming an account now sticks, including shared accounts and names changed in bank sync.
 - Broker position files without a cost basis (e.g. Vanguard) use today’s price instead of $0.
 - View toggle labels (Numbers / Ring / Bars) no longer get squeezed on narrow screens.
@@ -448,34 +508,40 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Android 1.6.0
 
 ### New
-- **Home-screen widget:** long-press the home screen → Widgets → Larenest. Shows this month’s budget left, a progress bar and the next bill; tap to open. ⚙ Settings → *Phone widget* can hide dollar amounts (percentages instead).
+
+- **Home-screen widget:** long-press the home screen → Widgets → Larenest. Shows this month’s budget left, a progress bar and the next bill; tap to open. ⚙ Settings → _Phone widget_ can hide dollar amounts (percentages instead).
 - **Phone-only mode can share between dashboards** (e.g. an account from your personal dashboard into the shared one).
 - Everything new in Desktop 1.0.19 (Teller/Plaid keys are set on the computer that hosts).
 
 ## Desktop 1.0.18
 
 ### New
+
 - **Sync now feedback:** the button shows "Syncing…" while it works, then "✓ Synced" with the finish time and how many transactions were added (or why it failed).
 - **Net worth shows its math:** the dashboard card reads "owned − owed", and the Accounts table breaks it down (accounts, home and vehicles, shared values). It warns if a home is counted but no mortgage is on that dashboard.
 
 ### Fixes
+
 - Net worth now matches everywhere: the Accounts table and the net worth chart include home, vehicles and shared values like the dashboard card.
 - Possible duplicates: removing the copy on this dashboard no longer brings the warning right back (its transactions are kept), and pairs marked "Keep both" are no longer counted.
 
 ## Android 1.5.1
 
 ### Fixes
+
 - Same sync feedback, net worth and duplicate-warning fixes as Desktop 1.0.18.
 
 ## Desktop 1.0.17
 
 ### New
+
 - **The app is now called Larenest**, with a new icon. Your settings, logins and data carry over; nothing to move. Website: [larenest.app](https://larenest.app).
 - **Bank sync guide:** ⚙ Settings → Automatic bank sync now has a step-by-step guide with pictures, from signing up at SimpleFIN Bridge to linking your bank and connecting.
 - **Cloud backups:** Host options can also keep the daily backups in OneDrive, iCloud Drive, Google Drive or Dropbox (found automatically), or any folder you choose; the newest 14 are kept there.
 - **Download page:** [larenest.app/download](https://larenest.app/download/) picks the right installer for your device.
 
 ### Fixes
+
 - Updates no longer fail on Windows: the app stops its built-in server and waits for it to close before installing.
 - SimpleFIN: the connection is kept as soon as the setup token is accepted, so a problem fetching accounts no longer wastes the one-time token; SimpleFIN's own error message is shown; broken symbols in bank account names (like "VISA��") are removed.
 - Host options are more compact, with App and updates first.
@@ -483,17 +549,20 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Android 1.5.0
 
 ### New
+
 - **The app is now called Larenest**, with a new icon. This is a new app ID: uninstall the old "Household Finances" app and install this one, then connect again (scan the QR code in Host options). Your data lives on your computer, so nothing is lost.
 - The bank sync picture guide and SimpleFIN fixes from Desktop 1.0.17.
 
 ## Desktop 1.0.16
 
 ### Fixes
+
 - Host options: each address is labelled (home network or Tailscale), the Tailscale number no longer shows twice, and the QR code opens right under the address it belongs to.
 
 ## Desktop 1.0.15
 
 ### New
+
 - **Easier first run:** setup asks "Who will use this?": just you on this computer, just you on this computer and your own phone or other devices, you and others in your household, or connecting to a computer someone already set up. Port and data folder are under **Advanced**.
 - **Connect a phone with a QR code:** shown in Host options and in ⚙ Settings → **Connect a phone**. In the Android app, tap **Scan QR code**; on an iPhone, scan it with the camera to open the dashboard in the browser.
 - **Invite someone:** ⚙ Settings → **Invite someone** makes a one-time link and QR code (good for 7 days). They choose their own login and password and get the dashboards you picked, can-edit or view-only, plus an optional new dashboard of their own.
@@ -510,6 +579,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Android 1.4.4
 
 ### New
+
 - **Scan QR code** on the connect screen to connect to your computer.
 - **Find my PC again:** if your computer's address changes, the app looks for it on your Wi-Fi and reconnects. It also no longer opens to an error page when the computer is off.
 - Everything new in Desktop 1.0.15: invites, sample data, getting-started checklist, key Test button, multi-file import, statement help and budget starter.
@@ -517,19 +587,23 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Desktop 1.0.14
 
 ### New
+
 - **Mac app (test version):** downloads for Intel Macs (`mac-x64.dmg`) and Apple Silicon (`mac-arm64.dmg`), with host, connect-to-a-server and this-Mac-only modes. Needs macOS 12 Monterey or newer. It isn't signed yet: the first time, open it from **System Settings → Privacy & Security → Open Anyway**. While hosting for other devices the Mac stays awake; **Check for updates** opens the download page.
 
 ### Improvements
+
 - Phones: a solid strip behind the status bar, so the page no longer shows through it while scrolling.
 
 ## Android 1.4.3
 
 ### Improvements
+
 - A solid strip behind the status bar, so the page no longer shows through it while scrolling.
 
 ## Desktop 1.0.13
 
 ### Improvements
+
 - Phones: the section tabs fold into menus (**Overview ▾, Spending ▾, Wealth ▾, More ▾** and ⚙), so the bar fits without scrolling sideways. Computers still show every tab.
 - Phones: rename, add, remove and regroup those menus in ⚙ Settings → **Phone menus** (saved per phone; **Reset to default** restores them).
 - Phones: the budget ring's today/pace markers get a small key under the ring instead of labels that were cut off.
@@ -542,12 +616,14 @@ Same changes as Desktop 1.0.13 (phone section menus you can customize, budget ri
 ## Desktop 1.0.12
 
 ### Improvements
+
 - The ⚙ on each tile now sits in the tile's top-right corner, clear of the chart (easier to tap on phones).
 - Mortgage payments now count toward budgets, under **Mortgage**. Each month's payment is counted once: from your bank account if it can be found, otherwise from your imported mortgage statement. Turn it off in ⚙ Settings → **Budgets: mortgage payments**.
 - Data sources (API keys) on phones: each source is a card; tap **What's this?** to see its description.
 - The frozen section menu is now a tab bar (underlined current section; scrolls sideways on phones).
 
 ### Fixes
+
 - Sign-in page: removed the large gaps between the username and password boxes.
 
 ## Android 1.4.1
@@ -557,16 +633,19 @@ Same changes as Desktop 1.0.12 (tile ⚙ placement, mortgage payments in budgets
 ## Desktop 1.0.11
 
 ### New
+
 - **Automatic bank sync (SimpleFIN Bridge).** In ⚙ Settings, paste a SimpleFIN setup token, name each bank account and choose its type, then sync. It syncs about every 6 hours. Only posted transactions are added, ones you already imported are skipped, and the connection isn't included in backups. SimpleFIN is a separate service (about $15/year, paid to SimpleFIN).
 - **Show/Hide button** on every password box (sign-in, email settings, API keys, desktop setup).
 
 ### Fixes
+
 - Data folder protection: setup no longer accepts a data folder inside the app's own folder (updates replace that folder). An existing setup pointing there is moved to `AppData\Roaming\HouseholdFinances` automatically, with a message.
 - The built-in server restarts automatically if it stops unexpectedly (for example, ended in Task Manager).
 
 ## Android 1.4.0
 
 ### New
+
 - Automatic bank sync (SimpleFIN Bridge), also in phone-only mode (syncs when the app is open; the connection stays on the phone).
 - Show/Hide button on password boxes.
 
@@ -575,6 +654,7 @@ Same changes as Desktop 1.0.12 (tile ⚙ placement, mortgage payments in budgets
 The desktop updates since 1.0.4 (1.0.5–1.0.9 did not publish correctly), plus release fixes.
 
 ### New
+
 - **Planning:** net worth projection and retirement estimate; tax summary with CSV export.
 - **Economy:** Treasury savings options (I bonds, bills, notes, TIPS); exchange rates with a converter; economic calendar (FRED release dates).
 - **Stock screener** (Financial Modeling Prep) with add-to-watchlist.
@@ -584,9 +664,11 @@ The desktop updates since 1.0.4 (1.0.5–1.0.9 did not publish correctly), plus 
 - **"Not recurring"** marker for vendors that look like subscriptions but aren't (for example, Venmo).
 
 ### Improvements
+
 - Phones: toggles fit their tiles, content stays clear of the status bar, transaction list shows as cards on narrow screens.
 
 ### Fixes
+
 - Phones: the keyboard no longer closes right after it opens (for example, when adding a vehicle).
 - PDF statement import now works in iPhone Safari.
 - In-app updates: the installer and its update files are published together with matching names, fixing "cannot find latest.yml" and the 404 on download.
@@ -602,16 +684,19 @@ Incomplete upload. Install 1.0.10 or newer.
 ## Android 1.3.0
 
 ### New
+
 - Built for Android 16 (API 36) as required by Google Play; a signed Play Store bundle (.aab) is built with each release.
 - "Not recurring" marker for vendors.
 
 ### Fixes
+
 - Toggles fit their tiles; content stays clear of the status bar; transaction list shows as cards on narrow screens.
 - The keyboard no longer closes right after it opens.
 
 ## Android 1.2.0
 
 ### New
+
 - Phone-only mode: first-run walkthrough, create and rename dashboards on the phone, backup reminder, bill reminder notifications.
 - Planning: net worth projection, retirement estimate, tax summary.
 - Economy: Treasury savings options, exchange rates, economic calendar; stock screener.
@@ -620,6 +705,7 @@ Incomplete upload. Install 1.0.10 or newer.
 ## Android 1.1.0
 
 ### New
+
 - **Phone-only mode:** keep your data on the phone with no PC needed (daily on-phone backups, share a backup file).
 - Market, economy and live price data in phone-only mode.
 - New start screen: connect to a server or keep data on this phone.
@@ -627,6 +713,7 @@ Incomplete upload. Install 1.0.10 or newer.
 ## Desktop 1.0.4
 
 ### New
+
 - **Planning tab:** 90-day cash forecast and debt payoff planner.
 - Import brokerage positions from a CSV.
 - Investment allocation rings.
@@ -634,22 +721,27 @@ Incomplete upload. Install 1.0.10 or newer.
 ## Desktop 1.0.3
 
 ### New
+
 - **⟳ Refresh** button: reloads the newest version of the page and all data (no more Ctrl+F5).
 
 ### Fixes
+
 - Any budget category can be removed, including ones from imported budgets.
 
 ## Desktop 1.0.2
 
 ### New
+
 - **Host options** tab inside the app (everything from the tray menu), for when the tray isn't reachable (remote desktop, virtual displays).
 
 ### Fixes
+
 - Update check reads the desktop release directly.
 
 ## Desktop 1.0.1
 
 ### Fixes
+
 - Repairs a data folder stuck as read-only and explains the cause; setup checks that the chosen folder can be saved to.
 
 ## Android 1.0.0

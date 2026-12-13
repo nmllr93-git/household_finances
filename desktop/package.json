@@ -1,5 +1,5 @@
 {
-  "name": "household-finances-desktop",
+  "name": "larenest-desktop",
   "productName": "Larenest",
   "version": "1.0.45",
   "description": "Larenest for Windows, Mac and Linux: runs your finance server and dashboard in one app.",
@@ -13,11 +13,11 @@
     "dist-linux": "node scripts/prepare.js && electron-builder --linux"
   },
   "devDependencies": {
-    "electron": "^42.11.16",
+    "electron": "^45.0.0",
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "com.householdfinances.desktop",
+    "appId": "com.larenest.desktop",
     "productName": "Larenest",
     "directories": {
       "output": "dist"
@@ -126,6 +126,10 @@
   "dependencies": {
     "electron-updater": "^6.3.0"
   },
+  "overrides": {
+    "tar": "^8.0.0"
+  },
   "author": "Nathan Miller",
+  "license": "MIT",
   "homepage": "https://larenest.app"
 }

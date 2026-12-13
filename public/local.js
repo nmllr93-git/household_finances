@@ -156,7 +156,7 @@
     const body = async () => { try { return o.body ? JSON.parse(o.body) : {}; } catch (e) { const err = new Error('Bad request'); err.code = 400; throw err; } };
     if (parts[0] !== 'api') return json(404, { error: 'Not found' });
     switch (parts[1]) {
-      case 'ping': return json(200, { app: 'household-finances', local: true });
+      case 'ping': return json(200, { app: 'larenest', local: true });
       case 'login': case 'logout': return json(200, { ok: true });
       case 'me': return json(200, { username: 'On this phone', books: (await books()).map(({ id, name, label }) => ({ id, name, label })), local: true });
       case 'keys': {

@@ -28,7 +28,7 @@ const reopen = `<script>
       var show = function () { if (window.__fdOpening && window.__fdOpenPending) window.__fdOpening(h); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
       // check it answers first; if not, stay here and let the page look for the computer at its new address
       var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 3500);
-      fetch(h + '/api/ping', { signal: c.signal, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); if (!j || j.app !== 'household-finances') throw 0;
+      fetch(h + '/api/ping', { signal: c.signal, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); if (!j || (j.app !== 'larenest' && j.app !== 'household-finances')) throw 0; // legacy value accepted for older servers
         // the computer now offers HTTPS: let the start page switch this saved address over (it trusts that computer's certificate)
         if (/^http:/.test(h) && j.tls && j.tls.fp && window.Capacitor) { window.__fdOpenPending = ''; document.documentElement.classList.remove('reopening'); var oo = document.getElementById('opening'); if (oo) oo.hidden = true; window.__fdUpgrade = h; if (window.__fdGoHost) window.__fdGoHost(h); return; }
         location.replace(h + '/?app=phone&home=' + encodeURIComponent(location.origin)); })

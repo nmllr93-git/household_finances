@@ -8,7 +8,9 @@
 # What it does (nothing else):
 #   - uses Node 22.13+ if it's already installed, otherwise downloads the official Node 22 build from nodejs.org
 #     into /opt/larenest/node (checked against nodejs.org's published checksums)
-#   - downloads the latest Larenest server from GitHub into /opt/larenest/app
+#   - downloads the latest Larenest server from GitHub into /opt/larenest/app, verifying it against the
+#     .sha256 checksum published with the release and that checksum's Ed25519 signature from the Larenest
+#     release signing key (refuses to install if either is missing, mismatched, or unverifiable)
 #   - keeps your data in /var/lib/larenest (database, backups, settings), owned by a "larenest" system user
 #   - adds a systemd service "larenest", and a "larenest" command for logins and backups
 # Works on Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch and others with systemd, on x86-64 and ARM64.
@@ -42,7 +44,7 @@ if [ "$ACTION" = uninstall ]; then
 fi
 
 need() { command -v "$1" >/dev/null || die "Please install $1 first (e.g. sudo apt install $1)."; }
-need curl; need tar
+need curl; need tar; need sha256sum; need openssl
 
 # ---- Node 22.13+ ----
 node_ok() { "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' 2>/dev/null; }
@@ -72,6 +74,41 @@ else
   [ -n "$URL" ] || die "Couldn't find the Larenest server download. Check https://github.com/$REPO/releases"
   VER="$(basename "$URL" .tar.gz | sed 's/larenest-server-//')"
   curl -fsSL "$URL" -o "$TMP2/server.tar.gz"
+fi
+# Verify against the checksum published with the release (fail closed for downloads).
+SHAFILE=""
+if [ -n "${LARENEST_TARBALL:-}" ]; then
+  if [ -f "$LARENEST_TARBALL.sha256" ]; then SHAFILE="$LARENEST_TARBALL.sha256"; else echo "Warning: no .sha256 next to the local tarball; skipping verification (local installs only)."; fi
+else
+  curl -fsSL "$URL.sha256" -o "$TMP2/server.tar.gz.sha256" || die "Couldn't download the release checksum ($URL.sha256). Refusing to install an unverified download."
+  SHAFILE="$TMP2/server.tar.gz.sha256"
+fi
+if [ -n "$SHAFILE" ]; then
+  EXP="$(awk 'NR==1{print $1}' "$SHAFILE")"
+  [ -n "$EXP" ] || die "The release checksum file looks empty."
+  ACT="$(sha256sum "$TMP2/server.tar.gz" | awk '{print $1}')"
+  [ "$EXP" = "$ACT" ] || die "Checksum mismatch: the download does not match the published checksum. Stopping."
+  say "Checksum verified"
+fi
+# Signed provenance: the release workflow signs the .sha256 file with the Larenest release key
+# (private half held only as a GitHub Actions secret). The public half is pinned below and in
+# scripts/larenest-release.pub. Downloads fail closed when the signature is missing or invalid.
+cat > "$TMP2/larenest-release.pub" <<'PUBEOF'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAJExBaYsCtNvxmAR8dPzfdywVxkExEqxVIW/BbjSbJis=
+-----END PUBLIC KEY-----
+PUBEOF
+SIGFILE=""
+if [ -n "${LARENEST_TARBALL:-}" ]; then
+  if [ -f "$LARENEST_TARBALL.sha256.sig" ]; then SIGFILE="$LARENEST_TARBALL.sha256.sig"; else echo "Warning: no .sha256.sig next to the local tarball; skipping provenance verification (local installs only)."; fi
+else
+  curl -fsSL "$URL.sha256.sig" -o "$TMP2/server.tar.gz.sha256.sig" || die "Couldn't download the release signature ($URL.sha256.sig). Refusing to install without signed provenance."
+  SIGFILE="$TMP2/server.tar.gz.sha256.sig"
+fi
+if [ -n "$SIGFILE" ]; then
+  [ -n "$SHAFILE" ] || die "Signature present without its checksum file; refusing."
+  openssl pkeyutl -verify -pubin -inkey "$TMP2/larenest-release.pub" -rawin -in "$SHAFILE" -sigfile "$SIGFILE" >/dev/null 2>&1 || die "Release signature verification failed. Stopping."
+  say "Release signature verified"
 fi
 say "Installing Larenest $VER"
 rm -rf "$PREFIX/app.new"; mkdir -p "$PREFIX/app.new"; tar -xzf "$TMP2/server.tar.gz" -C "$PREFIX/app.new"

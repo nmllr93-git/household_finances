@@ -575,7 +575,8 @@
     if (z.list && z.list.length && !(z.spark || z.bars)) {
       if (z.head) { const h = document.createElement('p'); h.className = 'fd-tlhead'; h.textContent = z.head; box.append(h); }
       const mx = Math.max(...z.list.map((x) => Math.abs(x[1])), 1), ul = document.createElement('ul'); ul.className = 'fd-tlist' + (z.bad ? ' is-bad' : '') + (z.good ? ' is-good' : '');
-      z.list.forEach(([lb, val, txt, flag]) => { const li = document.createElement('li'); if (flag) li.className = 'is-flag'; const n0 = document.createElement('span'); n0.textContent = lb; n0.translate = false; // names you chose: never translated const a = document.createElement('b'); a.textContent = txt || money0(val);
+      z.list.forEach(([lb, val, txt, flag]) => { const li = document.createElement('li'); if (flag) li.className = 'is-flag'; const n0 = document.createElement('span'); n0.textContent = lb; n0.translate = false; // names you chose: never translated
+        const a = document.createElement('b'); a.textContent = txt || money0(val);
         const bar = document.createElement('i'); bar.style.width = Math.round((Math.abs(val) / mx) * 100) + '%'; li.append(n0, a, bar); ul.append(li); });
       box.append(ul);
     }
@@ -4459,52 +4460,9 @@
     if (el.__setObs) el.__setObs.disconnect();
     el.__setObs = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.parentNode === el) place(n); }))); el.__setObs.observe(el, { childList: true });
   };
-  // ================= Personal business (sole proprietor, Schedule C) =================
-  // Everything here stays hidden until a business is added in ⚙ Settings → This dashboard → Business.
-  // Saved per dashboard: prefs "business" = { list: [{ name, sqft }], setAside, receiptMin }; prefs "mileage-YYYY" = trips.
-  // quick edits in a row must build on each other, so these settings keep a local copy until the server's newer one arrives
-  const PCACHE = {};
-  const prefGetC = (key, def) => { const c = PCACHE[key], r = prefRows(key).pop(); if (c && (!r || String(r.createdAt) < c.at)) return JSON.parse(JSON.stringify(c.v)); return prefGet(key, def); };
-  const prefSetC = (key, v) => { PCACHE[key] = { v: JSON.parse(JSON.stringify(v)), at: new Date(Date.now() - 2000).toISOString() }; return prefSet(key, v); };
-  const BIZ = () => { const b = prefGetC('business', null); return { list: [], setAside: 25, receiptMin: 75, ...(b && typeof b === 'object' ? b : {}), list: (b && Array.isArray(b.list) ? b.list : []).filter((x) => x && x.name) }; };
-  const hasBiz = () => { try { return BIZ().list.length > 0; } catch { return false; } };
-  const BIZ_IDS = ['biz-summary', 'biz-tx', 'biz-mark', 'biz-tax', 'biz-miles'];
-  let BZSEL = { biz: '', year: new Date().getFullYear() };
-  const tripsFor = (y) => { const v = prefGetC('mileage-' + y, []); return Array.isArray(v) ? v : []; };
-  const yearData = (y) => { const v = prefGetC('bizyear-' + y, {}); return { biz: {}, payments: [], priorTax: null, highIncome: false, ...(v && typeof v === 'object' ? v : {}) }; };
-  const setYearData = (y, fn) => { const d = yearData(y); fn(d); return prefSetC('bizyear-' + y, d); };
-  const acctMap = () => { const m = {}; BIZ().list.forEach((x) => (x.accounts || []).forEach((a) => { m[a] = x.name; })); return m; };
-  const sells = (biz) => BIZ().list.some((x) => x.sells && (!biz || x.name === biz));
-  const bizSum = (year = BZSEL.year, biz = BZSEL.biz) => { const B = BIZ(), Y = yearData(year), per = (n) => Y.biz[n] || {}, names = biz ? [biz] : B.list.map((x) => x.name);
-    const methods = [...new Set(names.map((n) => per(n).carMethod || ''))];
-    return window.FDBusiness(rows('txns').filter((t) => t.book === book()), { biz, year, receipts: rcptKeys(), trips: tripsFor(year),
-      homeSqft: biz ? Number((B.list.find((x) => x.name === biz) || {}).sqft) || 0 : B.list.reduce((s, x) => s + (Number(x.sqft) || 0), 0), setAside: B.setAside, receiptMin: B.receiptMin,
-      accounts: acctMap(), inventory: { begin: names.reduce((s, n) => s + (Number(per(n).invBegin) || 0), 0), end: names.reduce((s, n) => s + (Number(per(n).invEnd) || 0), 0) }, carMethod: methods.length === 1 ? methods[0] : '',
-      priorTax: Number(Y.priorTax) || null, highIncome: !!Y.highIncome, payments: Y.payments || [] }); };
-  const bizYears = () => { const ys = new Set([new Date().getFullYear()]); rows('txns').forEach((t) => { if (t.book === book() && t.biz) ys.add(Number(String(t.date || t.month).slice(0, 4))); }); return [...ys].filter(Boolean).sort((a, b) => b - a); };
-  const lineName = (code) => (code === 'income' ? 'Income' : ((window.FDSchedC || []).find((x) => x[0] === code) || [code, code])[1]);
-  // Guards against CSV/spreadsheet formula injection: a vendor/note/description field can come from an imported
-  // bank statement or app export, so it isn't something this app controls. If it starts with a character a
-  // spreadsheet reads as a formula (=, +, -, @, or a tab/CR), prefix a single quote so Excel/Sheets/LibreOffice
-  // show it as text instead of executing it.
-  const csvEsc = (v) => { let s2 = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s2)) s2 = "'" + s2; return /[",\r\n]/.test(s2) ? '"' + s2.replace(/"/g, '""') + '"' : s2; };
-  const bizPickers = (redraw) => { const w = document.createElement('div'); w.className = 'fd-row fd-bizpick';
-    const bs = document.createElement('select'); bs.className = 'dash-select'; bs.setAttribute('aria-label', 'Business'); const L = BIZ().list;
-    if (L.length > 1) bs.append(new Option('All businesses', '')); L.forEach((x) => bs.append(new Option(x.name, x.name))); if (L.length === 1) BZSEL.biz = L[0].name; bs.value = BZSEL.biz;
-    bs.addEventListener('change', () => { BZSEL.biz = bs.value; BIZ_DRAWS.forEach((d) => dash.draw(d)); drawTiles(); });
-    const ys = document.createElement('select'); ys.className = 'dash-select'; ys.setAttribute('aria-label', 'Tax year'); bizYears().forEach((y) => ys.append(new Option(String(y), String(y)))); ys.value = String(BZSEL.year);
-    ys.addEventListener('change', () => { BZSEL.year = Number(ys.value); BIZ_DRAWS.forEach((d) => dash.draw(d)); drawTiles(); });
-    w.append(bs, ys); return w; };
-  const BIZ_DRAWS = ['bizSummary', 'bizTx', 'bizTax', 'bizMiles'];
-  // optional extras fold away; each remembers whether it was open (per device)
-  const optBox = (key, title, fill) => { const d = document.createElement('details'); d.className = 'fd-bizopt'; let o = false; try { o = localStorage.getItem('fd-bizopt-' + key) === '1'; } catch {} d.open = o;
-    d.addEventListener('toggle', () => { try { localStorage.setItem('fd-bizopt-' + key, d.open ? '1' : '0'); } catch {} });
-    const sm = document.createElement('summary'); sm.textContent = title; d.append(sm); fill(d); return d; };
-  const bzNum = (val, ph, on, w = '8em') => { const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.step = '0.01'; i.className = 'fd-in'; i.style.maxWidth = w; i.placeholder = ph; if (val != null && val !== '') i.value = val; i.addEventListener('change', () => on(i.value === '' ? null : Number(i.value))); return i; };
-  const lbl = (t, ...n) => { const l = document.createElement('label'); l.className = 'fd-field'; l.append(t, ...n); return l; };
-  const oneBiz = () => BZSEL.biz || (BIZ().list.length === 1 ? BIZ().list[0].name : '');
-  const stat = (label, val, cls) => { const d = document.createElement('div'); d.className = 'fd-bizstat'; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('b'); b.textContent = val; if (cls) b.className = cls; d.append(a, b); return d; };
-
+  // Personal business helpers (BIZ, hasBiz, bizSum, tripsFor, yearData, acctMap, sells,
+  // csvEsc, lineName, oneBiz, optBox, bzNum, lbl, stat) live in business.js, loaded
+  // before this file. The Business dash.draw sections below stay here for now.
   // Summary: profit and loss, Schedule C lines, downloads
   dash.draw('bizSummary', (el) => {
     el.replaceChildren(); if (!hasBiz() || st('txns') !== 'ok') return;

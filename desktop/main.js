@@ -377,7 +377,7 @@ let stopped = false;
 app.on('before-quit', (e) => { quitting = true; if (child && !stopped) { e.preventDefault(); stopChild().then(() => { stopped = true; app.quit(); }); } });
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkUpdates(true) }, { label: 'Change setup…', click: async () => { show(); await win.loadFile(path.join(__dirname, 'ui', 'setup.html')); } }, { type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }] }]));
-  app.setAppUserModelId('com.householdfinances.desktop');
+  app.setAppUserModelId('com.larenest.desktop');
   loadSet(); rescueDataDir(); loginItem(); setupUpdates();
   if (S.role === 'host') { try { await startServer(); } catch {} tailscale(); setInterval(() => { tailscale(); refresh(); }, 60e3); }
   await openDashboard();

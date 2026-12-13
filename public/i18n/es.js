@@ -6,7 +6,7 @@ window.FDI18n.add({
   // ---- navigation & tabs ----
   'Overview': 'Resumen', 'Expenses': 'Gastos', 'Spending': 'Gastos', 'Wealth': 'Patrimonio', 'More': 'Más', 'Accounts': 'Cuentas', 'Budget': 'Presupuesto',
   'Transactions': 'Transacciones', 'Planning': 'Planificación', 'Markets': 'Mercados', 'Year in review': 'Resumen del año', 'Import': 'Importar', 'Everything': 'Todo',
-  '⚙ Settings': '⚙ Ajustes', 'Settings': 'Ajustes', '✎ Arrange': '✎ Organizar', 'Done': 'Listo', 'Sign out': 'Cerrar sesión', 'Household finances': 'Finanzas del hogar',
+  '⚙ Settings': '⚙ Ajustes', 'Settings': 'Ajustes', '✎ Arrange': '✎ Organizar', 'Done': 'Listo', 'Sign out': 'Cerrar sesión', 'Larenest': 'Larenest', 'Household finances': 'Finanzas del hogar',
   'Needs attention': 'Requiere atención', 'Get started': 'Primeros pasos', 'Back': 'Atrás', 'Next': 'Siguiente', 'Previous': 'Anterior', 'Close': 'Cerrar',
   // ---- common buttons & words ----
   'Cancel': 'Cancelar', 'Save': 'Guardar', 'Saved': 'Guardado', 'Not saved': 'No se guardó', 'Not saved:': 'No se guardó:', 'Edit': 'Editar', 'Remove': 'Quitar', 'Delete': 'Eliminar',

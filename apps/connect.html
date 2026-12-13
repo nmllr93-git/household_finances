@@ -70,7 +70,7 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
   // remember which computer each address belongs to, so it can be found again if its address changes
   const ids = () => { try { return JSON.parse(localStorage.getItem('fd-hostids') || '{}'); } catch { return {}; } };
   const remember = (u, j) => { try { const m = ids(); if (j && j.id) m[u] = { id: j.id, name: j.name || '' }; localStorage.setItem('fd-hostids', JSON.stringify(m)); } catch {} };
-  const ping = async (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u + '/api/ping', { signal: c.signal, cache: 'no-store' }); const j = await r.json(); return j && j.app === 'household-finances' ? j : null; } catch { return null; } finally { clearTimeout(t); } };
+  const ping = async (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u + '/api/ping', { signal: c.signal, cache: 'no-store' }); const j = await r.json(); return j && (j.app === 'larenest' || j.app === 'household-finances') ? j : null; } catch { return null; } finally { clearTimeout(t); } };
   // "Find my PC again": home routers sometimes give a computer a new address. Look through the same home network for it.
   let finding = false;
   async function find(old) {
@@ -143,7 +143,7 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
     try {
       const r = await fetch(u + '/api/ping', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
       const j = await r.json().catch(() => ({}));
-      if (j.app !== 'household-finances') { say("Something answered at that address, but it isn't Larenest. Check the port.", 'bad'); return; }
+      if (j.app !== 'larenest' && j.app !== 'household-finances') { say("Something answered at that address, but it isn't Larenest. Check the port.", 'bad'); return; }
       save(u); remember(u, j); say('Connected. Opening…', 'ok');
       try { if (window.Capacitor) localStorage.setItem('fd-mode', 'remote'); } catch (e) {}
       if (window.FDApp && FDApp.openHost) FDApp.openHost(u); else { window.__fdOpening(u); location.href = u + homeQ(); }

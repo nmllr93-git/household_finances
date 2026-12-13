@@ -30,7 +30,7 @@ before(async () => {
 });
 after(async () => { await srv.stop(); try { fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} });
 
-test('ping needs no login', async () => { const r = await req('GET', '/api/ping', null, ''); assert.equal(r.status, 200); assert.equal(r.json.app, 'household-finances'); });
+test('ping needs no login', async () => { const r = await req('GET', '/api/ping', null, ''); assert.equal(r.status, 200); assert.equal(r.json.app, 'larenest'); });
 test('wrong password is refused', async () => { assert.equal((await login('alice', 'nope')).status, 401); });
 test('data needs a session', async () => { assert.equal((await req('GET', `/api/books/${books()[0]}/data`, null, '')).status, 401); });
 test('me lists only allowed books', async () => { const r = await req('GET', '/api/me', null, cookieB); assert.deepEqual(r.json.books.map((b) => b.id), [books()[1]]); });

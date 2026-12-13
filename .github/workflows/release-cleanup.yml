@@ -10,9 +10,9 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Titles and rolled-up notes for major releases
-        env: { GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", DRY: "${{ inputs.dry_run }}" }
+        env: { GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}', DRY: '${{ inputs.dry_run }}' }
         run: |
           REPO="${GITHUB_REPOSITORY_OWNER}/household_finances-releases"
           node -e "const m=require('./scripts/release-majors.json'); for (const [v,x] of Object.entries(m)) if (!v.startsWith('_')) console.log(v+'\t'+x.title)" | while IFS=$'\t' read -r VER TITLE; do
@@ -22,7 +22,7 @@ jobs:
             fi
           done
       - name: Delete smaller releases inside each major's range
-        env: { GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", DRY: "${{ inputs.dry_run }}" }
+        env: { GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}', DRY: '${{ inputs.dry_run }}' }
         run: |
           REPO="${GITHUB_REPOSITORY_OWNER}/household_finances-releases"
           gh release list --repo "$REPO" --limit 200 --json tagName -q '.[].tagName' | node scripts/release-cleanup.js | while read -r TAG; do

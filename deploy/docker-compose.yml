@@ -14,7 +14,7 @@ services:
     # ports:
     #   - "8080:8080"
     environment:
-      TZ: America/Chicago            # your time zone, for bill dates and budgets
+      TZ: America/Chicago # your time zone, for bill dates and budgets
       # PORT: "8080"
       # LARENEST_ADDRESSES: "192.168.1.20,myserver.local"   # what other devices use to reach this server
       # First login (only used when there are no logins yet; remove the password once you've signed in):
@@ -22,4 +22,4 @@ services:
       # LARENEST_ADMIN_PASSWORD: change-me-please
       # Optional market/economy keys can also go in /data/api-keys.json from the app's Settings.
     volumes:
-      - ./data:/data                 # your database, backups and settings
+      - ./data:/data # your database, backups and settings

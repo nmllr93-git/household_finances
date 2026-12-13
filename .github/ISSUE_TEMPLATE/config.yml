@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: ../SECURITY.md
+    about: Please do not open a public issue for vulnerabilities; follow the policy instead.
+  - name: Larenest website and downloads
+    url: https://larenest.app
+    about: Public site, privacy page, and release downloads.

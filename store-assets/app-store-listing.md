@@ -3,6 +3,7 @@
 Paste into App Store Connect → Apps → Larenest. Screenshots are in `store-assets/appstore/`.
 
 ## App Information
+
 - **Name** (30 max): Larenest: Budget & Net Worth
 - **Subtitle** (30 max): Private budget, bills & wealth
 - **Primary category:** Finance · **Secondary:** Productivity
@@ -12,18 +13,21 @@ Paste into App Store Connect → Apps → Larenest. Screenshots are in `store-as
 - **License Agreement:** Apple's standard EULA (see the notes at the end)
 
 ## Pricing and Availability
+
 - **Price:** Free
 - **Availability:** United States (US accounts, US tax lines and US dollars). Add other countries later.
 
 ## App Privacy
+
 - **Privacy Policy URL:** https://larenest.app/privacy
 - **Data collection:** **"No, we do not collect data from this app."**
-  - Apple counts data as *collected* when it leaves the device to the developer or a partner. Larenest has no server, account or analytics, and the developer never receives anything.
+  - Apple counts data as _collected_ when it leaves the device to the developer or a partner. Larenest has no server, account or analytics, and the developer never receives anything.
   - Data either stays on the phone (phone-only mode) or goes to the user's **own** computer.
   - Bank sync (SimpleFIN) and market data (the user's own free API keys) go straight from the device to services the user chose. Only stock symbols or a VIN go to the market services.
   - Feedback is an email the user writes and sends themselves.
 
 ## Version 1.0 (iOS)
+
 **Promotional text** (170 max, can be changed without a review):
 Budget, bills, net worth and investments in one private app. No account, no company server: your data stays on your iPhone or your own computer.
 
@@ -75,6 +79,7 @@ Larenest is not tax, legal or investment advice. Tax totals are a starting point
 - **Version:** 1.0 (it can differ from the Android or desktop numbers)
 
 ## Screenshots (store-assets/appstore/)
+
 - **iPhone 6.9" (1320 × 2868):**
   1. `iphone-1-overview.png`
   2. `iphone-2-spending.png`
@@ -90,17 +95,20 @@ Larenest is not tax, legal or investment advice. Tax totals are a starting point
 - Apple scales these down for the smaller iPhones and iPads.
 
 ## Creative assets (optional)
+
 - `creative-universal-5244x2950.png`: one **Universal** image (16:9, PNG, no transparency) used for both the product page header and search results.
   - The logo, name and tagline sit inside Apple's safe area (1402 × 962 at x 1921, y 660).
   - The phones around them may be cropped on some devices; that's expected.
   - Preview it in App Store Connect before saving.
 
 ## App Review Information
+
 - **Sign-in required:** No.
 - **Notes:**
   > Larenest needs no account. On first launch choose "Keep data on this phone" and then "Try it with sample data" to explore a made-up household. Connecting to a computer is optional and uses the free Larenest desktop app on the user's own network. Bank sync (SimpleFIN) is an optional third-party service the user subscribes to directly; it is not required to use the app. The app has no in-app purchases, ads or tracking.
 - **Contact:** your name, phone and contact@larenest.app
 
 ## Notes
+
 - **EULA:** Apple's standard EULA covers apps with no purchases, so a custom one isn't needed. A custom EULA would only be worth it to add something Apple's doesn't cover.
 - **A future Pro tier on iPhone:** Apple's rules (App Review Guideline 3.1.1) say features unlocked inside an iOS app must be sold through Apple In-App Purchase. A license key bought on the website can't unlock features in the iPhone app unless the same unlock is also sold through In-App Purchase (the "multiplatform" exception, 3.1.3(b)). Plan for this before Pro launches.
