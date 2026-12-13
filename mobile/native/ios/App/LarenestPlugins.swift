@@ -85,7 +85,7 @@ public class LarenestWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-class LarenestViewController: CAPBridgeViewController {
+public class LarenestViewController: CAPBridgeViewController { // public: Capacitor 9's SwiftUI CapacitorView exposes it in public methods
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(BiometricPlugin())
         bridge?.registerPluginInstance(OcrPlugin())
