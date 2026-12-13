@@ -4166,13 +4166,13 @@
     subRem().forEach((r) => { if (!r.date) return; const [y, m, d] = r.date.split('-').map(Number); out.push({ name: r.vendor, title: TR(SUB_WHY[r.why] || SUB_WHY.review).replace('{0}', r.vendor), body: r.note || TR('Set in Larenest → Subscriptions'), due: new Date(y, m - 1, d).toISOString(), remind: true }); });
     return out; };
   // keep each dashboard's upcoming bills on the phone, then schedule reminders for all of them together
-  const rescheduleBills = async () => {
+  const rescheduleBills = async (ask) => {
     if (!PH()) return null; const L = window.FDLocal, opts = (await L.getKV('billNotify')) || { on: false, daysBefore: 1, hour: 9 };
     let curId = ''; try { curId = localStorage.getItem('hf-book') || ''; } catch (e) {}
     const list = await L.books(); if (!curId || !list.some((b) => b.id === curId)) curId = list[0].id;
     await L.setKV('bills-' + curId, billsAhead(60));
     let all = []; for (const b of list) all = all.concat((await L.getKV('bills-' + b.id)) || []);
-    return L.scheduleBills(all.sort((a, b) => a.due.localeCompare(b.due)), opts);
+    return L.scheduleBills(all.sort((a, b) => a.due.localeCompare(b.due)), opts, !!ask);
   };
   dash.draw('billNotify', () => { if (PH() && st('subs') === 'ok') rescheduleBills().catch(() => {}); });
 
@@ -4215,7 +4215,7 @@
       const db2 = document.createElement('select'); db2.className = 'dash-select'; [[0, 'on the day'], [1, '1 day before'], [2, '2 days before'], [3, '3 days before'], [7, 'a week before']].forEach(([v, l]) => db2.append(new Option(l, v))); db2.value = o.daysBefore;
       const hr = document.createElement('select'); hr.className = 'dash-select'; for (let h = 6; h <= 21; h++) hr.append(new Option(`at ${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`, h)); hr.value = o.hour;
       const msg = phMsg('');
-      const save = async () => { const n = { on: cb.checked, daysBefore: Number(db2.value), hour: Number(hr.value) }; await L.setKV('billNotify', n); const r2 = await rescheduleBills();
+      const save = async () => { const n = { on: cb.checked, daysBefore: Number(db2.value), hour: Number(hr.value) }; await L.setKV('billNotify', n); const r2 = await rescheduleBills(cb.checked);
         msg.className = 'fd-note' + (r2 && r2.denied ? ' fd-bad' : ''); msg.textContent = !n.on ? 'Reminders are off.' : r2 && r2.denied ? 'Notifications are blocked for this app. Allow them in your phone’s settings.' : `${r2 ? r2.scheduled : 0} reminders scheduled for the next 60 days.`; };
       [cb, db2, hr].forEach((x) => x.addEventListener('change', save));
       r.append(lab, db2, hr); box.append(r, msg, phMsg('Bills come from Subscriptions & recurring bills in each dashboard. Reminders are set on this phone only.'));
@@ -4269,8 +4269,10 @@
     if (!PH() || walkShown) return; walkShown = true; const L = window.FDLocal; if (await L.getKV('onboarded')) return;
     const ov = document.createElement('div'); ov.className = 'fd-walk'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     const card = document.createElement('div'); card.className = 'fd-walk-card'; ov.append(card); document.body.append(ov);
-    const st0 = { name: 'Personal', shared: false, sharedName: 'Shared household', remind: true };
-    const done = async (goImport) => { await L.setKV('onboarded', Date.now()); ov.remove(); if (goImport) { const b = document.querySelector('.fd-navb[data-group=import]'); if (b) b.click(); } };
+    const st0 = { name: 'Personal', shared: false, sharedName: 'Shared household', remind: false };
+    // the walkthrough replaces the first-run tour on the phone: mark the tour seen so
+    // the two onboarding sequences never play back to back (tour stays replayable in Help)
+    const done = async (goImport) => { await L.setKV('onboarded', Date.now()); try { localStorage.setItem('fd-tour-v1', '1'); } catch (e) {} ov.remove(); if (goImport) { const b = document.querySelector('.fd-navb[data-group=import]'); if (b) b.click(); } };
     const steps = [
       () => ['Welcome 👋', '<p>Larenest keeps your budget, accounts and spending <b>only on this phone</b>. No account to create, no server, and nothing is sent to us.</p><p>Let’s set up a few things. It takes about a minute.</p>'],
       () => ['Name your dashboard', '<p>A dashboard holds one set of accounts and budgets.</p><label class="fd-field">Your dashboard<input id="w-name" maxlength="40"></label><label class="fd-check"><input type="checkbox" id="w-sh"> Also add a shared household dashboard</label><label class="fd-field" id="w-shw" hidden>Shared dashboard name<input id="w-shn" maxlength="40"></label><p class="fd-note">You can rename or add dashboards later under ⚙ Settings.</p>'],
@@ -4292,7 +4294,7 @@
         if (i === 2) { await L.setKV('billNotify', { on: st0.remind && L.notificationsSupported(), daysBefore: 1, hour: 9 }); if (st0.remind && L.notificationsSupported()) { try { await L.notifyPermission(); } catch (e) {} } }
         i++; show(); }, false));
       else { bar.append(rbtn('Look around first', async () => { await done(false); location.reload(); }), rbtn('Import a statement', async () => { await done(true); location.reload(); }, false)); }
-      if (i === 0) bar.append(rbtn('Skip setup', async () => { await done(false); }));
+      bar.append(rbtn('Skip setup', async () => { await done(false); }));
       card.append(bar); const f = card.querySelector('input,button'); if (f) f.focus();
     };
     show();

@@ -253,12 +253,16 @@
   const NOTIF = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
   async function notifyPermission() { const N = NOTIF(); if (!N) return 'unsupported'; let p = await N.checkPermissions(); if (p.display === 'prompt' || p.display === 'prompt-with-rationale') p = await N.requestPermissions(); return p.display; }
   // bills: [{ name, amount, due (Date) }]; opts: { on, daysBefore, hour }
-  async function scheduleBills(bills, opts) {
+  // ask=true only from an explicit tap (walkthrough step, Settings toggle): background
+  // rescheduling must never pop the system permission prompt on its own. After one
+  // denial Android reports prompt-with-rationale, which used to re-ask on every draw.
+  async function scheduleBills(bills, opts, ask) {
     const N = NOTIF(); if (!N) return { scheduled: 0, supported: false };
     const pend = await N.getPending(); const mine = (pend.notifications || []).filter((n) => n.id >= 7000 && n.id < 7100);
     if (mine.length) await N.cancel({ notifications: mine.map((n) => ({ id: n.id })) });
     if (!opts || !opts.on) return { scheduled: 0, supported: true };
-    if ((await notifyPermission()) !== 'granted') return { scheduled: 0, supported: true, denied: true };
+    let perm = 'denied'; try { perm = ask ? await notifyPermission() : (await N.checkPermissions()).display; } catch (e) {}
+    if (perm !== 'granted') return { scheduled: 0, supported: true, denied: !!ask };
     const now = Date.now(), out = [];
     const T = (x) => (window.FDI18n ? window.FDI18n.tr(x) : x);
     bills.forEach((b) => { const at = new Date(b.due); if (!b.remind) at.setDate(at.getDate() - (Number(opts.daysBefore) || 0)); at.setHours(Number(opts.hour) || 9, 0, 0, 0);

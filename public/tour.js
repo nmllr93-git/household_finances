@@ -29,7 +29,7 @@
     { t: 'Advanced: sharing & reaching home', b: 'From the computer running Larenest you can invite someone with a one-time QR code, set up a weekly email summary, and use Tailscale (free) to open your dashboards securely when you’re away from home. ⚙ Settings → Where your data lives explains how each connection is protected.' },
   ];
   const show = () => {
-    if (document.querySelector('.fd-tour')) return;
+    if (document.querySelector('.fd-tour') || document.querySelector('.fd-walk')) return;
     let i = 0, adv = false; const n0 = CARDS.length; const wrap = document.createElement('div'); wrap.className = 'fd-tour'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-labelledby', 'fd-tour-t');
     const card = document.createElement('div'); card.className = 'fd-tour-card'; wrap.append(card);
     const close = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} CARDS.length = n0; wrap.remove(); document.removeEventListener('keydown', key); };
@@ -55,7 +55,7 @@
   window.FDTour = show;
   // first visit on this device, once a dashboard has loaded (not on top of the sign-in page or a phone widget jump)
   let seen = false; try { seen = localStorage.getItem(KEY) === '1'; } catch (e) { seen = true; }
-  if (!seen) { const wait = () => { if (window.__fdGo) return; if (document.getElementById('fd-title') && window.HF && window.HF.state && window.HF.state.bookId) show(); else setTimeout(wait, 500); }; setTimeout(wait, 1200); }
+  if (!seen) { const wait = () => { if (window.__fdGo) return; if (document.querySelector('.fd-walk')) { setTimeout(wait, 500); return; } if (document.getElementById('fd-title') && window.HF && window.HF.state && window.HF.state.bookId) show(); else setTimeout(wait, 500); }; setTimeout(wait, 1200); }
 })();
 
 // Diagnostic info for bug reports: app version, platform, connection, recent errors and sync status.
