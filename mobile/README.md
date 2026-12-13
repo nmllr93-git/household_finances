@@ -56,7 +56,7 @@ Keep a copy of the keystore and password somewhere safe (a password manager). If
 
 ## Building on your own PC (optional)
 
-Needs Node.js and Android Studio: `npm ci`, `npm run android:add`, then `npm run android:open` and Build → Build APK.
+Needs Node.js 24 or newer (the Capacitor 9 CLI requires it; the server and desktop still use Node 22) and Android Studio: `npm ci`, `npm run android:add`, then `npm run android:open` and Build → Build APK.
 
 ## Google Play (store release)
 

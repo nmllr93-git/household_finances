@@ -33,7 +33,7 @@ jobs:
         if: steps.ok.outputs.go == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.ok.outputs.go == 'true'
-        with: { node-version: 22 }
+        with: { node-version: 24 } # Capacitor 9 CLI needs Node >= 24
       - name: Use the newest Xcode
         if: steps.ok.outputs.go == 'true'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
