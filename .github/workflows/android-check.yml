@@ -1,7 +1,7 @@
 # Check for the Android app (no signing, nothing published). Runs on pull requests that touch the phone app,
 # when something is pushed to the "android-check" branch, or by hand. It builds the app, checks that the
-# Android 7 (API 24) minimum really holds (built APK minSdk, Lint's NewApi check, and a launch on an
-# API 24 emulator next to a current-Android control), before a real release.
+# Android 8 (API 26) minimum really holds (built APK minSdk, Lint's NewApi check, and a launch on an
+# API 26 emulator next to a current-Android control), before a real release.
 name: Android build check
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
       - name: Build (debug)
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleDebug
-      - name: Built APK supports Android 7 (minSdk 24)
+      - name: Built APK minimum is Android 8 (minSdk 26)
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
           APK=mobile/android/app/build/outputs/apk/debug/app-debug.apk
@@ -40,7 +40,7 @@ jobs:
           [ -n "$SDK" ] || SDK=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | sed -n 's/.*minSdkVersion([^)]*)=\([0-9]*\).*/\1/p' | head -1)
           if [ -z "$SDK" ]; then "$AAPT2" dump badging "$APK" | head -5; fi
           echo "APK minSdk: $SDK"
-          [ "$SDK" = 24 ] || { echo "::error::APK minSdk is '$SDK', expected 24 (Android 7)"; exit 1; }
+          [ "$SDK" = 26 ] || { echo "::error::APK minSdk is '$SDK', expected 26 (Android 8)"; exit 1; }
       # So a real phone can test unreleased changes without a release: download the APK from this run's
       # Artifacts and sideload it. Debug-signed, so it installs fresh (not over the release-signed app).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -90,8 +90,8 @@ jobs:
           path: mobile/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 
-  # Lint's NewApi check: calls to Android APIs newer than minSdk 24 without a version check, in our
-  # native code and (checkDependencies) in Capacitor and its plugins, which the minSdk pin also lowers.
+  # Lint's NewApi check: calls to Android APIs newer than minSdk 26 without a version check, in our
+  # native code and (checkDependencies) in Capacitor and its plugins, in case the floor is ever lowered again.
   newapi:
     runs-on: ubuntu-latest
     steps:
@@ -130,17 +130,17 @@ jobs:
           path: mobile/android/app/build/reports/lint-results-debug.*
           retention-days: 14
 
-  # Install and open the debug and shrunk release APKs on an Android 7.0 (API 24) emulator, and on a
+  # Install and open the debug and shrunk release APKs on an Android 8.0 (API 26) emulator, and on a
   # current Android as a control, and fail if the app crashes or isn't running 30 seconds later.
   # Only the native start-up is checked: the emulator image's built-in WebView is older than a real
-  # Android 7 phone's updated one, so the dashboard itself isn't exercised here.
+  # Android 8 phone's updated one, so the dashboard itself isn't exercised here.
   emulator:
     needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 35]
+        api: [26, 35]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

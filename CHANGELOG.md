@@ -3,6 +3,10 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+
+- Android: the app now needs Android 8.0 or newer. Version 1.6.30 tried to bring back Android 7 but it would not open on Android 7 phones. 1.6.28 is the last version for Android 7
+
 ## Android 1.6.30
 
 - Fixed: this update again supports Android 7 phones. The previous update had raised the minimum to Android 8 by accident; everything else is the same as 1.6.29

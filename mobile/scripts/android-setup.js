@@ -58,13 +58,12 @@ if (!/release\s*\{[^}]*shrinkResources true/.test(g)) g = g.replace(/(\n\s*relea
 if (g.includes('minifyEnabled false')) g = g.replace(/minifyEnabled false/g, 'minifyEnabled true');
 // Note: ndk.debugSymbolLevel is a no-op under AGP 9 (no symbol-packaging task runs).
 // Play debug symbols are packaged manually in the workflows from the merged .so files.
-// Keep supporting Android 7 devices (API 24) as before Capacitor 9: its template
-// variables raise minSdkVersion to 26, which Play reports as losing phones still in
-// use. This pin also lowers Capacitor and its plugins to 24, so the manifest merger
-// can't catch their API 26 code: the Android build check runs Lint's NewApi check
-// and launches the app on an API 24 emulator for that. Fail here if the pin itself
-// didn't apply (template renamed the variable, file moved, or a second definition).
-const MIN_SDK = 24;
+// Minimum Android version: 8.0 (API 26), the Capacitor 9 floor. Android 7 (API 24) was
+// tried in 1.6.30, but Capacitor 9 core and its notifications plugin call API 26 code at
+// start-up and the app crashed on launch there (Dec 14, 2026). Fail here if the template
+// changes shape or sets a different floor, so the minimum never moves silently; the
+// Android build check also runs Lint NewApi and launches the app on an API 26 emulator.
+const MIN_SDK = 26;
 const varsPath = path.join(M, 'android', 'variables.gradle');
 if (!fs.existsSync(varsPath)) { console.error(`minSdk pin: ${varsPath} not found, so Android ${MIN_SDK} support can't be set.`); process.exit(1); }
 {

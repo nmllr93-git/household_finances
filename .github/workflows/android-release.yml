@@ -37,7 +37,7 @@ jobs:
         if: steps.ver.outputs.new == 'true'
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleRelease bundleRelease
-      - name: Built APK supports Android 7 (minSdk 24)
+      - name: Built APK minimum is Android 8 (minSdk 26)
         if: steps.ver.outputs.new == 'true'
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
@@ -47,7 +47,7 @@ jobs:
           [ -n "$SDK" ] || SDK=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | sed -n 's/.*minSdkVersion([^)]*)=\([0-9]*\).*/\1/p' | head -1)
           if [ -z "$SDK" ]; then "$AAPT2" dump badging "$APK" | head -5; fi
           echo "APK minSdk: $SDK"
-          [ "$SDK" = 24 ] || { echo "::error::APK minSdk is '$SDK', expected 24 (Android 7)"; exit 1; }
+          [ "$SDK" = 26 ] || { echo "::error::APK minSdk is '$SDK', expected 26 (Android 8)"; exit 1; }
       - name: Sign
         if: steps.ver.outputs.new == 'true'
         env:
