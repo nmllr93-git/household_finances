@@ -41,7 +41,11 @@ jobs:
         if: steps.ver.outputs.new == 'true'
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
-          SDK=$("$AAPT2" dump badging "$(ls mobile/android/app/build/outputs/apk/release/*.apk | head -1)" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p")
+          APK="$(ls mobile/android/app/build/outputs/apk/release/*.apk | head -1)"
+          # badging prints sdkVersion:'N' (older aapt2) or minSdkVersion:'N'; fall back to the manifest tree
+          SDK=$("$AAPT2" dump badging "$APK" | grep -oE "^(min)?[sS]dkVersion:'[0-9]+'" | head -1 | grep -oE "[0-9]+" || true)
+          [ -n "$SDK" ] || SDK=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | sed -n 's/.*minSdkVersion([^)]*)=\([0-9]*\).*/\1/p' | head -1)
+          if [ -z "$SDK" ]; then "$AAPT2" dump badging "$APK" | head -5; fi
           echo "APK minSdk: $SDK"
           [ "$SDK" = 24 ] || { echo "::error::APK minSdk is '$SDK', expected 24 (Android 7)"; exit 1; }
       - name: Sign

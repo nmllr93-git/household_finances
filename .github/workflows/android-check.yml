@@ -34,7 +34,11 @@ jobs:
       - name: Built APK supports Android 7 (minSdk 24)
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
-          SDK=$("$AAPT2" dump badging mobile/android/app/build/outputs/apk/debug/app-debug.apk | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p")
+          APK=mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          # badging prints sdkVersion:'N' (older aapt2) or minSdkVersion:'N'; fall back to the manifest tree
+          SDK=$("$AAPT2" dump badging "$APK" | grep -oE "^(min)?[sS]dkVersion:'[0-9]+'" | head -1 | grep -oE "[0-9]+" || true)
+          [ -n "$SDK" ] || SDK=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | sed -n 's/.*minSdkVersion([^)]*)=\([0-9]*\).*/\1/p' | head -1)
+          if [ -z "$SDK" ]; then "$AAPT2" dump badging "$APK" | head -5; fi
           echo "APK minSdk: $SDK"
           [ "$SDK" = 24 ] || { echo "::error::APK minSdk is '$SDK', expected 24 (Android 7)"; exit 1; }
       # So a real phone can test unreleased changes without a release: download the APK from this run's
