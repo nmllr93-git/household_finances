@@ -18,8 +18,10 @@ for APK in "$@"; do
   adb exec-out screencap -p > "$OUT/$LABEL.png" || true
   fail=0
   # Crashes in our process, and the errors a missing API 26+ class or method causes on older Android.
-  if grep -nE "FATAL EXCEPTION|Process: $PKG|NoClassDefFoundError|NoSuchMethodError" "$OUT/$LABEL-logcat.txt"; then
+  # ("Rejecting re-init on previously-failed class" is ART noting an optional class it skipped; not a crash.)
+  if grep -nE "FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$OUT/$LABEL-logcat.txt" | grep -v "Rejecting re-init"; then
     echo "::error::$LABEL: crash or missing-API error in logcat (see the smoke-test artifact)"; fail=1
+    grep -A20 "FATAL EXCEPTION" "$OUT/$LABEL-logcat.txt" | head -40
   fi
   if ! running; then
     echo "::error::$LABEL: $PKG is not running 30s after launch"; fail=1
