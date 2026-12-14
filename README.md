@@ -676,7 +676,7 @@ Both use the same data folder layout (`finance.db`, `backups/`, `api-keys.json`,
 | `desktop/`                                  | Electron desktop app ([desktop/README.md](desktop/README.md))                                                                                                                                                                                                                     |
 | `apps/`                                     | Shared icons and the connect screen for the desktop and Android apps ([apps/README.md](apps/README.md))                                                                                                                                                                           |
 | `.github/workflows/`                        | `checks` (lint, format, tests on push/PR), `desktop-release`, `android-release`, `android-check` (compile-only), `docker-release`, `ios-release` (manual, TestFlight version frozen at 1.6.14), `sbom`, `release-notes`, `release-cleanup`                                        |
-| `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` | MIT license, contributor setup and gates, vulnerability reporting                                                                                                                                                                                                                 |
+| `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` | Proprietary license (all rights reserved), contributor setup and gates, vulnerability reporting                                                                                                                                                                                   |
 
 **Using the server from another program:** `require('./server.js')` doesn't start anything on its own. It exports `start({ mode, port, quiet })`, `stop()`, `info()`, `setMode(mode)`, `addUser(name, password, ids)`, `books()` and `backup()`. Running `node server.js` directly works as described above.
 
@@ -684,4 +684,4 @@ Both use the same data folder layout (`finance.db`, `backups/`, `api-keys.json`,
 
 **Vendor-name clean-up** lives at the top of `public/calcs.js` (the `RULES` list), for example `[/^office chair$/i, 'Amazon']`.
 
-**Licenses:** Larenest itself is MIT (see `LICENSE`). d3 (ISC, `public/vendor/d3-LICENSE.txt`), pdf.js (Apache-2.0, `public/vendor/pdfjs`). The desktop app bundles Electron and Node.js (MIT).
+**Licenses:** Larenest itself is proprietary, all rights reserved (see `LICENSE`). The source is public for transparency, not under an open-source license. Third-party components keep their own licenses: d3 (ISC, `public/vendor/d3-LICENSE.txt`), pdf.js (Apache-2.0, `public/vendor/pdfjs`), the QR encoder (MIT and Apache-2.0, `public/vendor/qr`). The desktop app bundles Electron and Node.js (MIT).
