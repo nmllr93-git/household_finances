@@ -54,14 +54,19 @@ jobs:
           cp mobile/android/app/build/outputs/bundle/release/app-release.aab "Larenest-${{ steps.ver.outputs.version }}.aab"
           jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore hf.keystore -storepass "$PW" -keypass "$PW" "Larenest-${{ steps.ver.outputs.version }}.aab" hf
           rm hf.keystore
-      # the .aab is for uploading to Play Console: kept private as a download on this run (Actions → this run → Artifacts)
+      # The .aab, R8 mapping and native debug symbols below are for uploading to Play Console
+      # (Actions → this run → Artifacts). They are NOT private: this repo is public, so any signed-in
+      # GitHub user can download a run's artifacts while they exist. Retention is kept short (3 days)
+      # so they are only around long enough to upload; download them soon after the release.
+      # Nothing secret is in them (the signing key is never uploaded), and the same app ships as the public APK.
       - name: Keep the Play Store bundle
         if: steps.ver.outputs.new == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: play-store-bundle-${{ steps.ver.outputs.version }}
           path: Larenest-${{ steps.ver.outputs.version }}.aab
-          retention-days: 90
+          retention-days: 3
+          if-no-files-found: error
       # R8 mapping file for this version: upload beside the bundle in Play Console
       # (App bundle explorer → deobfuscation file) so release stack traces stay readable.
       - name: Keep the R8 mapping file
@@ -70,19 +75,29 @@ jobs:
         with:
           name: mapping-${{ steps.ver.outputs.version }}
           path: mobile/android/app/build/outputs/mapping/release/mapping.txt
-          retention-days: 90
+          retention-days: 3
+          if-no-files-found: error
       # Native debug symbols for this version: AGP 9 emits no symbols zip for prebuilt
       # .so files, so package the merged (pre-strip) libraries Play matches by build ID.
       # Upload in Play Console (App bundle explorer) so ML Kit crash stacks stay readable.
       - name: Package native debug symbols
         if: steps.ver.outputs.new == 'true'
         run: |
+          # Fails the release if any ABI's library is missing, so Play never gets a partial zip unnoticed.
+          # Today this is the only library AGP leaves unstripped ("Unable to strip ... libmlkit_google_ocr_pipeline.so"
+          # in the Build log); if that list grows, add the new library here.
           mkdir -p symbols-out/lib
+          missing=""
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             f=$(find mobile/android/app/build/intermediates -path "*merged*" -name "libmlkit_google_ocr_pipeline.so" | grep "/$abi/" | head -1)
             if [ -z "$f" ]; then f=$(find mobile/android/app/build/intermediates -name "libmlkit_google_ocr_pipeline.so" | grep "/$abi/" | head -1); fi
-            if [ -n "$f" ]; then mkdir -p "symbols-out/lib/$abi"; cp "$f" "symbols-out/lib/$abi/"; fi
+            if [ -z "$f" ]; then missing="$missing $abi"; continue; fi
+            mkdir -p "symbols-out/lib/$abi"; cp "$f" "symbols-out/lib/$abi/"
           done
+          if [ -n "$missing" ]; then
+            echo "::error::Native debug symbols: libmlkit_google_ocr_pipeline.so not found for:$missing. The build layout may have changed (AGP or ML Kit upgrade); fix the search path above."
+            exit 1
+          fi
           (cd symbols-out && zip -r "$GITHUB_WORKSPACE/native-debug-symbols.zip" lib)
           unzip -l native-debug-symbols.zip
       - name: Keep the native debug symbols
@@ -91,7 +106,8 @@ jobs:
         with:
           name: native-debug-symbols-${{ steps.ver.outputs.version }}
           path: native-debug-symbols.zip
-          retention-days: 90
+          retention-days: 3
+          if-no-files-found: error
       - name: Publish
         if: steps.ver.outputs.new == 'true'
         env: { GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}' }
