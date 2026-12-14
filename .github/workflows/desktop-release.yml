@@ -125,7 +125,7 @@ jobs:
           for a in mac-arm64/Larenest.app mac/Larenest.app; do [ -d "$a" ] && codesign --verify --deep --strict --verbose=2 "$a" && spctl -a -vvv -t exec "$a" || true; done
       - name: Keep the Mac test build as a download
         if: ${{ !inputs.mac_publish }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: mac-test, path: desktop/dist/*.dmg, retention-days: 7 }
       - name: Add the Mac files to the release
         if: inputs.mac_publish
@@ -165,7 +165,7 @@ jobs:
           ls -la desktop/dist
       - name: Keep the Linux test build as a download
         if: ${{ inputs.linux_test }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           {
             name: linux-test,
