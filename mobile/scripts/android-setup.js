@@ -60,8 +60,22 @@ if (g.includes('minifyEnabled false')) g = g.replace(/minifyEnabled false/g, 'mi
 // Play debug symbols are packaged manually in the workflows from the merged .so files.
 // Keep supporting Android 7 devices (API 24) as before Capacitor 9: its template
 // variables raise minSdkVersion to 26, which Play reports as losing phones still in
-// use. If a dependency ever forces 26, the manifest merger fails this build loudly.
+// use. This pin also lowers Capacitor and its plugins to 24, so the manifest merger
+// can't catch their API 26 code: the Android build check runs Lint's NewApi check
+// and launches the app on an API 24 emulator for that. Fail here if the pin itself
+// didn't apply (template renamed the variable, file moved, or a second definition).
+const MIN_SDK = 24;
 const varsPath = path.join(M, 'android', 'variables.gradle');
-if (fs.existsSync(varsPath)) { let v = fs.readFileSync(varsPath, 'utf8'); v = v.replace(/minSdkVersion = \d+/, 'minSdkVersion = 24'); fs.writeFileSync(varsPath, v); }
+if (!fs.existsSync(varsPath)) { console.error(`minSdk pin: ${varsPath} not found, so Android ${MIN_SDK} support can't be set.`); process.exit(1); }
+{
+  let v = fs.readFileSync(varsPath, 'utf8');
+  const found = v.match(/^\s*minSdkVersion\s*=\s*\d+\s*$/gm) || [];
+  if (found.length !== 1) { console.error(`minSdk pin: expected one "minSdkVersion = N" line in variables.gradle, found ${found.length}.`); process.exit(1); }
+  v = v.replace(/^(\s*minSdkVersion\s*=\s*)\d+(\s*)$/m, `$1${MIN_SDK}$2`);
+  fs.writeFileSync(varsPath, v);
+  if (!new RegExp(`^\\s*minSdkVersion\\s*=\\s*${MIN_SDK}\\s*$`, 'm').test(fs.readFileSync(varsPath, 'utf8'))) { console.error('minSdk pin: variables.gradle was not updated.'); process.exit(1); }
+}
+// Nothing in app/build.gradle may hard-code a higher floor than variables.gradle.
+for (const m of g.matchAll(/minSdk(?:Version)?\s*=?\s*(\d+)/g)) if (+m[1] > MIN_SDK) { console.error(`minSdk pin: app/build.gradle sets minSdk ${m[1]}.`); process.exit(1); }
 fs.writeFileSync(gradle, g);
 console.log('Android project configured');
