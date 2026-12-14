@@ -59,6 +59,14 @@ cd mobile && npm ci
 - Never commit secrets, keystores, `.env` files, or real financial data.
   Use the demo/seed tooling instead (see [tools/](tools/)).
 
+## Licensing of contributions
+
+Larenest is proprietary, not open source (see [LICENSE](LICENSE)). By
+submitting a contribution, you confirm you have the right to submit it and you
+grant the maintainer a perpetual, irrevocable, royalty-free right to use,
+modify, and distribute it as part of Larenest under any terms, including
+commercial ones.
+
 ## Reporting security issues
 
 Please do not open a public issue for vulnerabilities. Follow
