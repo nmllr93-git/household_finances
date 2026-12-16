@@ -3,6 +3,10 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+
+- iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
+
 ## Android 1.6.30
 
 - Fixed: this update again supports Android 7 phones. The previous update had raised the minimum to Android 8 by accident; everything else is the same as 1.6.29

@@ -46,6 +46,10 @@ cd mobile && npm ci
   reusing an approved version means no new beta review for testers.
 - iOS builds run only by hand and only when asked (Mac minutes cost 10x).
 - Bump `CHANGELOG.md` with user-visible changes.
+- Before each release, check the minimum OS versions against the previous
+  release: Android `minSdk`, the iOS deployment target, and the desktop OS
+  floors that come with the Electron version. If any went up, say so in
+  `CHANGELOG.md` (see the release runbook in [handoff.md](handoff.md)).
 
 ## Pull requests
 
