@@ -3,6 +3,10 @@
 Each release on the releases page uses its section below as its description. Add a new section (newest first) before releasing.
 Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
+## Unreleased
+
+- Windows: updating no longer leaves an extra older "Larenest" entry in Installed apps. Anyone who updated to 1.0.46 has a leftover entry for an earlier version; the next update removes it. Your data is not affected
+
 ## Android 1.6.30
 
 - Fixed: this update again supports Android 7 phones. The previous update had raised the minimum to Android 8 by accident; everything else is the same as 1.6.29
