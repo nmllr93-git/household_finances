@@ -6,6 +6,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Unreleased
 
 - Windows: updating no longer leaves an extra older "Larenest" entry in Installed apps. Anyone who updated to 1.0.46 has a leftover entry for an earlier version; the next update removes it. Your data is not affected
+- iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
 
 ## Android 1.6.30
 
