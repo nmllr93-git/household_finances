@@ -5,6 +5,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Android: the app now needs Android 8.0 or newer. Version 1.6.30 tried to bring back Android 7 but it would not open on Android 7 phones. 1.6.28 is the last version for Android 7
 - iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
 
 ## Android 1.6.30

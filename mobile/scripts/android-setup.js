@@ -58,10 +58,23 @@ if (!/release\s*\{[^}]*shrinkResources true/.test(g)) g = g.replace(/(\n\s*relea
 if (g.includes('minifyEnabled false')) g = g.replace(/minifyEnabled false/g, 'minifyEnabled true');
 // Note: ndk.debugSymbolLevel is a no-op under AGP 9 (no symbol-packaging task runs).
 // Play debug symbols are packaged manually in the workflows from the merged .so files.
-// Keep supporting Android 7 devices (API 24) as before Capacitor 9: its template
-// variables raise minSdkVersion to 26, which Play reports as losing phones still in
-// use. If a dependency ever forces 26, the manifest merger fails this build loudly.
+// Minimum Android version: 8.0 (API 26), the Capacitor 9 floor. Android 7 (API 24) was
+// tried in 1.6.30, but Capacitor 9 core and its notifications plugin call API 26 code at
+// start-up and the app crashed on launch there (Dec 14, 2026). Fail here if the template
+// changes shape or sets a different floor, so the minimum never moves silently; the
+// Android build check also runs Lint NewApi and launches the app on an API 26 emulator.
+const MIN_SDK = 26;
 const varsPath = path.join(M, 'android', 'variables.gradle');
-if (fs.existsSync(varsPath)) { let v = fs.readFileSync(varsPath, 'utf8'); v = v.replace(/minSdkVersion = \d+/, 'minSdkVersion = 24'); fs.writeFileSync(varsPath, v); }
+if (!fs.existsSync(varsPath)) { console.error(`minSdk pin: ${varsPath} not found, so Android ${MIN_SDK} support can't be set.`); process.exit(1); }
+{
+  let v = fs.readFileSync(varsPath, 'utf8');
+  const found = v.match(/^\s*minSdkVersion\s*=\s*\d+\s*$/gm) || [];
+  if (found.length !== 1) { console.error(`minSdk pin: expected one "minSdkVersion = N" line in variables.gradle, found ${found.length}.`); process.exit(1); }
+  v = v.replace(/^(\s*minSdkVersion\s*=\s*)\d+(\s*)$/m, `$1${MIN_SDK}$2`);
+  fs.writeFileSync(varsPath, v);
+  if (!new RegExp(`^\\s*minSdkVersion\\s*=\\s*${MIN_SDK}\\s*$`, 'm').test(fs.readFileSync(varsPath, 'utf8'))) { console.error('minSdk pin: variables.gradle was not updated.'); process.exit(1); }
+}
+// Nothing in app/build.gradle may hard-code a higher floor than variables.gradle.
+for (const m of g.matchAll(/minSdk(?:Version)?\s*=?\s*(\d+)/g)) if (+m[1] > MIN_SDK) { console.error(`minSdk pin: app/build.gradle sets minSdk ${m[1]}.`); process.exit(1); }
 fs.writeFileSync(gradle, g);
 console.log('Android project configured');
