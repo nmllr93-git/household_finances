@@ -48,7 +48,6 @@ const browserGlobals = {
   bizSum: 'readonly', bizYears: 'readonly', lineName: 'readonly', csvEsc: 'readonly',
   bizPickers: 'readonly', BIZ_DRAWS: 'readonly', oneBiz: 'readonly', optBox: 'readonly',
   bzNum: 'readonly', lbl: 'readonly', stat: 'readonly', prefGetC: 'readonly', prefSetC: 'readonly',
-  prefRows: 'readonly', prefGet: 'readonly', prefSet: 'readonly', rows: 'readonly', book: 'readonly', rcptKeys: 'readonly', drawTiles: 'readonly',
   claude: 'readonly' // host-injected in some embeds (claude.use('db')); absent in normal browsers
 };
 const rules = {

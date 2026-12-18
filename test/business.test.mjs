@@ -13,14 +13,22 @@ const stored = {
   'bizyear-2026': { biz: { Shop: { carMethod: 'actuals', invBegin: 5 } }, payments: [{ amt: 1 }], priorTax: 12 }
 };
 const txns = [{ book: 'book1', biz: 'Shop' }, { book: 'other', biz: 'Shop' }, { book: 'book1' }];
+// page.js keeps these helpers inside its own function and hands them over as window.FDPage.
+// They are deliberately NOT globals here: business.js must not call them by bare name
+// (that threw "prefRows is not defined" in the browser and left the transaction editor half-updated).
 const ctx = {
-  window: { FDBusiness: (t, opts) => ({ txnCount: t.length, opts }), FDSchedC: [['income', 'Income line'], ['rent', 'Rent line']] },
-  prefRows: (k) => (stored[k] ? [{ createdAt: '2026-01-01T00:00:00.000Z', json: JSON.stringify(stored[k]) }] : []),
-  prefGet: (k, def) => (k in stored ? stored[k] : def),
-  prefSet: () => {},
-  rows: (c) => (c === 'txns' ? txns : []),
-  book: () => 'book1',
-  rcptKeys: () => []
+  window: {
+    FDBusiness: (t, opts) => ({ txnCount: t.length, opts }), FDSchedC: [['income', 'Income line'], ['rent', 'Rent line']],
+    FDPage: {
+      prefRows: (k) => (stored[k] ? [{ createdAt: '2026-01-01T00:00:00.000Z', json: JSON.stringify(stored[k]) }] : []),
+      prefGet: (k, def) => (k in stored ? stored[k] : def),
+      prefSet: () => {},
+      rows: (c) => (c === 'txns' ? txns : []),
+      book: () => 'book1',
+      rcptKeys: () => [],
+      drawTiles: () => {}
+    }
+  }
 };
 const code = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'business.js'), 'utf8');
 vm.createContext(ctx);
@@ -77,4 +85,14 @@ test('with nothing stored, defaults apply; then a fresh cached edit wins until t
   assert.equal(A.hasBiz(), false);
   A.prefSetC('business', { list: [{ name: 'Cached' }], setAside: 99 });
   assert.deepEqual(J(A.BIZ()), { setAside: 99, receiptMin: 75, list: [{ name: 'Cached' }] });
+});
+
+test('page.js hands business.js every helper it calls through window.FDPage', () => {
+  const page = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'page.js'), 'utf8');
+  const line = page.split('\n').find((l) => l.includes('window.FDPage = {'));
+  assert.ok(line, 'page.js sets window.FDPage');
+  const given = new Set([...line.matchAll(/(\w+): \(/g)].map((m) => m[1]));
+  const used = new Set([...code.matchAll(/PG\(\)\.(\w+)\(/g)].map((m) => m[1]));
+  assert.ok(used.size > 0);
+  for (const n of used) assert.ok(given.has(n), `window.FDPage is missing ${n}`);
 });
