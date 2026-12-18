@@ -52,6 +52,9 @@
     const old = prefRows(key);
     try { const d = await db(); await d.collection('data/household/prefs').add({ book: book(), key, value: JSON.stringify(val) }); for (const o of old) await d.doc('data/household/prefs/' + o.id).delete(); return true; } catch { return false; }
   };
+  // business.js is a separate classic script, outside this function, so it can't see these helpers by name.
+  // Hand them over explicitly; each one resolves when called, so helpers defined further down are fine.
+  window.FDPage = { rows: (id) => rows(id), book: () => book(), prefRows: (k) => prefRows(k), prefGet: (k, d) => prefGet(k, d), prefSet: (k, v) => prefSet(k, v), rcptKeys: () => rcptKeys(), drawTiles: () => drawTiles() };
   let COLORS = {};
   const colorFor = (chart, name, def) => (chart && COLORS[chart] && COLORS[chart][name]) || def;
   const toHex = (c) => { const t = document.createElement('i'); t.style.color = c; document.body.append(t); const m = getComputedStyle(t).color.match(/\d+(\.\d+)?/g) || [0, 0, 0]; t.remove(); return '#' + m.slice(0, 3).map((x) => (+x | 0).toString(16).padStart(2, '0')).join(''); };
