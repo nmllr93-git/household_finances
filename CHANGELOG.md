@@ -5,9 +5,20 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
-- Fixed: when you edited several transactions in a row, the Edit transaction panel could keep showing the previous transaction’s date, amount and description (and its receipts, split and rule text). It now always shows the one you opened. Business features that broke the same way (business picker, tax lines, mileage, year totals) work again
-- Android: the app now needs Android 8.0 or newer. Version 1.6.30 tried to bring back Android 7 but it would not open on Android 7 phones. 1.6.28 is the last version for Android 7
 - iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
+
+## Desktop 1.0.47
+
+- Fixed: the Business section, the business picker in Edit transaction and business tiles disappeared in the last update, as if no business had been added. Your businesses and business-marked transactions were never removed; they show again after this update
+- Fixed: the Subscriptions & recurring bills section and bill reminders could fail to show in the last update
+- Fixed: when you edited several transactions in a row, the Edit transaction panel could keep showing the previous transaction’s date, amount and description (and its receipts, split and rule text). It now always shows the one you opened
+
+## Android 1.6.31
+
+- Fixed: the Business section, the business picker in Edit transaction and business tiles disappeared in the last update, as if no business had been added. Your businesses and business-marked transactions were never removed; they show again after this update
+- Fixed: the Subscriptions & recurring bills section and bill reminders could fail to show in the last update
+- Fixed: when you edited several transactions in a row, the Edit transaction panel could keep showing the previous transaction’s date, amount and description (and its receipts, split and rule text). It now always shows the one you opened
+- Android: the app now needs Android 8.0 or newer. Version 1.6.30 tried to bring back Android 7 but it would not open on Android 7 phones. 1.6.28 is the last version for Android 7
 
 ## Android 1.6.30
 
