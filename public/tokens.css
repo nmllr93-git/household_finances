@@ -16,8 +16,8 @@
   /* the money rings on the tiles: income, spending, kept, over, assets, subscriptions, housing */
   --ring-income: #2f6fd6; --ring-spend: #f6d84a; --ring-kept: #0b5e31; --ring-over: #c43c3c; --ring-over-deep: #8b1e1e;
   --ring-assets: #7b5ea7; --ring-subs: #d43d3d; --ring-home: #e07b2e;
-  /* type: one scale (12, 13, 15, 18, 22, 28 px) */
-  --fs-1: 0.75rem; --fs-2: 0.8125rem; --fs-3: 0.9375rem; --fs-4: 1.125rem; --fs-5: 1.375rem; --fs-6: 1.75rem;
+  /* type: one scale (11, 13, 15, 18, 22, 28 px); app.css uses only these, plus 34/40 px display numbers */
+  --fs-1: 0.6875rem; --fs-2: 0.8125rem; --fs-3: 0.9375rem; --fs-4: 1.125rem; --fs-5: 1.375rem; --fs-6: 1.75rem;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
   /* names the dashboard's styles use (kept so app.css and page.js don't change) */
