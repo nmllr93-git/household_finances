@@ -31,6 +31,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: a link to the dashboard with an unusual ending after # could stop the dashboard from loading
 - Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
 - Mac: the app now has the usual app and Edit menus, so Cmd+Q, Cmd+C and Cmd+V work, and clicking the Dock icon opens the window
+- Business: clearer wording that the quarterly figures are your own set-aside targets, not tax advice. “Download tax packet” is now “Download records for your tax preparer”, and the estimates table says “Your target” and “Left of target”
 
 ## Desktop 1.0.47
 
