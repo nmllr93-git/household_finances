@@ -53,7 +53,7 @@ Built for households
 
 Side business? Covered
 • For freelancers and sole proprietors: mark business income and expenses, even part of a bill
-• Totals by IRS Schedule C line, profit and loss, and a tax packet for your preparer
+• Totals by IRS Schedule C line, profit and loss, and a records packet for your tax preparer
 • Quarterly estimated tax reminders, a mileage log and missing-receipt flags
 • Hidden until you add a business
 • Organizes your records for a tax professional; Larenest doesn't prepare or file taxes
@@ -72,7 +72,7 @@ Your data, your way
 Larenest is not tax, legal or investment advice. Tax totals are a starting point for you or your tax preparer.
 
 **Keywords** (100 max, commas, no spaces; leave out words already in the name):
-`budgeting,expense,tracker,spending,bills,savings,investing,private,offline,household,freelance,taxes`
+`budgeting,expense,tracker,spending,bills,savings,investing,private,offline,household,freelance,receipts`
 
 - **Support URL:** https://larenest.app
 - **Marketing URL:** https://larenest.app
