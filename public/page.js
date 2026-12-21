@@ -119,13 +119,19 @@
     (o, items) => (o.groups || []).forEach((g) => (g.values || []).forEach((v) => { const it = items.find((x) => x.name === v.name); if (it) v.color = it.color; })));
   // dashboard settings (per book)
   const SET = () => ({ type: /shared/i.test(book()) ? 'shared' : 'personal', people: [{ name: '', pct: 50 }, { name: '', pct: 50 }], tab: '', range: '', weekStart: 'mon', ...prefGet('settings', {}) });
-  let prefsReady = false;
+  let prefsReady = false, prefBook = null;
   let prefSnap = null;
   dash.draw('prefSync', () => {
     if (st('prefs') !== 'ok') return;
     const firstLoad = !prefsReady;
+    // Switching between Personal and Shared doesn't reload the page: anything open or remembered for the old dashboard
+    // (custom report tabs, an open report, the transaction editor, a selection) must not carry into the new one.
+    const switched = !firstLoad && prefBook !== book(), localOther = firstLoad && repLocalBook && repLocalBook !== book();
+    prefBook = book();
+    if (switched) { try { if (editing) closeEditor(); } catch {} try { SEL.clear(); asEd = null; colorPop?.remove(); } catch {} }
     COLORS = prefGet('colors', {}) || {};
-    const r = prefGet('reports', null); if (Array.isArray(r)) { REPS = r; try { navReports(); if (repOn != null) drawReport(); } catch {} }
+    const r = prefGet('reports', null);
+    if (Array.isArray(r) || switched || localOther) { REPS = Array.isArray(r) ? r : []; try { if (repOn != null && !REPS[repOn]) showGroup('all'); navReports(); if (repOn != null) drawReport(); } catch {} }
     const layoutChanged = window.__fdLayoutSync ? !!window.__fdLayoutSync() : false;
     const s = SET();
     const ncChanged = applySettings(s, false);
@@ -398,8 +404,10 @@
   showGroup(/^rep:/.test(NP.group || '') ? 'all' : NP.group || 'all');
   // ---- custom reports: your own tabs of chosen views, each resizable ----
   const RKEY = 'fd-reports', SIZES = [['S', 4, 'Third'], ['M', 6, 'Half'], ['L', 8, 'Two-thirds'], ['F', 12, 'Full']];
-  let REPS = (() => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]') || []; } catch { return []; } })();
-  const repSave = () => { try { localStorage.setItem(RKEY, JSON.stringify(REPS)); } catch {} prefSet('reports', REPS); };
+  // This device's copy remembers which dashboard it belongs to ({ book, reps }; older copies are a bare list).
+  let repLocalBook = null;
+  let REPS = (() => { try { const v = JSON.parse(localStorage.getItem(RKEY) || '[]'); if (Array.isArray(v)) return v; repLocalBook = v && v.book; return (v && Array.isArray(v.reps) && v.reps) || []; } catch { return []; } })();
+  const repSave = () => { try { localStorage.setItem(RKEY, JSON.stringify({ book: book(), reps: REPS })); } catch {} prefSet('reports', REPS); };
   const home = new Map(); ALL.forEach((id) => q(id).forEach((s) => { const mark = document.createComment('home:' + id); s.before(mark); home.set(s, mark); }));
   const secTitle = (id) => (q(id)[0]?.querySelector('h2')?.textContent || id).trim();
   const repBox = document.createElement('div'); repBox.id = 'fd-report'; repBox.hidden = true;
@@ -1702,8 +1710,10 @@
       let splits = null;
       if (E.split.checked) {
         splits = [];
-        for (let i = 1; i <= 4; i++) { const c = E['sc' + i].value.trim(), a = Number(E['sa' + i].value); if (c && a) splits.push({ category: c.slice(0, 40), amount: Math.round(a * 100) / 100 }); }
-        if (splits.length < 2 || Math.abs(splitTotal() - editing.total) > 0.009) { show(ids, 'fd-tx-miss'); return; }
+        let partial = false; // a line with an amount but no category (or the reverse) would be dropped and lose money
+        for (let i = 1; i <= 4; i++) { const c = E['sc' + i].value.trim(), a = Number(E['sa' + i].value) || 0; if (c && a) splits.push({ category: c.slice(0, 40), amount: Math.round(a * 100) / 100 }); else if (c || a) partial = true; }
+        const kept = Math.round(splits.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+        if (partial || splits.length < 2 || Math.abs(kept - editing.total) > 0.009) { show(ids, 'fd-tx-miss'); return; }
       }
       const change = { vendor: E.vendor.value.trim().slice(0, 40), category: E.split.checked ? '' : E.category.value.trim().slice(0, 40), type: E.type.value, oneTime: E.oneTime.checked, tags: E.tags ? parseTags(E.tags.value) : editing.t.tags || [] };
       if (E.note) change.note = E.note.value.trim().slice(0, 500);
@@ -4621,7 +4631,14 @@
     const row2 = document.createElement('div'); row2.className = 'fd-row'; row2.append(field('Business', bs), field('Business share %', pc), field('Schedule C line', ls));
     const msg = phMsg('');
     const markAll = rbtn('Mark these', async (e) => { const todo = go(); if (!todo.length) return; e.target.disabled = true; msg.className = 'fd-note'; msg.textContent = `Marking ${todo.length}…`;
-      try { const d = await db(); for (const t of todo) await d.collection('data/household/edits').add({ book: book(), txKey: t.splitOf || t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, biz: BM.biz, bizPct: BM.pct, schedC: BM.line || t.schedC || '', ...(t.note ? { note: t.note } : {}), createdAt: new Date().toISOString() });
+      // The newest edit wins whole, so keep what the last one set (splits, who it's for) and change only the business.
+      // A split's lines share one edit: mark the purchase once, not once per line.
+      const lastEdit = (key) => rows('edits').filter((x) => x.txKey === key && !x.receiptPatch).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).pop();
+      const seen = new Set();
+      try { const d = await db(); if (!d) throw new Error('no db');
+        for (const t of todo) { const key = t.splitOf || t.key; if (seen.has(key)) continue; seen.add(key); const prev = lastEdit(key) || {};
+          await d.collection('data/household/edits').add({ book: book(), txKey: key, vendor: t.vendor, category: t.splitOf ? prev.category || '' : t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: t.splitOf ? prev.splits || null : null,
+            ...(Array.isArray(t.who) && t.who.length ? { who: t.who } : {}), biz: BM.biz, bizPct: BM.pct, schedC: BM.line || t.schedC || '', ...(t.note ? { note: t.note } : {}), createdAt: new Date().toISOString() }); }
         msg.className = 'fd-note fd-good'; msg.textContent = `✓ Marked ${todo.length} as ${BM.biz}.`; } catch { msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t save. Try again.'; } e.target.disabled = false; }, false);
     const rule = rbtn('Also mark future ones (make a rule)', async (e) => { if (!BM.text.trim()) { msg.className = 'fd-note fd-bad'; msg.textContent = 'Rules match description text: type some text first.'; return; } e.target.disabled = true;
       try { const d = await db(); await d.collection('data/household/rules').add({ book: book(), match: BM.text.trim().slice(0, 60), vendor: '', category: '', type: '', oneTime: false, biz: BM.biz, bizPct: BM.pct, schedC: BM.line, createdAt: new Date().toISOString() });
