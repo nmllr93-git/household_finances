@@ -783,10 +783,22 @@ async function api(req, res, url) {
     const bookId = parts[2];
     if (!canUse(user, bookId)) return send(res, 403, { error: 'No access to this budget' });
     const book = db.prepare('SELECT id, name, label FROM books WHERE id = ?').get(bookId);
-    const getBody = async (max) => readJson(req, max);
+    let body; const getBody = async (max) => (body !== undefined ? body : (body = await readJson(req, max))); // read once, so a check below can look first
     if (parts[3] === 'activity' && req.method === 'GET') return send(res, 200, db.prepare('SELECT at, username, action, coll, summary FROM activity WHERE book_id = ? ORDER BY at DESC LIMIT 300').all(bookId));
     const writing = req.method !== 'GET';
     if (writing && roleOf(user, bookId) === 'view' && parts[3] !== 'shares' && parts[3] !== 'calfeed') return send(res, 403, { error: 'This login can view this dashboard but not change it.' });
+    // A view-only login may still share balances from its own dashboard into this one (owners decide where they count, or
+    // hide them, in Shared with this dashboard). It can only add or remove entries that come from a dashboard it can edit.
+    if (writing && parts[3] === 'shares' && roleOf(user, bookId) === 'view') {
+      const mine = (src) => !!src && roleOf(user, String(src)) !== undefined && roleOf(user, String(src)) !== 'view';
+      const have = () => BOOKS_STORE.listDocs(bookId, 'shares').map((r) => { try { return { id: r.id, ...JSON.parse(r.json) }; } catch { return { id: r.id }; } });
+      if (req.method === 'POST' && !parts[4]) {
+        const b = await getBody(); if (!b || !mine(b.src)) return send(res, 403, { error: 'This login can only share balances from a dashboard it can edit.' });
+        if (have().filter((d) => d.src === String(b.src)).length >= 100) return send(res, 400, { error: 'Too many shared balances from that dashboard.' });
+      } else if (req.method === 'DELETE' && parts[4]) {
+        const d = have().find((x) => x.id === parts[4]); if (d && !mine(d.src)) return send(res, 403, { error: 'This login can view this dashboard but not change it.' });
+      } else return send(res, 403, { error: 'This login can view this dashboard but not change it.' });
+    }
     if (parts[3] === 'plaid') { const r = await BANKSYNC[parts[3]].engine.handle(req.method, parts.slice(4), bookId, getBody); return send(res, r.status, r.body); }
     if (parts[3] === 'simplefin') { const r = await SIMPLEFIN.handle(req.method, parts.slice(4), bookId, getBody); return send(res, r.status, r.body); }
     if (parts[3] === 'calfeed') {

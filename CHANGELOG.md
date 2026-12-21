@@ -5,6 +5,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Android: Android's cloud backup of the app's data to your Google account is now off unless you turn it on in Settings → This phone → Cloud backup. Moving to a new phone with Android's transfer still brings your data along
+- Shared balances: someone with a view-only login can still share balances from their own dashboard into a shared one, but can only add or remove their own. A login that can edit the dashboard can now also hide a shared balance (⚙ next to it under Shared with this dashboard), on top of choosing where it counts
 - Security (Desktop and self-hosted server): sign-in tokens and the weekly-email password are no longer stored as plain text, a new data folder and its settings file are private to your account on Linux and Mac, and a few smaller hardening fixes. You stay signed in through the update
 - Security (Desktop): pages from the computer you connect to can no longer use the app's setup features or send the window to another address; links to other sites open in your browser, and each trusted certificate is tied to that computer's address
 - Security (Android): links from your computer's pages to other websites now open in your browser instead of inside the app, only the app's own start screen can trust a computer's certificate, and each trusted certificate is tied to that computer's address

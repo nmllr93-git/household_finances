@@ -17,6 +17,10 @@ const man = path.join(M, 'android', 'app', 'src', 'main', 'AndroidManifest.xml')
 let x = fs.readFileSync(man, 'utf8');
 if (!x.includes('android.permission.CAMERA')) x = x.replace('<application', '<uses-permission android:name="android.permission.CAMERA" />\n    <application'); // scan the host's QR code and take receipt photos
 if (!x.includes('usesCleartextTraffic')) x = x.replace('<application', '<application android:usesCleartextTraffic="true"');
+// Android's automatic backup goes through our agent, which skips the cloud copy unless it's turned on in Settings → This phone
+// (the dashboard data in phone-only mode lives in the app's storage). Device-to-device transfer to a new phone still works.
+if (!x.includes('android:backupAgent')) x = x.replace('<application', '<application android:backupAgent=".LarenestBackupAgent" android:fullBackupOnly="true"');
+if (!/android:allowBackup=/.test(x)) x = x.replace('<application', '<application android:allowBackup="true"');
 // home-screen widget (mobile/native/android): Java classes, layout, and the widget receiver
 const N = path.join(M, 'native', 'android'), JAVA = path.join(M, 'android', 'app', 'src', 'main', 'java', 'com', 'larenest', 'app');
 fs.mkdirSync(JAVA, { recursive: true });

@@ -4805,7 +4805,15 @@
     { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = document.body.classList.contains('fd-brand');
       i.addEventListener('change', () => { document.body.classList.toggle('fd-brand', i.checked); try { localStorage.setItem('fd-brand', i.checked ? '1' : '0'); } catch {} });
       l.append(i, ' Show the Larenest logo and colors (this device only)'); row('Larenest look', l); }
-    if (widgetApi() || (window.LarenestWidgetNative && window.LarenestWidgetNative.alertsAllowed)) box.append(rhead('This phone'));
+    const NB = window.LarenestWidgetNative && typeof window.LarenestWidgetNative.setCloudBackup === 'function' ? window.LarenestWidgetNative : null;
+    if (widgetApi() || (window.LarenestWidgetNative && window.LarenestWidgetNative.alertsAllowed) || NB) box.append(rhead('This phone'));
+    if (NB) { // Android app: Google cloud backup of the app's own data (off unless turned on here)
+      const w = document.createElement('div'), l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox';
+      i.checked = (() => { try { return !!NB.cloudBackup(); } catch { return false; } })();
+      i.addEventListener('change', () => { try { NB.setCloudBackup(i.checked); } catch {} });
+      l.append(i, ' ' + TR('Include this app in Android’s backup to your Google account'));
+      w.append(l, phMsg(TR('Off unless you turn it on. When on, Android copies this app’s data (in phone-only mode, your whole dashboard) to your Google account. Moving to a new phone with Android’s transfer works either way.')));
+      row('Cloud backup', w); }
     if (widgetApi()) { const w = document.createElement('div'); const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = wHide();
       const stt = document.createElement('div'); stt.className = 'fd-zero';
       const run = async () => { stt.textContent = 'Updating the widget…'; const ok = await pushWidget(true); stt.textContent = ok ? '✓ Widget updated with this dashboard.' : !widgetApi() ? 'The widget can’t be reached from here. Update the Larenest phone app to the newest version.' : st('budget_totals', 'subs') !== 'ok' ? 'Still loading this dashboard; try again in a moment.' : 'Couldn’t update the widget: ' + wState; };
@@ -5361,20 +5369,22 @@
   // receiving side: values shared into this dashboard
   const SH_VIEWS = [['cash', 'Cash & investments tile'], ['inv', 'Investments chart'], ['nw', 'Net worth (tile, ring and chart)']];
   const shIncl = (d) => ({ cash: true, inv: true, nw: true, ...((prefGet('shareIncl', {}) || {})[d.key] || {}) });
-  const sharedIn = () => { const seen = new Map(), nm = prefGet('shareNames', {}) || {}; rows('shares').filter((d) => d.book === book()).forEach((d) => { const p = seen.get(d.key); if (!p || String(d.createdAt) > String(p.createdAt)) seen.set(d.key, d); });
+  const sharedAll = () => { const seen = new Map(), nm = prefGet('shareNames', {}) || {}; rows('shares').filter((d) => d.book === book()).forEach((d) => { const p = seen.get(d.key); if (!p || String(d.createdAt) > String(p.createdAt)) seen.set(d.key, d); });
     return [...seen.values()].map((d) => (nm[d.key] ? { ...d, srcName: d.name, name: nm[d.key] } : d)); };
+  // a value someone shared here can be hidden by a login that can edit this dashboard: it then shows only in the list below, greyed
+  const sharedIn = () => sharedAll().filter((d) => !shIncl(d).hide);
   const sharedSum = (kinds, view) => sharedIn().filter((d) => kinds.includes(d.kind) && shIncl(d)[view]).reduce((t, d) => t + (Number(d.balance) || 0), 0);
   const sharedAt = (kinds, view, month) => sharedIn().filter((d) => kinds.includes(d.kind) && shIncl(d)[view] && d.history).reduce((t, d) => { const h = d.history.filter((x) => x[0] <= month).pop(); return t + (h ? h[1] : 0); }, 0);
   let shOpen = null;
   dash.draw('sharedView', (el) => {
     if (st('prefs') !== 'ok') return;
-    el.replaceChildren(); const sec = el.closest('section'); const list = sharedIn();
+    el.replaceChildren(); const sec = el.closest('section'); const list = sharedAll();
     if (sec) sec.classList.toggle('fd-none', !list.length);
     if (!list.length) return;
     const KN = { deposit: 'Checking & savings', investment: 'Investments & retirement', asset: 'Home, vehicles & other', credit: 'Credit cards', mortgage: 'Mortgage', loan: 'Loans' };
     const own = acctList(), ownAssets = prefGet('assets', []) || [];
     const ign = prefGet('dupIgnore', []) || [];
-    const dups = list.filter((d) => !ign.includes(d.key) && (d.kind === 'asset' ? ownAssets.some((a) => keyA(a.name) === keyA(d.name)) : own.some((a) => keyA(a.name) === keyA(d.name))));
+    const dups = list.filter((d) => !shIncl(d).hide && !ign.includes(d.key) && (d.kind === 'asset' ? ownAssets.some((a) => keyA(a.name) === keyA(d.name)) : own.some((a) => keyA(a.name) === keyA(d.name))));
     if (dups.length) {
       const w = document.createElement('div'); w.className = 'fd-rb fd-dup';
       const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = `Possible duplicates: ${dups.length} shared ${dups.length === 1 ? 'value is' : 'values are'} also entered on this dashboard, so ${dups.length === 1 ? 'it' : 'they'} may be counted twice.`; w.append(h);
@@ -5409,7 +5419,8 @@
       g.forEach((d) => {
         const inc = shIncl(d), tr = document.createElement('tr'), debt = ['credit', 'mortgage', 'loan'].includes(d.kind);
         const nm = td('', 'fd-l'); const b = document.createElement('strong'); b.textContent = d.name; const sub = document.createElement('div'); sub.className = 'fd-zero fd-rsub'; sub.textContent = (d.type || '') + (d.history ? ' · history shared' : ''); nm.append(b, sub);
-        const cs = td(SH_VIEWS.filter(([v]) => inc[v]).map(([, l]) => l.replace(/ \(.*\)| tile| chart/, '')).join(', ') || 'Nowhere', 'fd-l fd-zero');
+        const cs = td(inc.hide ? TR('Hidden') : SH_VIEWS.filter(([v]) => inc[v]).map(([, l]) => l.replace(/ \(.*\)| tile| chart/, '')).join(', ') || 'Nowhere', 'fd-l fd-zero');
+        if (inc.hide) tr.classList.add('fd-zero');
         const gearC = td(''); const gb = document.createElement('button'); gb.type = 'button'; gb.className = 'fd-gear fd-gear-inline'; gb.textContent = '⚙'; gb.title = 'Choose where this counts'; gb.setAttribute('aria-label', 'Choose where ' + d.name + ' counts');
         gb.addEventListener('click', () => { shOpen = shOpen === d.key ? null : d.key; dash.draw('sharedView'); }); gearC.append(gb);
         tr.append(nm, td([d.owner, d.srcLabel].filter(Boolean).join(' · '), 'fd-l'), td((debt ? '−' : '') + money0(d.balance), debt ? 'fd-bad' : ''), td(d.asOf || '–', 'fd-zero'), cs, gearC); tb.append(tr);
@@ -5417,6 +5428,9 @@
           const er = document.createElement('tr'); const ec = document.createElement('td'); ec.colSpan = 6; const w = document.createElement('div'); w.className = 'fd-chkgrid fd-shopts';
           SH_VIEWS.forEach(([v, lab]) => { if (v === 'inv' && d.kind !== 'investment') return; const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!inc[v];
             i.addEventListener('change', async () => { const all = prefGet('shareIncl', {}) || {}; all[d.key] = { ...inc, [v]: i.checked }; await prefSet('shareIncl', all); }); l.append(i, ' ' + lab); w.append(l); });
+          { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!inc.hide;
+            i.addEventListener('change', async () => { const all = prefGet('shareIncl', {}) || {}; all[d.key] = { ...inc, hide: i.checked }; await prefSet('shareIncl', all); });
+            l.append(i, ' ' + TR('Hide on this dashboard (stays listed here, greyed; untick to show it again)')); w.append(l); }
           // a name just for this dashboard; the sharing dashboard keeps its own
           const nr = document.createElement('div'); nr.className = 'fd-rb-row'; const nl = document.createElement('span'); nl.className = 'fd-rb-lbl'; nl.textContent = 'Name on this dashboard';
           const ni = rin(d.name, d.srcName || d.name, () => {}); const ns = rbtn('Save name', async () => { const all = { ...(prefGet('shareNames', {}) || {}) }; const v = String(ni.value || '').trim().slice(0, 60);
