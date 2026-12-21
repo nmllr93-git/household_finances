@@ -118,7 +118,7 @@ jobs:
   # Mac: Apple Silicon (arm64) and Intel (x64), each with a matching built-in Node. Added to the same release.
   # Signed with the Developer ID certificate and notarized by Apple when these secrets exist:
   #   MAC_CERT_P12 (base64 .p12), MAC_CERT_PASSWORD, and the App Store Connect key APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8.
-  # Without them it builds unsigned (first open: System Settings → Privacy & Security → Open Anyway).
+  # Without them a test build (mac_test) is unsigned; a published build (mac_publish) stops instead.
   mac:
     needs: windows
     # by hand only: pushes to the release branch build Windows alone
@@ -142,7 +142,8 @@ jobs:
             KID: '${{ secrets.APPSTORE_KEY_ID }}',
             ISS: '${{ secrets.APPSTORE_ISSUER_ID }}',
             P12: '${{ secrets.MAC_CERT_P12 }}',
-            PW: '${{ secrets.MAC_CERT_PASSWORD }}'
+            PW: '${{ secrets.MAC_CERT_PASSWORD }}',
+            PUBLISH: '${{ inputs.mac_publish }}'
           }
         run: |
           if [ "$HAS_CERT" = "true" ]; then
@@ -150,12 +151,17 @@ jobs:
             { echo "CSC_LINK=$(cat "$RUNNER_TEMP/cert.b64")"; echo "CSC_KEY_PASSWORD=$PW"; } >> "$GITHUB_ENV"
             if [ -n "$P8" ] && [ -n "$KID" ] && [ -n "$ISS" ]; then
               printf '%s' "$P8" > "$RUNNER_TEMP/AuthKey.p8"
-              { echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8"; echo "APPLE_API_KEY_ID=$KID"; echo "APPLE_API_ISSUER=$ISS"; echo "MAC_FLAGS=-c.mac.notarize=true"; } >> "$GITHUB_ENV"
+              { echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8"; echo "APPLE_API_KEY_ID=$KID"; echo "APPLE_API_ISSUER=$ISS"; echo "MAC_FLAGS=-c.mac.notarize=true"; echo "NOTARIZED=true"; } >> "$GITHUB_ENV"
               echo "Signing with Developer ID and notarizing with the App Store Connect key."
-            else echo "Signing with Developer ID (no App Store Connect key, so not notarized)."; fi
+            else
+              # Gatekeeper blocks a signed but un-notarized app just like an unsigned one, so never publish one
+              if [ "$PUBLISH" = "true" ]; then echo "::error::App Store Connect key secrets are missing: a published Mac build must be notarized."; exit 1; fi
+              echo "Signing with Developer ID (no App Store Connect key, so not notarized; test build only)."
+            fi
           else
+            if [ "$PUBLISH" = "true" ]; then echo "::error::No MAC_CERT_P12 secret: a published Mac build must be signed and notarized."; exit 1; fi
             echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"; echo "MAC_FLAGS=-c.mac.identity=null" >> "$GITHUB_ENV"
-            echo "No MAC_CERT_P12 secret: building unsigned."
+            echo "No MAC_CERT_P12 secret: building unsigned (test build only)."
           fi
       - name: Build for Apple Silicon
         working-directory: desktop
@@ -167,11 +173,24 @@ jobs:
           curl -fsSLO "https://nodejs.org/dist/$NV/$F" && curl -fsSL "https://nodejs.org/dist/$NV/SHASUMS256.txt" | grep " $F\$" | shasum -a 256 -c - # this Node ships inside the app
           tar -xzf "$F"; cd "$GITHUB_WORKSPACE/desktop"
           FD_NODE_BIN="$RUNNER_TEMP/node-$NV-darwin-x64/bin/node" node scripts/prepare.js && npx electron-builder --mac --x64 --publish never $MAC_FLAGS
+      # Fails the job (so nothing is published) unless both apps are validly signed and, when notarizing, Gatekeeper
+      # accepts them as notarized and the notarization ticket is stapled (so they open offline on first launch too).
       - name: Check the signature
         if: env.HAS_CERT == 'true'
         working-directory: desktop/dist
+        shell: bash
         run: |
-          for a in mac-arm64/Larenest.app mac/Larenest.app; do [ -d "$a" ] && codesign --verify --deep --strict --verbose=2 "$a" && spctl -a -vvv -t exec "$a" || true; done
+          set -euo pipefail
+          for a in mac-arm64/Larenest.app mac/Larenest.app; do
+            [ -d "$a" ] || { echo "::error::$a was not built"; exit 1; }
+            codesign --verify --deep --strict --verbose=2 "$a"
+            if [ "${NOTARIZED:-}" = "true" ]; then
+              out=$(spctl -a -vvv -t exec "$a" 2>&1) || { echo "$out"; echo "::error::Gatekeeper rejected $a"; exit 1; }
+              echo "$out"
+              echo "$out" | grep -q "source=Notarized Developer ID" || { echo "::error::$a is not notarized"; exit 1; }
+              xcrun stapler validate "$a"
+            fi
+          done
       - name: Keep the Mac test build as a download
         if: ${{ !inputs.mac_publish }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
