@@ -60,7 +60,7 @@
     if (!confirm('Delete your login on this server? You’ll be signed out and can’t sign in again unless someone sends you a new invite. The budgets themselves stay for the others who use them.')) return;
     const pw = prompt('Type your password to delete your login:'); if (!pw) return;
     const r = await FDStore.fetch('/api/delete-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) });
-    if (!r.ok) { let m = 'Couldn’t delete the login.'; try { m = (await r.json()).error || m; } catch {} alert(m); return; }
+    if (!r.ok) { let m = 'Couldn’t delete the login.'; try { m = (await r.json()).error || m; } catch {} window.FDToast.bad(m); return; }
     alert('Your login was deleted.'); location.href = '/login.html';
   });
 

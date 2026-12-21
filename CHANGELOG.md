@@ -5,6 +5,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Results of an action (saved, synced, added budgets, couldn’t refresh, and errors that used to pop up a browser alert) now show as a short message at the bottom of the screen that a page refresh can’t wipe away
 - Calendar link: with a link turned on, “Show amounts” and “Remind me the day before each bill” now change the link too (same address), not only the downloaded file
 - Desktop: choosing “Someone already set it up on another computer” while this computer is hosting now asks first, since it stops Larenest for every device that connects here
 - Connect screen: the Windows Firewall tip now names the entry Windows actually shows (Node.js), and the desktop app's connect screen no longer talks about “this phone”

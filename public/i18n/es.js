@@ -588,4 +588,9 @@ window.FDI18n.add({
   'Hidden': 'Oculto', 'Hide on this dashboard (stays listed here, greyed; untick to show it again)': 'Ocultar en este panel (sigue en esta lista, en gris; desmárcalo para volver a mostrarlo)',
   'Cloud backup': 'Copia en la nube', 'Include this app in Android’s backup to your Google account': 'Incluir esta app en la copia de seguridad de Android en tu cuenta de Google',
   'Off unless you turn it on. When on, Android copies this app’s data (in phone-only mode, your whole dashboard) to your Google account. Moving to a new phone with Android’s transfer works either way.': 'Desactivada salvo que la actives. Si está activada, Android copia los datos de esta app (en el modo solo teléfono, todo tu panel) a tu cuenta de Google. Pasar a un teléfono nuevo con la transferencia de Android funciona igual.',
+  // ---- toasts: results of actions (2026-12-21) ----
+  'Saved.': 'Guardado.', 'Saved. Your weekly email is on.': 'Guardado. Tu correo semanal está activado.', 'Added 1 budget.': 'Se agregó 1 presupuesto.', 'Added {0} budgets.': 'Se agregaron {0} presupuestos.',
+  '✓ Updated': '✓ Actualizado', 'Couldn’t refresh': 'No se pudo actualizar', 'Couldn’t refresh. Check the connection to your computer and try again.': 'No se pudo actualizar. Revisa la conexión con tu computadora e inténtalo de nuevo.',
+  'Synced. Added 1 new transaction.': 'Sincronizado. Se agregó 1 transacción nueva.', 'Synced. Added {0} new transactions.': 'Sincronizado. Se agregaron {0} transacciones nuevas.', 'Synced. Up to date; no new transactions.': 'Sincronizado. Todo al día; no hay transacciones nuevas.',
+  'Sync failed:': 'Falló la sincronización:', 'Entry deleted.': 'Entrada eliminada.', 'Ignored. You can restore it from “Ignored transactions”.': 'Ignorada. Puedes restaurarla desde “Transacciones ignoradas”.',
 });
