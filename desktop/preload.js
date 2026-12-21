@@ -1,15 +1,16 @@
 // Bridge between the app's own screens (setup, connect) and the main process.
-// The dashboard pages loaded from the server only get openHost/setupAgain/checkUpdates/version; nothing here reaches files or Node.
+// The dashboard pages loaded from the server only get setupAgain/checkUpdates/version; nothing here reaches files or Node.
+// main.js also checks that every other call really comes from one of the app's own screens.
 const { contextBridge, ipcRenderer } = require('electron');
 const local = location.protocol === 'file:';
 const api = {
-  openHost: (url) => ipcRenderer.invoke('fd:openHost', url),
   setupAgain: () => ipcRenderer.invoke('fd:setupAgain'),
   checkUpdates: () => ipcRenderer.invoke('fd:checkUpdates'), // shows the app's own update dialogs
   version: () => ipcRenderer.invoke('fd:version'),
   desktop: true,
 };
 if (local) Object.assign(api, {
+  openHost: (url) => ipcRenderer.invoke('fd:openHost', url), // the connect screen opens the computer you chose
   defaults: () => ipcRenderer.invoke('fd:defaults'),
   pickFolder: () => ipcRenderer.invoke('fd:pickFolder'),
   hasData: (dir) => ipcRenderer.invoke('fd:hasData', dir),

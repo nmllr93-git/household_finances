@@ -5,6 +5,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Security (Desktop): pages from the computer you connect to can no longer use the app's setup features or send the window to another address; links to other sites open in your browser, and each trusted certificate is tied to that computer's address
 - Security (Android): links from your computer's pages to other websites now open in your browser instead of inside the app, only the app's own start screen can trust a computer's certificate, and each trusted certificate is tied to that computer's address
 - Security (Desktop and self-hosted server): SimpleFIN bank sync now only ever connects to public, secure (https) addresses, including the address SimpleFIN sends back and on every sync, and no longer follows redirects
 - Security (Android and Desktop): when a computer you've connected to securely before suddenly answers only without encryption, the connect screen now stops and warns you instead of quietly switching, since another device on the Wi-Fi could be pretending to be your computer. Scanning the QR code is the safe way back
