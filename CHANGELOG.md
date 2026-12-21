@@ -46,6 +46,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Phones: larger text and bigger tap targets (buttons, checkboxes, menus); the Getting started list folds to one line after you’ve seen it once (Show opens it), so the tabs are closer to the top; the + button no longer covers Import and Settings; Ignore moved into the transaction editor (tap a row) instead of a red button on every row
 - Import history is folded by default, and balance-only records are grouped into one line per account that opens to show them. On phones each record now reads as a labelled card
 - Settings, Arrange, Refresh, the menu, fold arrows and the small ⓘ and × buttons now use one set of line icons instead of text symbols, so they look the same on every device (Android no longer draws some as emoji)
+- One colour palette everywhere: the phone and desktop connect screen now uses the Larenest terracotta instead of blue, the desktop window no longer flashes dark slate before the dashboard appears, and in dark mode the money rings use colours made for dark backgrounds
 
 ## Desktop 1.0.47
 
