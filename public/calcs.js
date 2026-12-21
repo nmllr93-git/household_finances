@@ -1,5 +1,9 @@
 // Calculations behind every number on the page. Each one is shown in Sources.
 
+// Today's date where the person is (YYYY-MM-DD). toISOString() gives the UTC date, which in a US evening is already tomorrow.
+function fdLocalISO(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+if (typeof window !== 'undefined') window.FDLocalISO = fdLocalISO;
+
 // Duplicate rule shared by the dashboard, the import preview and saving (see where it's used in 'txns').
 function makeDupeChecker() {
   const dupe = new Map(), ids = new Set();
@@ -541,7 +545,7 @@ dash.calc('categories', {
     const add = (m, n) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
     const r2 = (x) => Math.round(x * 100) / 100;
     const rows = [];
-    const now = new Date();
+    const now = new Date(fdLocalISO() + 'T12:00:00Z'); // local date, read with the UTC getters below
     const thisMonth = now.toISOString().slice(0, 7);
     const dim = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
     const elapsed = Math.min(1, now.getUTCDate() / dim);
@@ -716,7 +720,7 @@ dash.calc('spend_alerts', {
   inputs: ['txns', 'prefs', 'subs'],
   fn: (txns, prefs, subs) => {
     const par = (typeof dash.params === 'function' && dash.params()) || {};
-    const now = /^\d{4}-\d{2}-\d{2}$/.test(par.today || '') ? new Date(par.today + 'T12:00:00Z') : new Date();
+    const now = new Date((/^\d{4}-\d{2}-\d{2}$/.test(par.today || '') ? par.today : fdLocalISO()) + 'T12:00:00Z');
     const y = now.getUTCFullYear(), m = now.getUTCMonth(), day = now.getUTCDate();
     if (day < 7) return [];
     const ym = (k) => new Date(Date.UTC(y, m - k, 15)).toISOString().slice(0, 7);
@@ -798,7 +802,7 @@ dash.calc('balances', {
         (flows[k] = flows[k] || []).push({ date: String(t.date), amt });
       }
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = fdLocalISO();
     const calc = [];
     for (const [k, a] of Object.entries(anchors)) {
       const f = flows[k] || [];

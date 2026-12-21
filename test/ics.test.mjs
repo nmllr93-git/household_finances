@@ -48,3 +48,14 @@ test('build: valid all-day events, escaping, folding, amounts can be hidden', ()
   assert.doesNotMatch(hidden, /DESCRIPTION:[^\r\n]*\d/); // alarm text carries no amounts when amounts are hidden
   assert.doesNotMatch(t, /REFRESH-INTERVAL/); assert.match(ICS.build({ items, feed: true }), /REFRESH-INTERVAL/);
 });
+
+test('occurrences: a bill on the 31st steps to the end of short months and back, never skipping one', () => {
+  const o = ICS.occurrences({ subs: [{ vendor: 'Card', lastCharge: 50, yearly: 600, cadence: 'monthly', lastDate: '2026-12-31' }], today: '2027-01-01', days: 100 });
+  assert.deepEqual(o.map((x) => x.date), ['2027-01-31', '2027-02-28', '2027-03-31']);
+});
+
+test('occurrences: with no date given, today is the local date, not the UTC one', () => {
+  const d = new Date(), loc = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const o = ICS.occurrences({ confirmed: [{ id: 'x', key: loc, date: loc, label: 'Due today', amt: -5 }], days: 5 });
+  assert.equal(o.length, 1);
+});

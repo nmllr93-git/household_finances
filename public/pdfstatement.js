@@ -87,7 +87,7 @@
     const seen = new Set();
     const balances = cands.sort((a, b) => a.pri - b.pri || String(b.date || '').localeCompare(String(a.date || '')) || a.page - b.page)
       .filter((c) => { const k = c.section + '|' + c.amount.toFixed(2); if (seen.has(k)) return false; seen.add(k); return true; });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (typeof window !== 'undefined' && window.FDLocalISO ? window.FDLocalISO() : new Date().toISOString().slice(0, 10));
     const end = balances.map((b) => b.date).filter((d) => d && d <= today).sort().pop() || dates.filter((d) => d <= today).pop() || today;
 
     // ---- transactions: rows under a header that has a date column and money columns ----
