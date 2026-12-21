@@ -145,6 +145,24 @@ test('view-only login can read but not change a dashboard', async () => {
   assert.equal((await req('POST', `/api/books/${b}/restore`, { docs: {} }, cookieC)).status, 403);
 });
 
+// Security review 2026-12-21, L7: a view-only login may share balances from a dashboard it can edit, and remove only those.
+test('view-only login: shares only from its own dashboard, removes only its own', async () => {
+  const [b1, b2] = books();
+  srv.addUser('dave', 'password000', [b1, b2 + ':view']);
+  const ckD = (await login('dave', 'password000')).cookie;
+  const ok = await req('POST', `/api/books/${b2}/shares`, { src: b1, srcLabel: 'Dave', key: `${b1}|acct|dave-checking`, name: 'Dave checking', kind: 'deposit', balance: 10 }, ckD);
+  assert.equal(ok.status, 201);
+  assert.equal((await req('POST', `/api/books/${b2}/shares`, { src: b2, key: `${b2}|acct|x`, name: 'X', kind: 'deposit', balance: 1 }, ckD)).status, 403, 'not from the dashboard it only views');
+  assert.equal((await req('POST', `/api/books/${b2}/shares`, { key: 'nosrc', name: 'X', kind: 'deposit', balance: 1 }, ckD)).status, 403);
+  assert.equal((await req('POST', `/api/books/${b2}/shares`, { src: b1, key: 'x', name: 'X', kind: 'deposit', balance: 1 }, cookieC)).status, 403, 'carol has no dashboard she can edit');
+  const other = await req('POST', `/api/books/${b2}/shares`, { src: b2, key: `${b2}|acct|bob`, name: 'Bob', kind: 'deposit', balance: 5 }, cookieB); // bob can edit b2
+  assert.equal(other.status, 201);
+  assert.equal((await req('DELETE', `/api/books/${b2}/shares/${other.json.id}`, null, ckD)).status, 403, 'can’t remove someone else’s');
+  assert.equal((await req('PUT', `/api/books/${b2}/shares/${ok.json.id}`, { name: 'Y' }, ckD)).status, 403);
+  assert.equal((await req('DELETE', `/api/books/${b2}/shares/${ok.json.id}`, null, ckD)).status, 200, 'removes its own');
+  await req('DELETE', `/api/books/${b2}/shares/${other.json.id}`, null, cookieB);
+});
+
 test('activity log records who added and removed what', async () => {
   const b = books()[1];
   const a = await req('POST', `/api/books/${b}/goals`, { name: 'Vacation', target: 3000 }, cookieB);
