@@ -48,9 +48,26 @@
   // ---- saved preferences (server-side, per book): chart colors, custom reports, assets, dashboard settings ----
   const prefRows = (key) => rows('prefs').filter((p) => p.book === book() && p.key === key).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const prefGet = (key, def) => { const r = prefRows(key).pop(); if (!r) return def; try { return JSON.parse(r.value); } catch { return def; } };
+  // A save that didn't go through must never look like it did: most callers don't check the result, so a failure shows
+  // one plain banner here (view-only dashboard, or the host can't be reached) and the caller gets false.
+  const readOnly = () => document.body.classList.contains('fd-readonly');
+  let saveFailT = null;
+  const saveFailed = () => {
+    let b = document.getElementById('fd-savefail');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'fd-savefail'; b.setAttribute('role', 'alert');
+      b.style.cssText = 'position:sticky;top:0;z-index:50;background:#7a2e1f;color:#fff;padding:10px 14px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif';
+      const t = document.createElement('span'); t.className = 'fd-savefail-t';
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = TR('Dismiss'); x.style.cssText = 'margin-left:10px;font:inherit;padding:2px 10px;border-radius:6px;border:0;cursor:pointer';
+      x.addEventListener('click', () => b.remove()); b.append(t, x); document.body.prepend(b);
+    }
+    b.querySelector('.fd-savefail-t').textContent = readOnly() ? TR('This dashboard is view-only, so that change wasn’t saved.') : TR('That change wasn’t saved. Check the connection to your computer and try again.');
+    clearTimeout(saveFailT); saveFailT = setTimeout(() => b.remove(), 15000);
+  };
   const prefSet = async (key, val) => {
     const old = prefRows(key);
-    try { const d = await db(); await d.collection('data/household/prefs').add({ book: book(), key, value: JSON.stringify(val) }); for (const o of old) await d.doc('data/household/prefs/' + o.id).delete(); return true; } catch { return false; }
+    if (readOnly()) { saveFailed(); return false; }
+    try { const d = await db(); if (!d) throw new Error('no db'); await d.collection('data/household/prefs').add({ book: book(), key, value: JSON.stringify(val) }); for (const o of old) await d.doc('data/household/prefs/' + o.id).delete(); return true; } catch { saveFailed(); return false; }
   };
   // business.js is a separate classic script, outside this function, so it can't see these helpers by name.
   // Hand them over explicitly; each one resolves when called, so helpers defined further down are fine.
@@ -455,7 +472,7 @@
   let layoutSnap = JSON.stringify(LAYOUT);
   let ARR = false; // Arrange mode on the current tab
   let laySaveT = null;
-  const laySave = () => { clearTimeout(laySaveT); laySaveT = setTimeout(() => prefSet('layout', LAYOUT), 400); };
+  const laySave = () => { clearTimeout(laySaveT); const bk = book(); laySaveT = setTimeout(() => { if (book() === bk) prefSet('layout', LAYOUT); }, 400); }; // never lands in a dashboard opened meanwhile
   const curTab = () => NP.group || 'all';
   const isRepTab = (g) => /^rep:\d+$/.test(g) && REPS[+g.slice(4)];
   const tabLay = (g) => (isRepTab(g) ? REPS[+g.slice(4)] : (LAYOUT.tabs[g] = LAYOUT.tabs[g] || {}));
@@ -1359,10 +1376,12 @@
       const apply = rbtn('Apply to selected', async () => {
         const c = cat.value.trim().slice(0, 40), tg = parseTags(tag.value), ty = typ.value, ot = one.value;
         if (!c && !tg.length && !ty && !ot) { msg.className = 'fd-note fd-bad'; msg.textContent = TR('Choose something to change first.'); return; }
-        apply.disabled = true; msg.className = 'fd-note'; msg.textContent = TR('Saving…'); let k = 0;
+        apply.disabled = true; msg.className = 'fd-note'; msg.textContent = TR('Saving…'); let k = 0, bad = 0;
         for (const t of picked()) { const ex = {}; if (c) ex.category = c; if (ty) ex.type = ty; if (ot) ex.oneTime = ot === 'yes'; if (tg.length) ex.tags = [...new Set([...(t.tags || []), ...tg])].slice(0, 5);
-          await quickSave(t, ex); k++; }
-        SEL.clear(); apply.disabled = false; BULKMSG = TR('✓ Changed {0} transactions.').replace('{0}', k); dash.draw('txHead'); dash.draw('txBulk');
+          if (await quickSave(t, ex)) { k++; SEL.delete(t.key); } else bad++; }
+        apply.disabled = false;
+        if (bad) { msg.className = 'fd-note fd-bad'; msg.textContent = TR('Changed {0}; {1} weren’t saved and are still selected. Try again.').replace('{0}', k).replace('{1}', bad); return; }
+        SEL.clear(); BULKMSG = TR('✓ Changed {0} transactions.').replace('{0}', k); dash.draw('txHead'); dash.draw('txBulk');
       }, false);
       const hide = rbtn('Hide selected', async () => { if (!confirm(TR('Hide {0} transactions? They stop counting anywhere; you can bring them back from Ignored transactions.').replace('{0}', SEL.size))) return;
         const d = await db(); let k = 0; for (const t of picked()) { if (String(t.key).startsWith('m:')) continue; await d.collection('data/household/edits').add({ book: book(), txKey: t.key, vendor: '', category: '', type: '', oneTime: false, splits: null, ignored: true, createdAt: new Date().toISOString() }); k++; }
@@ -1443,8 +1462,8 @@
     keepY = window.scrollY;
     if (btn) btn.disabled = true;
     try { const d = await db(); if (!d) throw new Error('no db');
-      await d.collection('data/household/edits').add({ book: book(), txKey: t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, ...(t.biz != null ? { biz: t.biz, bizPct: t.bizPct || 100, schedC: t.schedC || '' } : {}), ...(t.note ? { note: t.note } : {}), ...(t.who ? { who: t.who } : {}), ...extra, createdAt: new Date().toISOString() }); }
-    catch { if (btn) { btn.disabled = false; btn.textContent = 'Not saved'; } }
+      await d.collection('data/household/edits').add({ book: book(), txKey: t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, ...(t.biz != null ? { biz: t.biz, bizPct: t.bizPct || 100, schedC: t.schedC || '' } : {}), ...(t.note ? { note: t.note } : {}), ...(t.who ? { who: t.who } : {}), ...extra, createdAt: new Date().toISOString() }); return true; }
+    catch { if (btn) { btn.disabled = false; btn.textContent = TR('Not saved'); } saveFailed(); return false; }
   };
   const txMatches = () => {
     const inPer = new Set(period().map((m) => m.month)), cat = P().cat;
@@ -5063,7 +5082,7 @@
   dash.draw('assetView', (el) => {
     if (st('prefs', 'accounts', 'balances') !== 'ok') return;
     el.replaceChildren(); const list = prefGet('assets', []) || [];
-    const saveAll = async (next) => { await prefSet('assets', next); asEd = null; };
+    const saveAll = async (next) => { if (await prefSet('assets', next)) asEd = null; };
     if (asEd) {
       const box = document.createElement('div'); box.className = 'fd-rb'; box.append(rhead(asEd.i == null ? 'New asset' : `Edit ${asEd.name}`));
       const row = (label, node) => { const r = document.createElement('div'); r.className = 'fd-rb-row'; const l = document.createElement('span'); l.className = 'fd-rb-lbl'; l.textContent = label; r.append(l, node); box.append(r); };

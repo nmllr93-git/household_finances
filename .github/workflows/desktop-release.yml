@@ -34,17 +34,25 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # A test run (mac_test / linux_test) never publishes. A real release is created as a DRAFT here and only made
+      # public by the Linux job once every file is attached, so "Check for updates" and the installer never see a
+      # half-finished release. If the Linux job fails, re-running the workflow finds the draft and finishes it.
       - name: Is this version new?
         id: ver
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          IS_TEST: ${{ inputs.mac_test || inputs.linux_test }}
         run: |
           V=$(node -p "require('./desktop/package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if gh release view "v$V" --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" >/dev/null 2>&1; then
-            echo "v$V is already released; nothing to do."; echo "new=false" >> "$GITHUB_OUTPUT"
-          else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$IS_TEST" = "true" ]; then
+            echo "Test run: nothing is published."; echo "new=false" >> "$GITHUB_OUTPUT"; echo "draft=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if D=$(gh release view "v$V" --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" --json isDraft -q .isDraft 2>/dev/null); then
+            if [ "$D" = "true" ]; then echo "v$V is an unfinished draft; finishing it."; echo "new=true" >> "$GITHUB_OUTPUT"; echo "draft=true" >> "$GITHUB_OUTPUT"
+            else echo "v$V is already released; nothing to do."; echo "new=false" >> "$GITHUB_OUTPUT"; echo "draft=false" >> "$GITHUB_OUTPUT"; fi
+          else echo "new=true" >> "$GITHUB_OUTPUT"; echo "draft=false" >> "$GITHUB_OUTPUT"; fi
       - name: Set the release repo owner
         if: steps.ver.outputs.new == 'true'
         shell: bash
@@ -57,16 +65,21 @@ jobs:
       - run: node scripts/prepare.js && npx electron-builder --win --publish never
         if: steps.ver.outputs.new == 'true'
         working-directory: desktop
-      - name: Publish the installer, blockmap and latest.yml in one step
+      - name: Add the installer, blockmap and latest.yml to a draft release (the Linux job makes it public)
         if: steps.ver.outputs.new == 'true'
         working-directory: desktop/dist
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          DRAFT: ${{ steps.ver.outputs.draft }}
         run: |
           V=$(node -p "require('../package.json').version")
-          node ../../scripts/release-notes.js Desktop "$V" > notes.md
-          gh release create "v$V" --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" --title "Desktop $V" --notes-file notes.md --latest *.exe *.blockmap latest.yml
+          R="${GITHUB_REPOSITORY_OWNER}/household_finances-releases"
+          if [ "$DRAFT" = "true" ]; then gh release upload "v$V" --clobber --repo "$R" *.exe *.blockmap latest.yml
+          else
+            node ../../scripts/release-notes.js Desktop "$V" > notes.md
+            gh release create "v$V" --repo "$R" --title "Desktop $V" --notes-file notes.md --draft *.exe *.blockmap latest.yml
+          fi
 
   # Mac: Apple Silicon (arm64) and Intel (x64), each with a matching built-in Node. Added to the same release.
   # Signed with the Developer ID certificate and notarized by Apple when these secrets exist:
@@ -183,11 +196,13 @@ jobs:
           for f in larenest-server-*.tar.gz.sha256; do openssl pkeyutl -sign -inkey "$RUNNER_TEMP/signing.pem" -rawin -in "$f" -out "$f.sig"; done
           rm -f "$RUNNER_TEMP/signing.pem"
           ls -la larenest-server-*
-      - name: Add the Linux files to the release
+      - name: Add the Linux files to the release and make it public
         if: needs.windows.outputs.new == 'true'
         working-directory: desktop/dist
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           V=$(node -p "require('../package.json').version")
-          gh release upload "v$V" --clobber --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" *.AppImage *.deb latest-linux*.yml larenest-server-*.tar.gz larenest-server-*.tar.gz.sha256 larenest-server-*.tar.gz.sha256.sig install-linux.sh
+          R="${GITHUB_REPOSITORY_OWNER}/household_finances-releases"
+          gh release upload "v$V" --clobber --repo "$R" *.AppImage *.deb latest-linux*.yml larenest-server-*.tar.gz larenest-server-*.tar.gz.sha256 larenest-server-*.tar.gz.sha256.sig install-linux.sh
+          gh release edit "v$V" --repo "$R" --draft=false --latest

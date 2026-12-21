@@ -459,3 +459,29 @@ test('year-in-review share card: percentages and ranks only, never dollar amount
   for (const amt of ['611', '1450', '223', '4000', '2987', '3900']) assert.ok(!txt.includes(amt), 'no dollar figure ' + amt + ' in ' + txt);
   assert.equal(ctx.yearCardFacts(T, '2024').months, 0);
 });
+
+test('autopay bills are spending; card autopay payments are transfers', () => {
+  const get = engine({ imports: [
+    imp('c', 'Checking', 'deposit', [tx('2026-10-03', 'T-MOBILE AUTO PAY', 80), tx('2026-10-04', 'GEICO AUTO PAYMENT', 120), tx('2026-10-05', 'STUDENT LN REPAYMENT', 200),
+      tx('2026-10-06', 'CHASE CREDIT CRD AUTOPAY', 300), tx('2026-10-07', 'DISCOVER E-PAYMENT', 50)]),
+    imp('k', 'Card', 'credit', [tx('2026-10-08', 'AUTOPAY PAYMENT - THANK YOU', -300), tx('2026-10-09', 'NETFLIX AUTOPAY', 15)]) ] });
+  const t = get('all_txns'), type = (d) => t.find((x) => x.description === d).type;
+  assert.equal(type('T-MOBILE AUTO PAY'), 'expense');
+  assert.equal(type('GEICO AUTO PAYMENT'), 'expense');
+  assert.equal(type('STUDENT LN REPAYMENT'), 'expense');
+  assert.equal(type('CHASE CREDIT CRD AUTOPAY'), 'transfer');
+  assert.equal(type('DISCOVER E-PAYMENT'), 'transfer');
+  assert.equal(type('AUTOPAY PAYMENT - THANK YOU'), 'transfer');
+  assert.equal(type('NETFLIX AUTOPAY'), 'expense', 'a charge on the card is not a payment');
+});
+
+test('a card refund is not paired with an unrelated checking purchase or paycheck', () => {
+  const get = engine({ imports: [
+    imp('c', 'Checking', 'deposit', [tx('2026-10-10', 'HARDWARE STORE', 45), tx('2026-10-11', 'PAYROLL ACME', -1200)]),
+    imp('k', 'Card', 'credit', [tx('2026-10-12', 'REFUND HARDWARE STORE', -45), tx('2026-10-12', 'PAYMENT RECEIVED', -1200)]) ] });
+  const t = get('all_txns');
+  assert.ok(!t.some((x) => x.matched), 'nothing is matched');
+  assert.equal(t.find((x) => x.description === 'HARDWARE STORE').type, 'expense');
+  assert.equal(t.find((x) => x.description === 'PAYROLL ACME').type, 'income');
+  assert.equal(t.find((x) => x.description === 'REFUND HARDWARE STORE').type, 'expense', 'refund still reduces spending');
+});

@@ -10,19 +10,25 @@
 // Saved per dashboard: prefs "business" = { list: [{ name, sqft }], setAside, receiptMin }; prefs "mileage-YYYY" = trips.
 // quick edits in a row must build on each other, so these settings keep a local copy until the server's newer one arrives
 const PG = () => window.FDPage;
+// The local copy is kept per dashboard: switching between Personal and Shared doesn't reload the page, so a copy keyed
+// only by name would show (and then save) one dashboard's businesses in the other. A save that fails drops its copy.
 const PCACHE = {};
-const prefGetC = (key, def) => { const c = PCACHE[key], r = PG().prefRows(key).pop(); if (c && (!r || String(r.createdAt) < c.at)) return JSON.parse(JSON.stringify(c.v)); return PG().prefGet(key, def); };
-const prefSetC = (key, v) => { PCACHE[key] = { v: JSON.parse(JSON.stringify(v)), at: new Date(Date.now() - 2000).toISOString() }; return PG().prefSet(key, v); };
-const BIZ = () => { const b = prefGetC('business', null); return { setAside: 25, receiptMin: 75, ...(b && typeof b === 'object' ? b : {}), list: (b && Array.isArray(b.list) ? b.list : []).filter((x) => x && x.name) }; };
+const ckey = (key) => PG().book() + '|' + key;
+const prefGetC = (key, def) => { const c = PCACHE[ckey(key)], r = PG().prefRows(key).pop(); if (c && (!r || String(r.createdAt) < c.at)) return JSON.parse(JSON.stringify(c.v)); return PG().prefGet(key, def); };
+const prefSetC = (key, v) => { const k = ckey(key), entry = { v: JSON.parse(JSON.stringify(v)), at: new Date(Date.now() - 2000).toISOString() }; PCACHE[k] = entry;
+  return Promise.resolve(PG().prefSet(key, v)).then((ok) => { if (ok === false && PCACHE[k] === entry) delete PCACHE[k]; return ok; }); };
+const BIZ = () => { selForBook(); const b = prefGetC('business', null); return { setAside: 25, receiptMin: 75, ...(b && typeof b === 'object' ? b : {}), list: (b && Array.isArray(b.list) ? b.list : []).filter((x) => x && x.name) }; };
 const hasBiz = () => { try { return BIZ().list.length > 0; } catch { return false; } };
 const BIZ_IDS = ['biz-summary', 'biz-tx', 'biz-mark', 'biz-tax', 'biz-miles'];
-let BZSEL = { biz: '', year: new Date().getFullYear() };
+let BZSEL = { biz: '', year: new Date().getFullYear(), book: null };
+// The picked business and year belong to the dashboard they were picked in.
+function selForBook() { const bk = PG().book(); if (BZSEL.book !== bk) { BZSEL.biz = ''; BZSEL.year = new Date().getFullYear(); BZSEL.book = bk; } }
 const tripsFor = (y) => { const v = prefGetC('mileage-' + y, []); return Array.isArray(v) ? v : []; };
 const yearData = (y) => { const v = prefGetC('bizyear-' + y, {}); return { biz: {}, payments: [], priorTax: null, highIncome: false, ...(v && typeof v === 'object' ? v : {}) }; };
 const setYearData = (y, fn) => { const d = yearData(y); fn(d); return prefSetC('bizyear-' + y, d); };
 const acctMap = () => { const m = {}; BIZ().list.forEach((x) => (x.accounts || []).forEach((a) => { m[a] = x.name; })); return m; };
 const sells = (biz) => BIZ().list.some((x) => x.sells && (!biz || x.name === biz));
-const bizSum = (year = BZSEL.year, biz = BZSEL.biz) => { const B = BIZ(), Y = yearData(year), per = (n) => Y.biz[n] || {}, names = biz ? [biz] : B.list.map((x) => x.name);
+const bizSum = (year = (selForBook(), BZSEL.year), biz = BZSEL.biz) => { const B = BIZ(), Y = yearData(year), per = (n) => Y.biz[n] || {}, names = biz ? [biz] : B.list.map((x) => x.name);
   const methods = [...new Set(names.map((n) => per(n).carMethod || ''))];
   return window.FDBusiness(PG().rows('txns').filter((t) => t.book === PG().book()), { biz, year, receipts: PG().rcptKeys(), trips: tripsFor(year),
     homeSqft: biz ? Number((B.list.find((x) => x.name === biz) || {}).sqft) || 0 : B.list.reduce((s, x) => s + (Number(x.sqft) || 0), 0), setAside: B.setAside, receiptMin: B.receiptMin,

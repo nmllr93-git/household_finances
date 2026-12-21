@@ -23,3 +23,8 @@ services:
       # Optional market/economy keys can also go in /data/api-keys.json from the app's Settings.
     volumes:
       - ./data:/data # your database, backups and settings
+      # Keys for "Unlock automatically" and bank connections. Kept apart from ./data on purpose (a copy of the data
+      # can't unlock itself) and in a named volume so updating the image keeps them. Don't back this up with ./data.
+      - larenest-keys:/keys
+volumes:
+  larenest-keys:
