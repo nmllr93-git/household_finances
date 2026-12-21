@@ -19,7 +19,7 @@ window.FDI18n.add({
   'Counts as': 'Cuenta como', 'Receipt': 'Recibo', 'Transfer': 'Transferencia', 'Debt': 'Deuda', 'Bill': 'Factura', 'Recurring bill': 'Factura recurrente', 'Subscription': 'Suscripción',
   'Subscriptions': 'Suscripciones', 'Uncategorized': 'Sin categoría', 'Mortgage': 'Hipoteca', 'Loans': 'Préstamos',
   'Personal': 'Personal', 'Shared': 'Compartido', 'Debit': 'Débito', 'Credit': 'Crédito', 'View only': 'Solo ver', 'Payday': 'Día de pago', 'Paid off': 'Pagado',
-  'Couldn’t save. Try again.': 'No se pudo guardar. Inténtalo de nuevo.', 'Couldn’t delete. Try again.': 'No se pudo eliminar. Inténtalo de nuevo.',
+  'Couldn’t save. Try again.': 'No se pudo guardar. Inténtalo de nuevo.', 'This dashboard is view-only, so that change wasn’t saved.': 'Este panel es de solo lectura, así que ese cambio no se guardó.', 'That change wasn’t saved. Check the connection to your computer and try again.': 'Ese cambio no se guardó. Revisa la conexión con tu computadora e inténtalo de nuevo.', 'Changed {0}; {1} weren’t saved and are still selected. Try again.': 'Se cambiaron {0}; {1} no se guardaron y siguen seleccionadas. Inténtalo de nuevo.', 'Couldn’t delete. Try again.': 'No se pudo eliminar. Inténtalo de nuevo.',
   'Can’t reach the server.': 'No se puede conectar con el servidor.', 'Reset to default': 'Restablecer', 'What’s this?': '¿Qué es esto?', 'Send feedback': 'Enviar comentarios',
   'Monday': 'lunes', 'Tuesday': 'martes', 'Wednesday': 'miércoles', 'Thursday': 'jueves', 'Friday': 'viernes', 'Saturday': 'sábado', 'Sunday': 'domingo',
   // ---- date ranges ----
