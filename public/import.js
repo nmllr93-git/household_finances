@@ -613,7 +613,7 @@
   document.querySelectorAll('#fd-balance-form').forEach((form) => form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const fd = new FormData(form);
-    const acct = String(fd.get('account') || '').trim(), asOf = String(fd.get('asof') || '') || new Date().toISOString().slice(0, 10), b = String(fd.get('balance') || '').trim();
+    const acct = String(fd.get('account') || '').trim(), asOf = String(fd.get('asof') || '') || (typeof window !== 'undefined' && window.FDLocalISO ? window.FDLocalISO() : new Date().toISOString().slice(0, 10)), b = String(fd.get('balance') || '').trim();
     if (!acct || !/^\d{4}-\d{2}-\d{2}$/.test(asOf) || b === '' || !isFinite(Number(b))) { show(BAL, 'fd-bal-miss'); return; }
     const doc = { book: fd.get('book'), accountKind: String(fd.get('kind')).split(':')[0], accountType: String(fd.get('kind')).split(':')[1] || '', accountName: acct.slice(0, 60), owner: String(fd.get('owner') || '').trim().slice(0, 30),
       fileName: '', importedAt: new Date().toISOString(), rowCount: 0, balance: Number(b), balanceMonth: asOf.slice(0, 7), asOf, txns: [] };

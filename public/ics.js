@@ -12,21 +12,28 @@
   const DAY = 864e5;
   const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
   const cadOf = (x) => x.cadence || (Math.abs(num(x.yearly) - num(x.lastCharge) * 12) < 1 ? 'monthly' : 'yearly');
-  const step = (d, cad) => { if (cad === 'weekly' || cad === 'biweekly') d.setUTCDate(d.getUTCDate() + (cad === 'weekly' ? 7 : 14)); else d.setUTCMonth(d.getUTCMonth() + (cad === 'yearly' ? 12 : 1)); return d; };
+  // monthly and yearly steps keep the bill's own day, shortened in short months: Jan 31 → Feb 28 → Mar 31, never Mar 3
+  const step = (d, cad, day) => {
+    if (cad === 'weekly' || cad === 'biweekly') { d.setUTCDate(d.getUTCDate() + (cad === 'weekly' ? 7 : 14)); return d; }
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + (cad === 'yearly' ? 12 : 1), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    d.setUTCFullYear(y, m, Math.min(day || d.getUTCDate(), last)); return d;
+  };
+  const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const iso = (d) => d.toISOString().slice(0, 10);
   const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
 
   // subs: rows of the subs calc for one dashboard; confirmed: scheduleOccurrences() output (calcs.js) for the same window
   function occurrences(i) {
-    const today = new Date(i.today ? String(i.today).slice(0, 10) + 'T00:00:00Z' : Date.now()); today.setUTCHours(0, 0, 0, 0);
+    const today = new Date((i.today ? String(i.today).slice(0, 10) : localISO()) + 'T00:00:00Z');
     const days = Math.max(1, Math.min(400, num(i.days) || 365)), end = today.getTime() + days * DAY, out = [];
     const conf = (i.confirmed || []).filter((c) => c && /^\d{4}-\d{2}-\d{2}$/.test(c.date || ''));
     const replaced = new Set(conf.map((c) => String(c.replaces || '').trim().toLowerCase()).filter(Boolean));
     for (const x of i.subs || []) {
       if (!(num(x.lastCharge) > 0) || !x.lastDate || replaced.has(String(x.vendor || '').trim().toLowerCase())) continue;
       const cad = cadOf(x), d = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(d)) continue;
-      let g = 0; do step(d, cad); while (d < today && ++g < 600);
-      for (let k = 0; k < 60 && d.getTime() <= end; k++) { out.push({ uid: 'bill-' + slug(x.vendor) + '-' + iso(d), date: iso(d), name: String(x.vendor || '').slice(0, 60), amount: Math.round(num(x.lastCharge) * 100) / 100, kind: 'bill', confirmed: false, cadence: cad }); step(d, cad); }
+      const day = d.getUTCDate();
+      let g = 0; do step(d, cad, day); while (d < today && ++g < 600);
+      for (let k = 0; k < 60 && d.getTime() <= end; k++) { out.push({ uid: 'bill-' + slug(x.vendor) + '-' + iso(d), date: iso(d), name: String(x.vendor || '').slice(0, 60), amount: Math.round(num(x.lastCharge) * 100) / 100, kind: 'bill', confirmed: false, cadence: cad }); step(d, cad, day); }
     }
     for (const c of conf) {
       const t = Date.parse(c.date + 'T00:00:00Z'); if (t < today.getTime() || t > end) continue;

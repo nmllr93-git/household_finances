@@ -22,7 +22,10 @@
   const period = () => rows('period');
   const lastMonth = () => { const p = period(); return p[p.length - 1]; };
   const longName = (m) => new Date(m + '-01T00:00:00Z').toLocaleString(LOC, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const isCurrent = (m) => new Date().toISOString().slice(0, 7) === m;
+  // today's date where the person is; toISOString() is the UTC date, which in a US evening is already tomorrow
+  const localISO = (d = new Date()) => (window.FDLocalISO ? window.FDLocalISO(d) : d.toLocaleDateString('en-CA'));
+  const todayUTC = () => new Date(localISO() + 'T00:00:00Z'); // today's local date as a UTC-midnight Date, like the dates parsed from YYYY-MM-DD
+  const isCurrent = (m) => localISO().slice(0, 7) === m;
   const span = (text, src, field, key, cls) => {
     const s = document.createElement('span');
     s.textContent = text;
@@ -495,11 +498,11 @@
   // ---- tiles ----
   // The five original cards are kept as they are (rings, toggles); the rest are compact number tiles.
   const CARD = { flow: ['kpi-flow', 'Cash flow'], budget: ['kpi-budget', 'Budget'], where: ['kpi-subs', 'Where the income went'], assets: ['kpi-assets', 'Cash & investments'], debt: ['kpi-debt', 'Mortgage & loans'] };
-  const nowM = () => new Date().toISOString().slice(0, 7);
+  const nowM = () => localISO().slice(0, 7);
   const bal1 = (k) => (latestTotal([k])[0] || null);
   const expM = (m) => rows('txns').filter((t) => t.book === book() && t.type === 'expense' && t.month === m);
   const sumA = (l) => l.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-  const prevMonths = (n) => { const out = []; const d = new Date(); d.setUTCDate(15); for (let i = 1; i <= n; i++) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 15)); out.push(x.toISOString().slice(0, 7)); } return out; };
+  const prevMonths = (n) => { const out = []; const d = todayUTC(); d.setUTCDate(15); for (let i = 1; i <= n; i++) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 15)); out.push(x.toISOString().slice(0, 7)); } return out; };
   let FCSUM = null; // filled in by the cash forecast each time it draws
   const T = (title, go, fn) => ({ title, go, fn });
   // balance tiles: this dashboard's accounts plus accounts shared into it (each share's checkboxes decide what counts here)
@@ -785,7 +788,7 @@
   const CR_SHOW = { bars: 'Bars', line: 'Line over time', table: 'Table', number: 'Single number' };
   const crList = () => { const l = prefGet('customs', []); return Array.isArray(l) ? l.filter((x) => x && x.id) : []; };
   const crSave = (l) => prefSet('customs', l.slice(0, 40));
-  const crMonths = (w) => { if (w === 'range' || !w) return period().map((m) => m.month); const now = new Date(), y = now.getUTCFullYear(), m = now.getUTCMonth();
+  const crMonths = (w) => { if (w === 'range' || !w) return period().map((m) => m.month); const now = todayUTC(), y = now.getUTCFullYear(), m = now.getUTCMonth();
     const back = (n) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - (n - 1 - i), 15)).toISOString().slice(0, 7));
     return w === 'month' ? back(1) : w === '3m' ? back(3) : w === '12m' ? back(12) : back(m + 1); };
   const crFmt = (spec) => (v) => (spec.measure === 'count' ? Math.round(v).toLocaleString('en-US') : money0(v));
@@ -1127,7 +1130,7 @@
   });
   // review / cancel reminders for subscriptions and bills (saved per dashboard; phones also get a notification that morning)
   const SUB_WHY = { cancel: 'Reminder: cancel {0}', call: 'Reminder: call {0} about the price', review: 'Reminder: review {0}' };
-  const todayISO = () => new Date().toLocaleDateString('en-CA');
+  const todayISO = () => localISO();
   const subRem = () => prefGetC('subRemind', []);
   const subRemindersDue = () => { const lim = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-CA'); return subRem().filter((r) => r.date && r.date <= lim); };
   const remEditor = (vendor, host) => {
@@ -1169,7 +1172,7 @@
           acts.append(notRecBtn(x.vendor));
           if (!conf) { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
             mb.addEventListener('click', async (e) => { e.stopPropagation(); mb.disabled = true; const nd = nextDue(x);
-              const item = { id: Date.now().toString(36), kind: 'bill', label: String(x.vendor).slice(0, 40), amount: Math.round(x.lastCharge * 100) / 100, every: cadOf(x), start: (nd ? nd.date : new Date()).toISOString().slice(0, 10), replaces: String(x.vendor).slice(0, 60), overrides: {} };
+              const item = { id: Date.now().toString(36), kind: 'bill', label: String(x.vendor).slice(0, 40), amount: Math.round(x.lastCharge * 100) / 100, every: cadOf(x), start: (nd ? nd.date : todayUTC()).toISOString().slice(0, 10), replaces: String(x.vendor).slice(0, 60), overrides: {} };
               try { SUBACT.delete(x.vendor); await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; alert('Not saved: ' + err.message); } });
             acts.append(mb); }
           const ic = document.createElement('span'); ic.className = 'fd-subicons'; ic.append(bt, more); vc.append(' ', ic, acts); }
@@ -2142,7 +2145,7 @@
     let b = B, i = 0; for (let m = 0; m < n && b > 0.005; m++) { const it = b * r; i += it; b = b + it - P; }
     return { n, interest: i };
   };
-  const addM = (n) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); return d.toLocaleString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+  const addM = (n) => { const d = todayUTC(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); return d.toLocaleString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
   const dur = (n) => `${Math.floor(n / 12) ? Math.floor(n / 12) + ' yr ' : ''}${n % 12 ? (n % 12) + ' mo' : ''}`.trim();
   const payoffText = (B, a) => {
     const pi = Number(a.payment) - (Number(a.escrow) || 0);
@@ -2411,7 +2414,7 @@
     const esc = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const lines = [['Date', 'Vendor', 'Description', 'Category', 'Counts as', 'Amount', 'Account', 'Tags'].join(',')]
       .concat(txMatches().map((t) => [t.date || t.month, t.vendor, t.description, t.category, TYPE[t.type] || t.type, Number(t.amount).toFixed(2), t.source, (t.tags || []).join('; ')].map(esc).join(',')));
-    saveFile(`transactions-${String(book()).toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\r\n'), 'text/csv');
+    saveFile(`transactions-${String(book()).toLowerCase()}-${localISO()}.csv`, lines.join('\r\n'), 'text/csv');
   }));
   // download a file (or, in phone-only mode, open the phone's share sheet)
   const saveFile = (name, text, mime) => { if (window.FD_LOCAL && window.FDLocal) return window.FDLocal.saveText(name, text, mime, 'Save or send').catch((e) => alert(e.message));
@@ -2448,14 +2451,20 @@
   const cadOf = (x) => x.cadence || (Math.abs(x.yearly - x.lastCharge * 12) < 1 ? 'monthly' : 'yearly');
   const CAD_LABEL = { weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly', yearly: 'Yearly' };
   const PER_YEAR = { weekly: 52, biweekly: 26, monthly: 12, yearly: 1 };
-  const stepDue = (d, cad) => { if (cad === 'weekly' || cad === 'biweekly') d.setUTCDate(d.getUTCDate() + (cad === 'weekly' ? 7 : 14)); else d.setUTCMonth(d.getUTCMonth() + (cad === 'yearly' ? 12 : 1)); return d; };
+  // monthly and yearly steps keep the bill's own day (day), shortened in short months: Jan 31 → Feb 28 → Mar 31, never Mar 3
+  const stepDue = (d, cad, day) => {
+    if (cad === 'weekly' || cad === 'biweekly') { d.setUTCDate(d.getUTCDate() + (cad === 'weekly' ? 7 : 14)); return d; }
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + (cad === 'yearly' ? 12 : 1), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    d.setUTCFullYear(y, m, Math.min(day || d.getUTCDate(), last)); return d;
+  };
   const nextDue = (x) => {
     if (!x.lastDate) return null;
     const cadence = cadOf(x), monthly = cadence !== 'yearly';
-    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+    const today = todayUTC();
     const n = new Date(String(x.lastDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(n)) return null;
-    let guard = 0; do { stepDue(n, cadence); } while (n < today && ++guard < 400);
-    return { date: n, monthly, cadence };
+    const day = n.getUTCDate();
+    let guard = 0; do { stepDue(n, cadence, day); } while (n < today && ++guard < 400);
+    return { date: n, monthly, cadence, day };
   };
   const upcoming = () => { const end = Date.now() + 30 * 864e5; return rows('subs').filter((x) => x.book === book()).map((x) => ({ x, due: nextDue(x) })).filter((o) => o.due && o.due.date.getTime() <= end).sort((a, b) => a.due.date - b.due.date); };
   // Android home-screen widget: hand the app a short summary of the open dashboard (kept on the phone only)
@@ -2505,7 +2514,7 @@
   let CALF = null, CALOPEN = false;
   const calAmounts = () => { try { return localStorage.getItem('fd-cal-amounts') !== '0'; } catch { return true; } };
   const calRemind = () => { try { return localStorage.getItem('fd-cal-remind') === '1'; } catch { return false; } };
-  const calItems = () => { const today = new Date().toISOString().slice(0, 10);
+  const calItems = () => { const today = localISO();
     const conf = window.FDSchedule ? window.FDSchedule(schedList(), today, 365) : [];
     return window.FDIcs.occurrences({ subs: rows('subs').filter((x) => x.book === book()), confirmed: conf, today, days: 365 }); };
   const calUrl = async (tok) => { let base = location.origin;
@@ -3386,7 +3395,7 @@
     n.textContent = QSRC.length ? `Prices from ${QSRC.join(', ')} (refreshed hourly, delayed). ` : QLIVE ? 'Couldn’t get live prices right now, so entered prices are used. ' : 'Live prices are available on the self-hosted app; here, enter a price on each holding. ';
     const sync = rbtn('Update account balances from holdings', async () => {
       const by = {}; hs.forEach((h, i) => { if (h.account && cs[i].value != null) by[h.account] = (by[h.account] || 0) + cs[i].value; });
-      const today = new Date().toLocaleDateString('en-CA'), names = Object.keys(by);
+      const today = localISO(), names = Object.keys(by);
       if (!names.length) { n.textContent = 'Link holdings to an account (and make sure each has a price) to update balances.'; return; }
       try { const d = await db(); for (const a of names) { const ac = acctList().find((x) => keyA(x.name) === keyA(a)); await d.collection('data/household/imports').add({ book: book(), accountKind: 'investment', accountType: ac?.type || '', accountName: a, owner: ac?.owner || '', fileName: '', importedAt: new Date().toISOString(), rowCount: 0, balance: Math.round(by[a] * 100) / 100, balanceMonth: today.slice(0, 7), asOf: today, txns: [] }); }
         n.textContent = `Recorded today’s balance for ${names.join(', ')}.`; } catch { n.textContent = 'Couldn’t record balances. Try again.'; }
@@ -3397,7 +3406,7 @@
   });
   dash.draw('holdEditor', (el) => {
     el.replaceChildren();
-    if (!he) { el.append(rbtn('+ Add holding', () => { he = { id: null, symbol: '', name: '', kind: 'stock', account: '', sector: '', manualPrice: '', lots: [{ date: new Date().toISOString().slice(0, 10), qty: '', price: '' }], sales: [] }; dash.draw('holdEditor'); }, false)); return; }
+    if (!he) { el.append(rbtn('+ Add holding', () => { he = { id: null, symbol: '', name: '', kind: 'stock', account: '', sector: '', manualPrice: '', lots: [{ date: localISO(), qty: '', price: '' }], sales: [] }; dash.draw('holdEditor'); }, false)); return; }
     const box = document.createElement('div'); box.className = 'fd-rb'; box.append(rhead(he.id ? `Edit ${he.symbol}` : 'New holding'));
     const row = (label, node) => { const r = document.createElement('div'); r.className = 'fd-rb-row'; const l = document.createElement('span'); l.className = 'fd-rb-lbl'; l.textContent = label; r.append(l, node); box.append(r); };
     row('Symbol', rin(he.symbol, 'e.g. VTI, AAPL', (v) => { he.symbol = v.toUpperCase(); }));
@@ -3415,14 +3424,14 @@
         const pr = rin(l.price, '$ per share', (v) => { l.price = v; }); pr.type = 'number'; pr.step = '0.0001'; pr.min = '0';
         r.append(d, qn, pr, rbtn('×', () => { he[key].splice(i, 1); dash.draw('holdEditor'); })); box.append(r);
       });
-      box.append(rbtn(addLabel, () => { he[key].push({ date: new Date().toISOString().slice(0, 10), qty: '', price: '' }); dash.draw('holdEditor'); }));
+      box.append(rbtn(addLabel, () => { he[key].push({ date: localISO(), qty: '', price: '' }); dash.draw('holdEditor'); }));
     };
     lotList('Purchases (date · shares · price)', 'lots', '+ Buy more'); lotList('Sales (date · shares · price)', 'sales', '+ Sell shares');
     box.append(rhead('Dividends received (date · amount) — optional'));
     he.divs = he.divs || [];
     he.divs.forEach((l, i) => { const r = document.createElement('div'); r.className = 'fd-rb-row fd-lot'; const d = rin(l.date, '', (v) => { l.date = v; }); d.type = 'date'; const am = rin(l.amount, '$ received', (v) => { l.amount = v; }); am.type = 'number'; am.step = '0.01'; am.min = '0'; r.append(d, am, rbtn('×', () => { he.divs.splice(i, 1); dash.draw('holdEditor'); })); box.append(r); });
     const dn = document.createElement('p'); dn.className = 'fd-note'; dn.textContent = QLIVE ? 'Leave empty to estimate dividends from FMP’s dividend history and your share count on each ex-dividend date.' : 'Enter dividends here to track dividend income.'; box.append(dn);
-    box.append(rbtn('+ Add dividend', () => { he.divs.push({ date: new Date().toLocaleDateString('en-CA'), amount: '' }); dash.draw('holdEditor'); }));
+    box.append(rbtn('+ Add dividend', () => { he.divs.push({ date: localISO(), amount: '' }); dash.draw('holdEditor'); }));
     const msg = document.createElement('p'); msg.className = 'fd-note fd-bad';
     const save = rbtn('Save holding', async () => {
       const sym = String(he.symbol || '').trim().toUpperCase(); const lots = he.lots.filter((l) => Number(l.qty) > 0);
@@ -3430,7 +3439,7 @@
       const bought = lots.reduce((t, l) => t + Number(l.qty), 0), sold = he.sales.reduce((t, l) => t + (Number(l.qty) || 0), 0);
       if (sold > bought + 1e-9) { msg.textContent = 'You can’t sell more shares than you bought.'; return; }
       save.disabled = true;
-      try { const d = await db(); const doc = { book: book(), symbol: sym, name: he.name, kind: he.kind, account: he.account, sector: he.sector || QUOTES[sym]?.sector || '', manualPrice: Number(he.manualPrice) || 0, manualAsOf: Number(he.manualPrice) > 0 ? new Date().toLocaleDateString('en-CA') : '',
+      try { const d = await db(); const doc = { book: book(), symbol: sym, name: he.name, kind: he.kind, account: he.account, sector: he.sector || QUOTES[sym]?.sector || '', manualPrice: Number(he.manualPrice) || 0, manualAsOf: Number(he.manualPrice) > 0 ? localISO() : '',
           lots: lots.map((l) => ({ date: l.date, qty: Number(l.qty), price: Number(l.price) || 0 })), sales: he.sales.filter((l) => Number(l.qty) > 0).map((l) => ({ date: l.date, qty: Number(l.qty), price: Number(l.price) || 0 })), divs: (he.divs || []).filter((x) => Number(x.amount) > 0).map((x) => ({ date: x.date, amount: Number(x.amount) })) };
         await d.collection('data/household/holdings').add(doc); if (he.id) await d.doc('data/household/holdings/' + he.id).delete(); he = null; qWant = ''; dash.draw('holdEditor');
       } catch { save.disabled = false; msg.textContent = 'Couldn’t save. Try again.'; }
@@ -3546,7 +3555,7 @@
     return Object.entries(by).filter(([, l]) => l.length >= 2).map(([vendor, l]) => { l.sort((a, b) => a.date.localeCompare(b.date));
       const gaps = l.slice(1).map((t, i) => (Date.parse(t.date) - Date.parse(l[i].date)) / 864e5).sort((a, b) => a - b), gap = gaps[Math.floor(gaps.length / 2)];
       // the amount per payment comes from the source's real monthly total (last 3 full months), so odd dates in imported history can't inflate it
-      const every = Math.max(7, Math.round(gap)), start = new Date(); start.setUTCDate(1); start.setUTCMonth(start.getUTCMonth() - 3); const from = start.toISOString().slice(0, 10), to = new Date(new Date().setUTCDate(1)).toISOString().slice(0, 10);
+      const every = Math.max(7, Math.round(gap)), start = todayUTC(); start.setUTCDate(1); start.setUTCMonth(start.getUTCMonth() - 3); const from = start.toISOString().slice(0, 10), to = new Date(todayUTC().setUTCDate(1)).toISOString().slice(0, 10);
       const monthly = l.filter((t) => t.date >= from && t.date < to).reduce((s, t) => s + t.amount, 0) / 3;
       return { vendor, amount: (monthly * every) / 30.44, monthly, every, last: l[l.length - 1].date }; }).filter((x) => x.every <= 45 && x.monthly > 0);
   };
@@ -3555,8 +3564,8 @@
     el.replaceChildren(); if (st('subs', 'monthly', 'balance_totals', 'txns') !== 'ok') return;
     const cash = latestTotal(['deposit'])[0];
     if (!cash) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Record your checking and savings balances to see the forecast.'; el.append(p); return; }
-    const today = new Date(); today.setUTCHours(0, 0, 0, 0); const DAYS = FC_LEN.includes(Number(prefGet('fcDays', 90))) ? Number(prefGet('fcDays', 90)) : 90, ev = [], LONG = DAYS > 120;
-    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 1200 && d - today < DAYS * 864e5; g++) { ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: -x.lastCharge }); stepDue(d, n.cadence); } });
+    const today = todayUTC(); const DAYS = FC_LEN.includes(Number(prefGet('fcDays', 90))) ? Number(prefGet('fcDays', 90)) : 90, ev = [], LONG = DAYS > 120;
+    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 1200 && d - today < DAYS * 864e5; g++) { ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: -x.lastCharge }); stepDue(d, n.cadence, n.day); } });
     const inc = recurringIncome(); inc.forEach((x) => { let d = Date.parse(x.last + 'T00:00:00Z'); while ((d += x.every * 864e5) - today < DAYS * 864e5) if (d >= today) ev.push({ day: Math.round((d - today) / 864e5), label: x.vendor, amt: x.amount }); });
     // confirmed bills and paydays (Planning → scheduled items) take the place of the estimates they stand for
     const SCH = schedList(), conf = window.FDSchedule ? window.FDSchedule(SCH, today.toISOString().slice(0, 10), DAYS) : [];
@@ -3614,7 +3623,7 @@
     if (!L.length && !schEd) { const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = 'Know an exact amount or date (rent, a paycheck, a bill that just arrived)? Add it here and the forecast uses it instead of its estimate.'; box.append(n); }
     for (const x of L) { const r = document.createElement('div'); r.className = 'fd-alloc'; const a = document.createElement('span'); a.textContent = `${x.kind === 'pay' ? 'Payday' : 'Bill'} · ${x.label} · ${EV[x.every] || x.every} from ${x.start}${x.replaces ? ` · replaces the “${x.replaces}” estimate` : ''}`;
       const b = document.createElement('span'); b.append((x.kind === 'pay' ? '+' : '−') + money2(Number(x.amount)) + ' ', rbtn('Edit', () => { schEd = { ...x }; dash.draw('forecast90'); }), rbtn('Remove', async () => { await schedSave(schedList().filter((y) => y.id !== x.id)); })); r.append(a, b); box.append(r); }
-    if (!schEd) { box.append(rbtn('Add a confirmed bill or payday', () => { schEd = { kind: 'bill', label: '', amount: '', every: 'monthly', start: new Date().toLocaleDateString('en-CA'), replaces: '' }; dash.draw('forecast90'); }, false)); el.append(box); return; }
+    if (!schEd) { box.append(rbtn('Add a confirmed bill or payday', () => { schEd = { kind: 'bill', label: '', amount: '', every: 'monthly', start: localISO(), replaces: '' }; dash.draw('forecast90'); }, false)); el.append(box); return; }
     const f = document.createElement('div'); f.className = 'fd-rb-row'; const E = schEd;
     const kd = document.createElement('select'); kd.className = 'dash-select'; kd.append(new Option('Bill', 'bill'), new Option('Payday', 'pay')); kd.value = E.kind; kd.addEventListener('change', () => { E.kind = kd.value; dash.draw('forecast90'); });
     const nm = rin(E.label, 'Name, e.g. Rent', (v) => { E.label = v; }); const am = rin(E.amount, 'Amount', (v) => { E.amount = v; }); am.inputMode = 'decimal'; am.style.maxWidth = '8em';
@@ -3640,7 +3649,7 @@
     const w = document.createElement('div'); w.className = 'fd-rb'; w.append(rhead('Import positions'));
     const note = document.createElement('p'); note.className = 'fd-note'; note.textContent = 'On your brokerage website, open Positions (or Holdings) and download/export it as CSV. Fidelity, Vanguard, Schwab, E*TRADE and most others work. Each position becomes a holding with one lot at your average cost.'; w.append(note);
     const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.csv,text/csv';
-    fi.addEventListener('change', async () => { const f = fi.files[0]; if (!f) return; const r = window.FDImport.parsePositions(await f.text()); posImp = { step: 'review', ...r, file: f.name, pick: r.rows.map(() => true), acct: '', replace: true, date: new Date().toLocaleDateString('en-CA') }; dash.draw('posImport'); });
+    fi.addEventListener('change', async () => { const f = fi.files[0]; if (!f) return; const r = window.FDImport.parsePositions(await f.text()); posImp = { step: 'review', ...r, file: f.name, pick: r.rows.map(() => true), acct: '', replace: true, date: localISO() }; dash.draw('posImport'); });
     w.append(fi);
     if (posImp.step === 'review') {
       if (posImp.error) { const e = document.createElement('p'); e.className = 'fd-note fd-bad'; e.textContent = posImp.error; w.append(e); }
@@ -4205,7 +4214,7 @@
   const emptyIn = (what) => (hasAnyData() ? `No ${what} in the dates you picked. Try a wider date range at the top of the page.` : 'Nothing here yet. Import a bank or credit card statement (Import tab) and this fills in on its own.');
   const phMsg = (t, cls) => { const p = document.createElement('p'); p.className = 'fd-note' + (cls ? ' ' + cls : ''); p.textContent = t; return p; };
   const billsAhead = (days) => { const end = Date.now() + days * 864e5, out = [];
-    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 6 && d.getTime() <= end; g++) { out.push({ name: x.vendor, amount: money0(x.lastCharge), due: new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString() }); stepDue(d, n.cadence); } });
+    rows('subs').filter((x) => x.book === book()).forEach((x) => { const n = nextDue(x); if (!n) return; const d = new Date(n.date); for (let g = 0; g < 6 && d.getTime() <= end; g++) { out.push({ name: x.vendor, amount: money0(x.lastCharge), due: new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString() }); stepDue(d, n.cadence, n.day); } });
     subRem().forEach((r) => { if (!r.date) return; const [y, m, d] = r.date.split('-').map(Number); out.push({ name: r.vendor, title: TR(SUB_WHY[r.why] || SUB_WHY.review).replace('{0}', r.vendor), body: r.note || TR('Set in Larenest → Subscriptions'), due: new Date(y, m - 1, d).toISOString(), remind: true }); });
     return out; };
   // keep each dashboard's upcoming bills on the phone, then schedule reminders for all of them together
@@ -4662,7 +4671,7 @@
     const tot = trips.filter((x) => !BZSEL.biz || x.biz === BZSEL.biz), mi = tot.reduce((s, x) => s + (Number(x.miles) || 0), 0), ded = tot.reduce((s, x) => s + (Number(x.miles) || 0) * window.FDMileRate(x.date), 0);
     el.append(phMsg(`${y}: ${Math.round(mi).toLocaleString('en-US')} business miles · ${money2(ded)} at the IRS standard rate (${y >= 2026 ? '72.5¢ a mile through June 2026, 76¢ from July' : (window.FDMileRate(y + '-06-01') * 100).toFixed(1) + '¢ a mile'}). Log the date, miles and purpose of each trip as you go.`));
     const f = document.createElement('div'); f.className = 'fd-row fd-milesform';
-    const di = document.createElement('input'); di.type = 'date'; di.className = 'fd-in'; di.value = new Date().toISOString().slice(0, 10); di.setAttribute('aria-label', 'Date');
+    const di = document.createElement('input'); di.type = 'date'; di.className = 'fd-in'; di.value = localISO(); di.setAttribute('aria-label', 'Date');
     const mi2 = document.createElement('input'); mi2.type = 'number'; mi2.step = '0.1'; mi2.min = '0'; mi2.className = 'fd-in'; mi2.placeholder = 'Miles'; mi2.style.maxWidth = '7em';
     const pu = document.createElement('input'); pu.className = 'fd-in'; pu.placeholder = 'Purpose (e.g. client shoot, supply run)';
     const bs = document.createElement('select'); bs.className = 'dash-select'; L.forEach((x) => bs.append(new Option(x.name, x.name))); if (BZSEL.biz) bs.value = BZSEL.biz;
@@ -4687,10 +4696,10 @@
   });
 
   // Quarterly estimated taxes
-  const bizNextDue = () => { const today = new Date().toISOString().slice(0, 10), Y = new Date().getFullYear(); const all = [Y - 1, Y].flatMap((y) => bizSum(y, '').quarters.map((q) => ({ ...q, year: y }))).filter((q) => q.due >= today).sort((a, b) => a.due.localeCompare(b.due)); return all[0] || null; };
+  const bizNextDue = () => { const today = localISO(), Y = new Date().getFullYear(); const all = [Y - 1, Y].flatMap((y) => bizSum(y, '').quarters.map((q) => ({ ...q, year: y }))).filter((q) => q.due >= today).sort((a, b) => a.due.localeCompare(b.due)); return all[0] || null; };
   dash.draw('bizTax', (el) => {
     el.replaceChildren(); if (!hasBiz() || st('txns') !== 'ok') return;
-    const r = bizSum(BZSEL.year, ''), today = new Date().toISOString().slice(0, 10), B = BIZ();
+    const r = bizSum(BZSEL.year, ''), today = localISO(), B = BIZ();
     el.append(phMsg(`Self-employed people usually pay tax four times a year (IRS Form 1040-ES). This sets aside ${B.setAside}% of each period’s profit, after the home office share, as a rough guide; change the % in ⚙ Settings → Business. Your real amount depends on your whole tax situation.`));
     const Y = yearData(BZSEL.year), extra = r.paid > 0 || r.safeHarbor != null;
     const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Payment', 'Covers', 'Due', 'Profit', extra ? 'Needed' : 'Set aside', ...(extra ? ['Paid', 'Still to pay'] : [])].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i > 2) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
@@ -4705,7 +4714,7 @@
       d.append(row, phMsg(r.safeHarbor != null ? `Safe harbor: paying ${money2(r.safeHarbor)} in total (${Y.highIncome ? '110' : '100'}% of last year’s tax), on time in four parts, generally avoids an underpayment penalty even if you owe more in April. Each quarter asks for the smaller of that share and the set-aside amount.` : 'With last year’s total tax, each quarter can show the “safe harbor” amount: paying 100% of last year’s tax (110% at higher incomes) on time generally avoids an underpayment penalty.', 'fd-zero'));
       const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = `Payments made for ${BZSEL.year}`; d.append(h);
       (Y.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((x) => { const pr = document.createElement('div'); pr.className = 'fd-rb-row'; pr.append(`${x.date} · ${money2(x.amount)}`, rbtn('×', () => setYearData(BZSEL.year, (y) => { y.payments = (y.payments || []).filter((z) => z.id !== x.id); }))); d.append(pr); });
-      const pd = document.createElement('input'); pd.type = 'date'; pd.className = 'fd-in'; pd.value = new Date().toISOString().slice(0, 10); let amt = null; const pa = bzNum('', 'Amount', (v) => { amt = v; });
+      const pd = document.createElement('input'); pd.type = 'date'; pd.className = 'fd-in'; pd.value = localISO(); let amt = null; const pa = bzNum('', 'Amount', (v) => { amt = v; });
       const pr = document.createElement('div'); pr.className = 'fd-row'; pr.append(pd, pa, rbtn('Record payment', () => { amt = Number(pa.value) || amt; if (!(amt > 0) || !pd.value) return; setYearData(BZSEL.year, (y) => { y.payments = [...(y.payments || []), { id: Math.random().toString(36).slice(2, 10), date: pd.value, amount: Math.round(amt * 100) / 100 }]; }); }, false));
       d.append(pr, phMsg(`Record the federal estimated payments you’ve made for ${BZSEL.year} (including the one in January ${BZSEL.year + 1}). They count toward the quarters in order.`, 'fd-zero')); }));
     el.append(phMsg('Pay at irs.gov/payments (Direct Pay or EFTPS); many states have their own estimated payments too. You’ll see a reminder under Needs attention two weeks before each due date.', 'fd-zero'));
@@ -4944,7 +4953,7 @@
       const dl = rbtn('Download backup', async () => {
         if (!bpw.value) { const a = document.createElement('a'); a.href = FDStore.url(`/api/books/${encodeURIComponent(myBookId())}/export`); a.setAttribute('download', ''); document.body.append(a); a.click(); a.remove(); return; }
         try { const j = await FDStore.json('GET', `/api/books/${encodeURIComponent(myBookId())}/export`); const t = await window.FDBackupCrypt.encrypt(JSON.stringify(j), bpw.value);
-          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = `${myBookId()}-${new Date().toISOString().slice(0, 10)}-encrypted.json`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = `${myBookId()}-${localISO()}-encrypted.json`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
           rmsg.className = 'fd-note fd-good'; rmsg.textContent = TR('Saved a password-protected backup. Keep the password somewhere safe: without it the file can’t be opened.'); }
         catch (e) { rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'Backup failed: ' + e.message; } }, false);
       const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.style.maxWidth = '260px';
@@ -5081,7 +5090,7 @@
     const selP = (v) => { const s2 = document.createElement('select'); s2.className = 'dash-select'; people.forEach((p) => s2.append(new Option(p.name, p.name))); if (v) s2.value = v; return s2; };
     const t0 = bal.transfers[0], fr = selP(t0 && t0.from), tt = selP(t0 ? t0.to : people[1] && people[1].name);
     const am = document.createElement('input'); am.type = 'number'; am.step = '0.01'; am.min = '0'; am.placeholder = t0 ? t0.amount.toFixed(2) : 'amount'; am.style.maxWidth = '8em';
-    const dt = document.createElement('input'); dt.type = 'date'; dt.value = new Date().toLocaleDateString('en-CA');
+    const dt = document.createElement('input'); dt.type = 'date'; dt.value = localISO();
     const pm = document.createElement('span'); pm.className = 'fd-zero';
     const paidL = document.createElement('span'); paidL.textContent = 'paid';
     pr.append(fr, paidL, tt, am, dt, rbtn('Record payment', async () => {
@@ -5135,7 +5144,7 @@
         asEd.odo = Array.isArray(asEd.odo) ? asEd.odo.slice() : [];
         const od = document.createElement('div'); od.className = 'fd-rb-row';
         const mi = rin('', 'miles on the odometer', () => {}); mi.inputMode = 'numeric'; mi.style.maxWidth = '11em';
-        const md2 = rin(new Date().toLocaleDateString('en-CA'), '', () => {}); md2.type = 'date';
+        const md2 = rin(localISO(), '', () => {}); md2.type = 'date';
         const add = rbtn('Add reading', () => { const n = Number(String(mi.value).replace(/[^0-9]/g, '')); if (!(n > 0)) return; asEd.odo = asEd.odo.filter((r) => r.d !== md2.value).concat([{ d: md2.value, mi: n }]).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-24); dash.draw('assetView'); }, false);
         od.append(mi, md2, add); row('Odometer', od);
         const now = V.milesAt(asEd), pc = V.pace(asEd), info = document.createElement('p'); info.className = 'fd-note';
@@ -5163,7 +5172,7 @@
         if (!String(asEd.name || '').trim()) { msg.textContent = 'Enter a name.'; return; }
         if (!(num$ > 0)) { msg.textContent = 'Enter a value (numbers only, e.g. 350000).'; return; }
         asEd.value = num$;
-        const a = { type: asEd.type, name: String(asEd.name).trim().slice(0, 60), value: Number(asEd.value), asOf: asEd.asOf || new Date().toLocaleDateString('en-CA'), depr: Number(asEd.depr) || 0, vin: (asEd.vin || '').slice(0, 17), loan: asEd.loan || '', shareTo: asEd.shareTo || [] };
+        const a = { type: asEd.type, name: String(asEd.name).trim().slice(0, 60), value: Number(asEd.value), asOf: asEd.asOf || localISO(), depr: Number(asEd.depr) || 0, vin: (asEd.vin || '').slice(0, 17), loan: asEd.loan || '', shareTo: asEd.shareTo || [] };
         if (asEd.type === 'vehicle') Object.assign(a, { year: Number(asEd.year) || (window.FDVehicle ? FDVehicle.yearOf(asEd) : 0) || 0, mode: asEd.mode || 'typical', odo: (asEd.odo || []).slice(-24), mpm: Number(String(asEd.mpm || '').replace(/[^0-9]/g, '')) || 0 });
         const next = list.slice(); if (asEd.i == null) next.push(a); else next[asEd.i] = a; await saveAll(next); dash.draw('assetView');
       }, false);
@@ -5172,7 +5181,7 @@
       box.append(bar, msg);
       el.append(box); return;
     }
-    el.append(rbtn('+ Add home, vehicle or other asset', () => { asEd = { i: null, type: 'home', name: '', value: '', asOf: new Date().toLocaleDateString('en-CA'), depr: 0, _autoDepr: true, vin: '', loan: '' }; dash.draw('assetView'); }, false));
+    el.append(rbtn('+ Add home, vehicle or other asset', () => { asEd = { i: null, type: 'home', name: '', value: '', asOf: localISO(), depr: 0, _autoDepr: true, vin: '', loan: '' }; dash.draw('assetView'); }, false));
     const shA = (() => { try { return sharedIn().filter((d) => d.kind === 'asset'); } catch { return []; } })();
     if (!list.length && !shA.length) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Add your home, vehicles or other valuables to include them in your net worth.'; el.append(p); return; }
     const t = document.createElement('table'); t.className = 'fd-table'; const tb = document.createElement('tbody');
@@ -5247,7 +5256,7 @@
     const add = document.createElement('div'); add.className = 'fd-rb-row';
     const sy = rin(wIn, 'Symbol, e.g. MSFT', (v) => { wIn = v.toUpperCase(); }); sy.style.maxWidth = '12em';
     const bl = rin(wBelow, 'Alert below $ (optional)', (v) => { wBelow = v; }); bl.type = 'number'; bl.min = '0'; bl.step = '0.01'; bl.style.maxWidth = '13em'; bl.style.fontSize = 'inherit';
-    add.append(sy, bl, rbtn('+ Watch', async () => { const sym = wIn.trim(); if (!/^[A-Z0-9.\-^]{1,12}$/.test(sym) || list.some((w) => w.symbol === sym)) return; await prefSet('watch', [...list, { symbol: sym, below: Number(wBelow) || 0, added: new Date().toLocaleDateString('en-CA') }]); wIn = ''; wBelow = ''; qWant = ''; }, false));
+    add.append(sy, bl, rbtn('+ Watch', async () => { const sym = wIn.trim(); if (!/^[A-Z0-9.\-^]{1,12}$/.test(sym) || list.some((w) => w.symbol === sym)) return; await prefSet('watch', [...list, { symbol: sym, below: Number(wBelow) || 0, added: localISO() }]); wIn = ''; wBelow = ''; qWant = ''; }, false));
     el.append(add);
     if (!list.length) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Follow stocks you don’t own. Prices come with the hourly update on the self-hosted app.'; el.append(p); return; }
     const t = document.createElement('table'); t.className = 'fd-table'; const tb = document.createElement('tbody');
@@ -5336,7 +5345,7 @@
       const hist = a.reg.shareHist ? rows('balances').filter((r) => r.book === book() && r.kind === a.kind && names.has(keyA(r.label || r.account))).map((r) => [r.month, r.balance]) : null;
       // keyed by the account's import name, which stays the same when you rename it
       to.forEach((t) => { (want[t] = want[t] || []).push({ key: `${src}|acct|${a.key}`, owner: a.owner || '', name: a.name, kind: a.kind, type: a.type || '', balance: a.bal.balance, asOf: a.bal.month || '', history: hist }); }); });
-    (prefGet('assets', []) || []).forEach((x) => (x.shareTo || []).forEach((t) => { (want[t] = want[t] || []).push({ key: `${src}|asset|${keyA(x.name)}`, owner: '', name: x.name, kind: 'asset', type: x.type || 'other', balance: Math.round(assetNow(x)), asOf: new Date().toLocaleDateString('en-CA').slice(0, 7), history: null }); }));
+    (prefGet('assets', []) || []).forEach((x) => (x.shareTo || []).forEach((t) => { (want[t] = want[t] || []).push({ key: `${src}|asset|${keyA(x.name)}`, owner: '', name: x.name, kind: 'asset', type: x.type || 'other', balance: Math.round(assetNow(x)), asOf: localISO().slice(0, 7), history: null }); }));
     const targets = [...new Set([...Object.keys(want), ...shareTargets().map((b) => b.id)])];
     const sig = JSON.stringify([src, targets.map((t) => [t, want[t] || []])]); if (sig === pubSig) return; pubSig = sig;
     clearTimeout(pubTimer); pubTimer = setTimeout(async () => {
@@ -5482,7 +5491,7 @@
       const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = 'Release dates from FRED. Inflation, jobs and Fed announcements are the ones most likely to move markets and loan rates.'; el.append(n); }
     if (!PART('e-infl')) grp('Inflation (price change over 12 months)', [infl('cpi', 'US, all items'), infl('cpiMW', `${ECO.place ? ECO.place.region : 'US'}, all items`), infl('foodHomeMW', 'Groceries'), infl('diningMW', 'Restaurants'), infl('energyMW', 'Energy'), infl('gasMW', 'Gasoline'), infl('shelterMW', 'Shelter')], `${ECO.place ? ECO.place.region : 'US'} figures from the Bureau of Labor Statistics. Compare with how your own spending in each category changed.`);
     if (!PART('e-ener')) grp('Energy & housing', [tile2(`${ECO.place ? ECO.place.gasArea : 'US'} gas ($/gal)`, ser('eia', 'gas'), (v) => '$' + v.toFixed(2)), tile2(`${ECO.place ? ECO.place.name : 'US'} home electricity`, ser('eia', 'elec'), (v) => v.toFixed(1) + '¢/kWh'), ...(ECO.place ? [infl('hpiIC', `${ECO.place.name} home prices`)] : [infl('hpiUS', 'US home prices')])]);
-    const nh = ((ECO.holidays || []).filter((h) => h[0] >= new Date().toISOString().slice(0, 10))[0]); if (nh) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Next bank holiday: ${nh[1]} (${nh[0]}). Bills due that day usually post the next business day.`; el.append(p); }
+    const nh = ((ECO.holidays || []).filter((h) => h[0] >= localISO())[0]); if (nh) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = `Next bank holiday: ${nh[1]} (${nh[0]}). Bills due that day usually post the next business day.`; el.append(p); }
     const foot = document.createElement('div'); foot.className = 'fd-rb-row'; const u = document.createElement('span'); u.className = 'fd-zero'; u.textContent = `Updated ${new Date(ECO.at).toLocaleString(LOC, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · refreshes daily`; foot.append(u, rbtn('Refresh', () => { ecoState = 'idle'; loadEcon(true); })); el.append(foot);
     if ((ECO.errors || []).length) { const dt = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = `Data check: ${ECO.errors.length} item${ECO.errors.length === 1 ? '' : 's'} unavailable`; dt.append(sm); ECO.errors.forEach((e) => { const p = document.createElement('div'); p.className = 'fd-note'; p.textContent = e.replace(/api_key=\w+|registrationkey\W+\w+/g, ''); dt.append(p); }); el.append(dt); }
   });
