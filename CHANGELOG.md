@@ -24,6 +24,13 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: “Sync now” approved newly found bank accounts as if you had pressed Save accounts. New accounts now wait until you save them, as the screen says
 - Desktop: when Larenest started at sign-in, “Open dashboard” in the tray and opening the app from its shortcut did nothing; they now open the window. A desktop app set to connect to another computer now shows its connect screen when that computer is off, instead of no window at all
 - Faster loading: the app's files are now sent compressed (the main script goes from about 670 KB to 190 KB), and unchanged files aren't downloaded again
+- Fixed: the net worth chart dropped an account in the months between its balances (an account you record once a quarter, for example), which showed as false dips. Each account now keeps its last known balance until a newer one comes in
+- Fixed: Business “Print or save as PDF” opened the summary but never showed the print dialog
+- Fixed: saving a budget with the amount left blank saved it as $0; it now asks for an amount
+- Fixed: choosing a different backup file after the “Yes, replace everything here” step kept the restore armed for the new file. Choosing a file now starts the check over
+- Fixed: a link to the dashboard with an unusual ending after # could stop the dashboard from loading
+- Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
+- Mac: the app now has the usual app and Edit menus, so Cmd+Q, Cmd+C and Cmd+V work, and clicking the Dock icon opens the window
 
 ## Desktop 1.0.47
 
