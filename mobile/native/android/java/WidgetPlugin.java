@@ -24,11 +24,14 @@ public class WidgetPlugin extends Plugin {
         call.resolve();
     }
 
-    // the start screen (the app's own page, never a server's) pins your computer's certificate
+    // the start screen (the app's own page, never a server's or any other site's) pins your computer's certificate
     @PluginMethod
     public void trustCert(PluginCall call) {
-        Pins.add(getContext(), call.getString("host", ""), call.getString("fp", ""));
-        call.resolve();
+        getActivity().runOnUiThread(() -> {
+            if (!MainActivity.isAppPage(getBridge(), getBridge().getWebView().getUrl())) { call.reject("Only the app's start screen can trust a certificate."); return; }
+            Pins.add(getContext(), call.getString("host", ""), call.getString("fp", ""));
+            call.resolve();
+        });
     }
 
     @PluginMethod

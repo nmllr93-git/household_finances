@@ -43,10 +43,36 @@ public class MainActivity extends BridgeActivity {
         getBridge().setWebViewClient(new com.getcapacitor.BridgeWebViewClient(getBridge()) {
             @Override
             public void onReceivedSslError(android.webkit.WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError error) {
-                if (error != null && Pins.trusted(ctx, error.getCertificate())) handler.proceed(); else handler.cancel();
+                if (error != null && Pins.trusted(ctx, error.getUrl(), error.getCertificate())) handler.proceed(); else handler.cancel();
+            }
+            // The app window shows the app's own screens and the computer you connected to. A link from your computer's
+            // pages to any other site (SimpleFIN Bridge, a bank, help pages) opens in your browser instead, so other
+            // sites never run inside the app, where they could reach its native features.
+            @Override
+            public boolean shouldOverrideUrlLoading(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+                android.net.Uri to = request.getUrl();
+                if (request.isForMainFrame() && to != null && ("http".equals(to.getScheme()) || "https".equals(to.getScheme()))) {
+                    String cur = view.getUrl();
+                    if (cur != null && !isAppPage(getBridge(), cur) && !isAppPage(getBridge(), to.toString())) {
+                        String a = android.net.Uri.parse(cur).getHost(), b = to.getHost();
+                        if (a != null && b != null && !a.equalsIgnoreCase(b)) {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, to)); } catch (Exception e) {}
+                            return true;
+                        }
+                    }
+                }
+                return super.shouldOverrideUrlLoading(view, request);
             }
         });
         goFrom(getIntent());
+    }
+
+    // Is this URL one of the app's own screens (served from inside the app), not a computer's page or another site?
+    static boolean isAppPage(com.getcapacitor.Bridge bridge, String url) {
+        if (url == null || bridge == null || bridge.getLocalUrl() == null) return false;
+        try { android.net.Uri u = android.net.Uri.parse(url), app = android.net.Uri.parse(bridge.getLocalUrl());
+            return app.getScheme() != null && app.getScheme().equalsIgnoreCase(u.getScheme()) && app.getHost() != null && app.getHost().equalsIgnoreCase(u.getHost()) && app.getPort() == u.getPort(); }
+        catch (Exception e) { return false; }
     }
 
     @Override
