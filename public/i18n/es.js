@@ -8,6 +8,13 @@ window.FDI18n.add({
   'Transactions': 'Transacciones', 'Planning': 'Planificación', 'Markets': 'Mercados', 'Year in review': 'Resumen del año', 'Import': 'Importar', 'Everything': 'Todo',
   '⚙ Settings': '⚙ Ajustes', 'Settings': 'Ajustes', '✎ Arrange': '✎ Organizar', 'Done': 'Listo', 'Sign out': 'Cerrar sesión', 'Larenest': 'Larenest', 'Household finances': 'Finanzas del hogar',
   'Needs attention': 'Requiere atención', 'Get started': 'Primeros pasos', 'Back': 'Atrás', 'Next': 'Siguiente', 'Previous': 'Anterior', 'Close': 'Cerrar',
+  // ---- confirms before deleting ----
+  'Delete this typed-in entry? This can’t be undone.': '¿Eliminar esta entrada escrita a mano? No se puede deshacer.',
+  'Delete the goal “{0}”? This can’t be undone.': '¿Eliminar la meta “{0}”? No se puede deshacer.',
+  'Delete {0} and all its purchases, sales and dividends? This can’t be undone.': '¿Eliminar {0} con todas sus compras, ventas y dividendos? No se puede deshacer.',
+  'this holding': 'esta inversión', 'this item': 'este elemento',
+  'Delete {0} and its value and odometer history? This can’t be undone.': '¿Eliminar {0} con su historial de valor y de odómetro? No se puede deshacer.',
+  'Remove {0} from confirmed bills & paydays? The forecast goes back to estimating it.': '¿Quitar {0} de facturas y pagos confirmados? El pronóstico vuelve a estimarlo.',
   // ---- common buttons & words ----
   'Cancel': 'Cancelar', 'Save': 'Guardar', 'Saved': 'Guardado', 'Not saved': 'No se guardó', 'Not saved:': 'No se guardó:', 'Edit': 'Editar', 'Remove': 'Quitar', 'Delete': 'Eliminar',
   'Change': 'Cambiar', 'Show': 'Mostrar', 'Hide': 'Ocultar', 'Share': 'Compartir', 'Download': 'Descargar', 'Export': 'Exportar', 'Refresh': 'Actualizar', 'Search': 'Buscar',
