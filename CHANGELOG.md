@@ -47,6 +47,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Import history is folded by default, and balance-only records are grouped into one line per account that opens to show them. On phones each record now reads as a labelled card
 - Settings, Arrange, Refresh, the menu, fold arrows and the small ⓘ and × buttons now use one set of line icons instead of text symbols, so they look the same on every device (Android no longer draws some as emoji)
 - One colour palette everywhere: the phone and desktop connect screen now uses the Larenest terracotta instead of blue, the desktop window no longer flashes dark slate before the dashboard appears, and in dark mode the money rings use colours made for dark backgrounds
+- Dates in Transactions, Biggest purchases, Import history, manual entries and the editor now read “Nov 27” (with the year only when it isn’t this year), like the bills list, instead of 2026-11-27. Downloaded files keep the 2026-11-27 form
+- Business print-out: the header now says the records are for your tax preparer, not “a starting point for your tax return”
 
 ## Desktop 1.0.47
 
