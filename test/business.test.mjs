@@ -16,15 +16,16 @@ const txns = [{ book: 'book1', biz: 'Shop' }, { book: 'other', biz: 'Shop' }, { 
 // page.js keeps these helpers inside its own function and hands them over as window.FDPage.
 // They are deliberately NOT globals here: business.js must not call them by bare name
 // (that threw "prefRows is not defined" in the browser and left the transaction editor half-updated).
+let curBook = 'book1', setResult; // the open dashboard; other dashboards have nothing stored
 const ctx = {
   window: {
     FDBusiness: (t, opts) => ({ txnCount: t.length, opts }), FDSchedC: [['income', 'Income line'], ['rent', 'Rent line']],
     FDPage: {
-      prefRows: (k) => (stored[k] ? [{ createdAt: '2026-01-01T00:00:00.000Z', json: JSON.stringify(stored[k]) }] : []),
-      prefGet: (k, def) => (k in stored ? stored[k] : def),
-      prefSet: () => {},
+      prefRows: (k) => (curBook === 'book1' && stored[k] ? [{ createdAt: '2026-01-01T00:00:00.000Z', json: JSON.stringify(stored[k]) }] : []),
+      prefGet: (k, def) => (curBook === 'book1' && k in stored ? stored[k] : def),
+      prefSet: () => setResult,
       rows: (c) => (c === 'txns' ? txns : []),
-      book: () => 'book1',
+      book: () => curBook,
       rcptKeys: () => [],
       drawTiles: () => {}
     }
@@ -32,7 +33,7 @@ const ctx = {
 };
 const code = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'business.js'), 'utf8');
 vm.createContext(ctx);
-vm.runInContext(code + '\n;globalThis.__api = { BIZ, hasBiz, tripsFor, yearData, acctMap, sells, bizSum, csvEsc, lineName, oneBiz, prefSetC };', ctx);
+vm.runInContext(code + '\n;globalThis.__api = { BIZ, hasBiz, tripsFor, yearData, acctMap, sells, bizSum, csvEsc, lineName, oneBiz, prefSetC, pick: (b) => { BIZ(); BZSEL.biz = b; } };', ctx);
 const A = ctx.__api;
 const J = (v) => JSON.parse(JSON.stringify(v)); // vm objects are cross-realm; normalize before deepEqual
 
@@ -95,4 +96,24 @@ test('page.js hands business.js every helper it calls through window.FDPage', ()
   const used = new Set([...code.matchAll(/PG\(\)\.(\w+)\(/g)].map((m) => m[1]));
   assert.ok(used.size > 0);
   for (const n of used) assert.ok(given.has(n), `window.FDPage is missing ${n}`);
+});
+
+test('business settings and the picked business stay in their own dashboard', async () => {
+  curBook = 'book1'; setResult = true;
+  await A.prefSetC('business', { list: [{ name: 'Personal shop' }] });
+  A.pick('Personal shop');
+  assert.equal(J(A.BIZ()).list[0].name, 'Personal shop');
+  curBook = 'shared';
+  assert.deepEqual(J(A.BIZ()).list, [], 'the shared dashboard does not see the personal business');
+  assert.equal(A.hasBiz(), false);
+  assert.equal(A.oneBiz(), '', 'no business is picked in the shared dashboard');
+  curBook = 'book1';
+  assert.equal(J(A.BIZ()).list[0].name, 'Personal shop', 'switching back still shows it');
+});
+
+test('a failed save does not leave its edit showing', async () => {
+  curBook = 'other2'; setResult = false;
+  assert.equal(await A.prefSetC('business', { list: [{ name: 'Never saved' }] }), false);
+  assert.deepEqual(J(A.BIZ()).list, []);
+  curBook = 'book1'; setResult = undefined;
 });

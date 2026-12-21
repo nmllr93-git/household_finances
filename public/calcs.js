@@ -165,7 +165,12 @@ dash.calc('all_txns', {
       if (s === s.toUpperCase()) s = s.toLowerCase().replace(/(^|[\s\-\/(])([a-z])/g, (m, a, c) => a + c.toUpperCase());
       return (s || 'Unknown').slice(0, 32).trim();
     };
-    const TRANSFER = /payment.{0,3}thank|autopay|auto pay|e-?payment|epay|online (banking )?transfer|transfer (to|from)|card payment|crd pmt|cardmember serv|mobile pmt|internet payment|ach pmt.*(card|discover|chase|citi|capital one)|payment to (chase|discover|citi|capital one|amex)/i;
+    const TRANSFER = /payment.{0,3}thank|online (banking )?transfer|transfer (to|from)|card payment|crd pmt|cardmember serv|mobile pmt|internet payment|ach pmt.*(card|discover|chase|citi|capital one)|payment to (chase|discover|citi|capital one|amex)/i;
+    // "Autopay" / "e-payment" is how most bills are paid (phone, insurance, loans), so it is only a transfer when it is a card
+    // payment: the card's own side (money in on a credit account) or a checking row that names a card or card issuer.
+    const AUTOPAY = /auto ?-?pay|\be-?pay(ment)?\b/i;
+    const CARD_ISSUER = /\bcard\b|\bcrd\b|cardmember|credit card|discover|chase|\bciti\b|citibank|capital one|\bamex\b|american express|barclay|synchrony|apple card|goldman/i;
+    const isTransferText = (desc, amt, kind) => TRANSFER.test(desc) || (AUTOPAY.test(desc) && ((kind === 'credit' && amt < 0) || CARD_ISSUER.test(desc)));
     const out = [];
     // Imported statements
     const imp = [];
@@ -184,7 +189,7 @@ dash.calc('all_txns', {
         if (isDuplicate(b, t, amt)) return;
         const kindAcct = b.accountKind;
         let type;
-        if (kindAcct === 'investment' || kindAcct === 'mortgage' || kindAcct === 'loan' || TRANSFER.test(t.description || '') || /^(transfer|credit card payment|balance adjustments?)$|^transfer\b/i.test(t.category || '') || /^transfer : /i.test(t.description || '')) type = 'transfer';
+        if (kindAcct === 'investment' || kindAcct === 'mortgage' || kindAcct === 'loan' || isTransferText(t.description || '', amt, kindAcct) || /^(transfer|credit card payment|balance adjustments?)$|^transfer\b/i.test(t.category || '') || /^transfer : /i.test(t.description || '')) type = 'transfer';
         else if (amt > 0) type = 'expense';
         else type = kindAcct === 'credit' ? 'expense' : 'income';
         const month = String(t.date).slice(0, 7);
@@ -243,8 +248,14 @@ dash.calc('all_txns', {
     // Transfer matching: a payment out of checking/savings and the same amount arriving on a card or loan within 5 days are one transfer, not spending.
     {
       const day = (d) => Date.parse(String(d) + 'T00:00:00Z') / 864e5;
-      const pays = out.filter((t) => ['credit', 'loan', 'mortgage'].includes(t.acctKind) && Number(t.amount) < 0);
-      const outs = out.filter((t) => t.acctKind === 'deposit' && Number(t.amount) > 0);
+      // Only rows that read like a payment are paired: a card refund or return is not a payment, and the checking side must be
+      // money going out (income rows are stored as positive amounts too, so they are left out by type).
+      const PAYLIKE = /payment|\bpmt\b|\bpay\b|autopay|e-?pay|transfer|xfer|\bcard\b|\bcrd\b|\bach\b|thank you/i;
+      const REFUND = /refund|return|reversal|credit adj|adjustment|cash ?back|reward|dispute|statement credit/i;
+      const pays = out.filter((t) => ['credit', 'loan', 'mortgage'].includes(t.acctKind) && Number(t.amount) < 0
+        && (t.type === 'transfer' || PAYLIKE.test(t.description || '')) && !REFUND.test(t.description || ''));
+      const outs = out.filter((t) => t.acctKind === 'deposit' && Number(t.amount) > 0 && (t.type === 'expense' || t.type === 'transfer')
+        && (t.type === 'transfer' || PAYLIKE.test(t.description || '')) && !REFUND.test(t.description || ''));
       const used = new Set();
       for (const p of pays) {
         let best = null, bestGap = 99;

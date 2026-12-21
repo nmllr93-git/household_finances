@@ -12,6 +12,12 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Security (Android and Desktop): when a computer you've connected to securely before suddenly answers only without encryption, the connect screen now stops and warns you instead of quietly switching, since another device on the Wi-Fi could be pretending to be your computer. Scanning the QR code is the safe way back
 - Security: wrong-password limits are now counted per login and for the encryption password, so signing in correctly as yourself no longer resets the count of wrong guesses against someone else's login. After a few wrong tries in a row each answer also takes a little longer. Sign-in now refuses requests sent from other websites
 - iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
+- Fixed: bills paid by autopay (phone, insurance, loan payments) were counted as transfers and left out of spending. Only credit card payments count as transfers now
+- Fixed: a credit card refund could be paired with an unrelated purchase or paycheck of the same amount and both would disappear as a transfer
+- Fixed: after switching between Personal and Shared, the Business section could show (and save) the other dashboard’s businesses, and a layout change made just before switching could be saved into the other dashboard
+- Docker: the key files for “Unlock automatically” and bank connections now live in their own volume (`/keys`), so updating the image no longer locks an encrypted database or drops bank connections. Add `- larenest-keys:/keys` to your compose file (see docs/LINUX.md); after this update you may need to unlock with your password and reconnect banks one last time
+- Fixed: when a change couldn’t be saved (on a view-only dashboard, or when the computer running Larenest couldn’t be reached), the app could carry on as if it had saved. A banner now says the change wasn’t saved, and “Apply to selected” keeps the transactions that didn’t save selected so you can try again
+- Fixed: Chase checking statements imported every row with the description “DEBIT” or “CREDIT” instead of the payee
 
 ## Desktop 1.0.47
 
