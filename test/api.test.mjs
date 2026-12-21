@@ -369,3 +369,18 @@ test('calendar link: made, fetched without signing in, view-only allowed, replac
   assert.equal((await fetch(`${base}/api/cal/${again.json.token}.ics`)).status, 404);
   assert.equal((await fetch(`${base}/api/cal/not-a-real-token-at-all-xx.ics`)).status, 404);
 });
+
+test('static files: gzip when asked, ETag revalidation answers 304', async () => {
+  const r = await fetch(base + '/page.js', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-encoding'), 'gzip');
+  const body = await r.text(); // fetch un-gzips
+  assert.equal(body, fs.readFileSync(new URL('../public/page.js', import.meta.url), 'utf8'));
+  const tag = r.headers.get('etag'); assert.ok(tag);
+  const again = await fetch(base + '/page.js', { headers: { 'Accept-Encoding': 'gzip', 'If-None-Match': tag } });
+  assert.equal(again.status, 304);
+  const plain = await fetch(base + '/page.js', { headers: { 'Accept-Encoding': 'identity' } });
+  assert.equal(plain.headers.get('content-encoding'), null);
+  assert.notEqual(plain.headers.get('etag'), tag, 'plain and gzipped copies have different tags');
+  await plain.text();
+});

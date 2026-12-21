@@ -26,6 +26,7 @@ const { DatabaseSync } = require('node:sqlite');
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const os = require('node:os');
+const zlib = require('node:zlib');
 // Where data lives, first match wins:
 //   1. DATA_DIR environment variable, or --data <folder> on the command line
 //   2. "dataDir" in a config.json next to server.js (handy for a portable install)
@@ -273,11 +274,27 @@ function serveStatic(req, res, urlPath) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'Not found');
     const ext = path.extname(file);
-    res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache' }); // always check for a newer copy, so an update never mixes old and new files
-    fs.createReadStream(file).pipe(res);
+    // no-cache: always check for a newer copy, so an update never mixes old and new files. The ETag makes that check
+    // cheap (304, nothing sent); text files go out gzipped (page.js is ~4x smaller), kept in memory until they change.
+    const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const gz = GZIP_TYPES.has(ext) && /\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && st.size > 1024;
+    const head = { ...SECURITY, 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: gz ? etag.slice(0, -1) + '-gz"' : etag, Vary: 'Accept-Encoding' };
+    if (String(req.headers['if-none-match'] || '') === head.ETag) { res.writeHead(304, head); return res.end(); }
+    if (!gz) { res.writeHead(200, head); return fs.createReadStream(file).pipe(res); }
+    const hit = GZ_CACHE.get(file);
+    if (hit && hit.etag === etag) { res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': hit.buf.length }); return res.end(hit.buf); }
+    fs.readFile(file, (e2, raw) => {
+      if (e2) return send(res, 404, 'Not found');
+      zlib.gzip(raw, (e3, buf) => {
+        if (e3) { res.writeHead(200, head); return res.end(raw); }
+        GZ_CACHE.set(file, { etag, buf });
+        res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': buf.length }); res.end(buf);
+      });
+    });
   });
 }
+const GZIP_TYPES = new Set(['.js', '.css', '.html', '.json', '.svg', '.webmanifest', '.txt', '.map']);
+const GZ_CACHE = new Map();
 // A reverse proxy that handles HTTPS in front of Larenest is only believed when you say you have one (LARENEST_TRUST_PROXY=1).
 const trustProxy = () => process.env.LARENEST_TRUST_PROXY === '1' || CFG.trustProxy === true;
 const isHttps = (req) => !!(req.socket && req.socket.encrypted) || (trustProxy() && req.headers['x-forwarded-proto'] === 'https');
