@@ -82,7 +82,7 @@
     S.header = hr >= 0 ? g[hr].map((h, i) => h || `Column ${i + 1}`) : Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
     const body = g.slice(hr + 1);
     const find = (re) => S.header.findIndex((h) => re.test(h.toLowerCase()));
-    const c = { date: find(/trans.*date|^date$|posted|post date|date/), desc: find(/desc|payee|merchant|name|memo|details|transaction$/),
+    const c = { date: find(/trans.*date|^date$|posted|post date|date/), desc: [/desc/, /payee|merchant/, /name/, /memo/, /transaction$/, /details/].map(find).find((i) => i >= 0) ?? -1, // Chase checking: "Details" is only DEBIT/CREDIT, "Description" is the payee
       amount: find(/^amount|amount/), debit: find(/debit|withdraw|charge/), credit: find(/credit(?!.*card)|deposit/), balance: find(/balance/),
       id: find(/^fitid$|^transaction id$|^transaction number$|^reference( number| no\.?| #)?$|^ref(erence)? ?(no|#)$/) }; // the bank's own transaction id, when the file has one
     if (hr < 0 && forceHr == null) { // no header row found: skip title lines above the table (rows much shorter than the table)
@@ -171,6 +171,7 @@
     S.cols = { ...S.cols, ...m.cols }; S.sign = ['auto', 'neg', 'pos'].includes(m.sign) ? m.sign : 'auto'; S.dates = ['auto', 'mdy', 'dmy'].includes(m.dates) ? m.dates : 'auto'; S.mapUsed = true; return true;
   }
   S.saveMap = saveMap; S.applyMap = applyMap;
+  S.readGrid = (text) => { S.grid = parseCSV(String(text || '').replace(/^\uFEFF/, '')); S.sign = 'auto'; S.dates = 'auto'; detect(); parseRows(); return S.parsed; }; // used by tests
   document.querySelectorAll('#fd-import-form input[name=account]').forEach((i) => i.addEventListener('change', () => { if (S.grid.length && applyMap()) { refresh(); fillBalance(); } else dash.draw('importPreview'); }));
 
   // ---- reconciliation (optional): opening + activity vs the ending balance ----

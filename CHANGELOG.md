@@ -6,6 +6,9 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 ## Unreleased
 
 - iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
+- Fixed: bills paid by autopay (phone, insurance, loan payments) were counted as transfers and left out of spending. Only credit card payments count as transfers now
+- Fixed: a credit card refund could be paired with an unrelated purchase or paycheck of the same amount and both would disappear as a transfer
+- Fixed: Chase checking statements imported every row with the description “DEBIT” or “CREDIT” instead of the payee
 
 ## Desktop 1.0.47
 
