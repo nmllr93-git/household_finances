@@ -133,15 +133,22 @@ function makeWindow() {
   return win;
 }
 function show() { const w = makeWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
-async function openDashboard() {
+// reveal: false only for the first window of an app started at sign-in (it stays in the tray). The tray's
+// "Open dashboard" and opening the app again (shortcut, Start menu) always show the window.
+async function openDashboard(reveal = true) {
   const w = makeWindow();
   if (!S.role) await w.loadFile(path.join(__dirname, 'ui', 'setup.html'));
-  else if (S.role === 'remote') await (S.remoteUrl ? w.loadURL(S.remoteUrl + '/') : w.loadFile(path.join(__dirname, 'ui', 'connect.html')));
+  else if (S.role === 'remote') {
+    // When the other computer is off, loadURL rejects; did-fail-load has already swapped in the connect screen,
+    // so carry on and show the window instead of leaving nothing on screen.
+    if (S.remoteUrl) { try { await w.loadURL(S.remoteUrl + '/'); } catch {} }
+    else await w.loadFile(path.join(__dirname, 'ui', 'connect.html'));
+  }
   else {
     try { if (!INFO.running) await startServer(); await w.loadFile(path.join(__dirname, 'ui', 'host.html')); }
     catch (e) { dialog.showErrorBox('Larenest', `${e.message}\n\nIf another copy of the server is running (for example your self-hosted one), stop it or pick a different port under Tray → Change setup.`); await w.loadFile(path.join(__dirname, 'ui', 'setup.html')); }
   }
-  if (!HIDDEN || !S.role) show();
+  if (reveal || !S.role) show();
 }
 
 // ---------- tray ----------
@@ -405,5 +412,5 @@ app.whenReady().then(async () => {
   app.setAppUserModelId('com.larenest.desktop');
   loadSet(); rescueDataDir(); loginItem(); setupUpdates();
   if (S.role === 'host') { try { await startServer(); } catch {} tailscale(); setInterval(() => { tailscale(); refresh(); }, 60e3); }
-  await openDashboard();
+  await openDashboard(!HIDDEN);
 });

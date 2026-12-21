@@ -3873,7 +3873,9 @@
         rbtn('Sync now', async (e) => {
           const b = e.currentTarget || e.target; if (b.disabled) return; b.disabled = true; b.classList.add('fd-busy'); b.textContent = 'Syncing…';
           msg.className = 'fd-note fd-sync-msg'; msg.textContent = `Syncing with ${P.label}… this can take up to a minute.`;
-          try { await call('', 'POST', { accounts: draft }); const j = await call('/sync', 'POST').then((j) => { setTimeout(loadPending, 500); return j; }); st = j; draw();
+          // Keep edits to accounts already set up, but never approve a newly found one: only "Save accounts" does that.
+          const reviewed = Object.fromEntries(Object.entries(draft).filter(([id]) => !(st.accounts || []).some((a) => a.id === id && a.review)));
+          try { if (Object.keys(reviewed).length) await call('', 'POST', { accounts: reviewed }); const j = await call('/sync', 'POST').then((j) => { setTimeout(loadPending, 500); return j; }); st = j; draw();
             const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             const m = box.querySelector('.fd-sync-msg'); if (m) { m.className = 'fd-note fd-good fd-sync-msg'; m.textContent = '✓ Finished syncing at ' + at + '. ' + (j.added ? `Added ${j.added} new transaction${j.added === 1 ? '' : 's'}.` : 'Up to date; no new transactions.'); }
             const nb = [...box.querySelectorAll('button')].find((x) => x.textContent === 'Sync now'); if (nb) { nb.textContent = '✓ Synced'; setTimeout(() => { nb.textContent = 'Sync now'; }, 4000); }
