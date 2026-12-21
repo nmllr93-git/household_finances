@@ -9,6 +9,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: bills paid by autopay (phone, insurance, loan payments) were counted as transfers and left out of spending. Only credit card payments count as transfers now
 - Fixed: a credit card refund could be paired with an unrelated purchase or paycheck of the same amount and both would disappear as a transfer
 - Fixed: after switching between Personal and Shared, the Business section could show (and save) the other dashboard’s businesses, and a layout change made just before switching could be saved into the other dashboard
+- Docker: the key files for “Unlock automatically” and bank connections now live in their own volume (`/keys`), so updating the image no longer locks an encrypted database or drops bank connections. Add `- larenest-keys:/keys` to your compose file (see docs/LINUX.md); after this update you may need to unlock with your password and reconnect banks one last time
 - Fixed: Chase checking statements imported every row with the description “DEBIT” or “CREDIT” instead of the payee
 
 ## Desktop 1.0.47

@@ -32,6 +32,9 @@ services:
       LARENEST_ADMIN_PASSWORD: change-me # remove after you've signed in
     volumes:
       - ./data:/data
+      - larenest-keys:/keys # keys for "Unlock automatically" and bank connections; kept when you update the image
+volumes:
+  larenest-keys:
 ```
 
 ```sh
@@ -46,9 +49,10 @@ Then open `https://<server-address>:8080`. The browser warns once, because the c
   - `docker exec -it larenest node server.js add-user sam personal,shared`
   - `docker exec -it larenest node server.js passwd alex`
   - `docker exec larenest node server.js backup`
-- **Data:** everything is in the `./data` folder: `finance.db`, the daily `backups/`, settings and keys. Back that folder up.
+- **Data:** everything is in the `./data` folder: `finance.db`, the daily `backups/` and settings. Back that folder up.
+- **Keys:** the key files for "Unlock automatically" and for bank connections are in the `larenest-keys` volume, mounted at `/keys`. They are kept apart from `./data` on purpose, so a copy of your data can't unlock itself, and the volume keeps them when you pull a new image. If they are lost, unlock once with your password and reconnect your banks. (Before this was added they sat inside the container and were lost on every image update.)
 - **Raspberry Pi:** the image is multi-architecture, so the same compose file works on a Pi 4 or 5 running 64-bit Raspberry Pi OS.
-- **Unraid, TrueNAS, Synology:** create a container from `ghcr.io/nmllr93-git/larenest:latest`. Map `/data` to a share, use host networking (or map 8080 and set `LARENEST_ADDRESSES`), and add the first login variables.
+- **Unraid, TrueNAS, Synology:** create a container from `ghcr.io/nmllr93-git/larenest:latest`. Map `/data` to a share and `/keys` to a separate, private folder, use host networking (or map 8080 and set `LARENEST_ADDRESSES`), and add the first login variables.
 
 ## Installer (systemd service)
 
@@ -119,6 +123,7 @@ Tailscale also lets your phone reach Larenest away from home, with nothing opene
 | Variable                                          | Default                                           | Meaning                                                                                                                  |
 | ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `DATA_DIR`                                        | `/data` (Docker), `/var/lib/larenest` (installer) | Database, backups, settings                                                                                              |
+| `HF_KEY_DIR`                                      | `/keys` (Docker), `~/.larenest-keys` (otherwise)  | Key files for "Unlock automatically" and bank connections, kept outside the data folder                                  |
 | `PORT`                                            | `8080`                                            | The one port for both HTTPS and HTTP                                                                                     |
 | `HOST`                                            | `0.0.0.0`                                         | Interface to listen on                                                                                                   |
 | `LARENEST_ADDRESSES`                              | (detected)                                        | Comma-separated addresses other devices use to reach the server (needed for Docker bridge networking)                    |
