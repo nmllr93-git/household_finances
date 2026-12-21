@@ -804,7 +804,13 @@ async function api(req, res, url) {
     if (parts[3] === 'calfeed') {
       // this login's calendar link for this dashboard: GET shows it, POST makes a new one (the old link stops working), DELETE turns it off
       if (req.method === 'GET') { const f = calFeedOf(user, bookId); return send(res, 200, f ? { on: true, token: f.token, amounts: !!f.amounts, reminders: !!f.reminders, created: f.created } : { on: false }); }
-      if (req.method === 'POST') { const b = await getBody(); const token = crypto.randomBytes(24).toString('base64url'), amounts = b.amounts === false ? 0 : 1, reminders = b.reminders === true ? 1 : 0;
+      if (req.method === 'POST') { const b = await getBody();
+        if (b.keep === true) { // change "show amounts" / reminders for the existing link, keeping its address
+          const f = calFeedOf(user, bookId); if (!f) return send(res, 404, { error: 'There is no calendar link to change.' });
+          const am = typeof b.amounts === 'boolean' ? (b.amounts ? 1 : 0) : (f.amounts ? 1 : 0), rm = typeof b.reminders === 'boolean' ? (b.reminders ? 1 : 0) : (f.reminders ? 1 : 0);
+          db.prepare('UPDATE cal_feeds SET amounts = ?, reminders = ? WHERE token = ?').run(am, rm, f.token);
+          return send(res, 200, { on: true, token: f.token, amounts: !!am, reminders: !!rm, created: f.created }); }
+        const token = crypto.randomBytes(24).toString('base64url'), amounts = b.amounts === false ? 0 : 1, reminders = b.reminders === true ? 1 : 0;
         db.prepare('DELETE FROM cal_feeds WHERE username = ? AND book_id = ?').run(user, bookId);
         db.prepare('INSERT INTO cal_feeds (token, book_id, username, amounts, reminders, created) VALUES (?, ?, ?, ?, ?, ?)').run(token, bookId, user, amounts, reminders, new Date().toISOString());
         return send(res, 200, { on: true, token, amounts: !!amounts, reminders: !!reminders }); }

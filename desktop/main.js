@@ -221,7 +221,13 @@ appOnly('fd:addUser', (_e, o) => call('addUser', o));
 appOnly('fd:logins', () => call('logins'));
 appOnly('fd:resetPassword', (e, o) => { return call('resetPassword', { name: o && o.name, password: o && o.password }); });
 appOnly('fd:openDashboard', async () => { await openDashboard(); return true; });
-appOnly('fd:useRemote', async () => { if (child) (intentional = true, await call('quit').catch(() => {})); S.role = 'remote'; saveSet(); buildTray(); await win.loadFile(path.join(__dirname, 'ui', 'connect.html')); });
+appOnly('fd:useRemote', async () => {
+  // hosting is running here: switching stops it for every device that uses this computer, so ask first
+  if (child) {
+    const r = await dialog.showMessageBox(win, { type: 'warning', message: 'Stop hosting on this computer?', detail: 'Larenest is running on this computer. Switching to another computer stops it here, so phones and other computers that connect to this one can’t reach it until you set it up again. Your data stays in its folder.', buttons: ['Stop hosting and switch', 'Cancel'], defaultId: 1, cancelId: 1 });
+    if (r.response !== 0) return false;
+    intentional = true; await call('quit').catch(() => {});
+  } S.role = 'remote'; saveSet(); buildTray(); await win.loadFile(path.join(__dirname, 'ui', 'connect.html')); });
 appOnly('fd:openHost', async (_e, url) => {
   let u; try { u = new URL(String(url)); } catch { throw new Error('Not a web address'); }
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) throw new Error('Only http and https addresses can be opened');
