@@ -4549,7 +4549,7 @@
         ['24b', 'Meals deductible (50%)', r.mealsDeductible.toFixed(2)].join(','), ['9', `Standard mileage (${Math.round(r.miles)} mi)`, r.mileageCounted.toFixed(2)].map(csvEsc).join(','), ...(r.cogs ? [['4', 'Cost of goods sold (Part III)', r.cogs.toFixed(2)].join(',')] : []), ['30', 'Home office (simplified)', r.homeOffice.toFixed(2)].map(csvEsc).join(','), ['31', 'Net profit', r.net.toFixed(2)].map(csvEsc).join(',')];
       saveFile(`${who}-${BZSEL.year}-schedule-c-summary.csv`, L.join('\r\n'), 'text/csv'); }),
     rbtn('Print or save as PDF', () => bizPrint(r)));
-    { const pk = rbtn('Download tax packet (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { alert('Couldn’t build the tax packet: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
+    { const pk = rbtn('Download records for your tax preparer (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { alert('Couldn’t build the records file: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
       dl.append(pk); el.append(dl, phMsg('One file for your tax preparer: the Schedule C summary, business transactions, every transaction for the year (business and personal), mileage log, estimated payments, a printable summary and the receipt photos.', 'fd-zero')); }
   });
   // printable summary as an HTML page (also put inside the tax packet)
@@ -4568,7 +4568,7 @@
   const bizPacket = async (r) => {
     const Y = BZSEL.year, who = (BZSEL.biz || 'business').replace(/[^\w-]+/g, '-').toLowerCase(), B = BIZ(), YD = yearData(Y), csv = (rows0) => rows0.map((x) => x.map(csvEsc).join(',')).join('\r\n');
     const files = [];
-    files.push({ name: 'README.txt', data: [`Tax packet for ${BZSEL.biz || 'all businesses'} — ${Y}`, `Made by Larenest on ${new Date().toLocaleDateString('en-US')} from the ${book()} dashboard.`, '',
+    files.push({ name: 'README.txt', data: [`Business records for ${BZSEL.biz || 'all businesses'} — ${Y}, for your tax preparer`, `Made by Larenest on ${new Date().toLocaleDateString('en-US')} from the ${book()} dashboard.`, '',
       'summary.html                 Printable summary (open it and print, or save as PDF)', 'schedule-c-summary.csv       Totals by Schedule C line, mileage, home office, net profit', 'business-transactions.csv    Every business transaction, with its line, business share and receipt',
       `all-transactions-${Y}.csv    Every transaction in the year, business and personal`, 'mileage-log.csv              Business trips at the IRS standard rate', 'estimated-payments.csv       Quarterly estimates, payments made', 'receipts/                    Receipt photos, named date_vendor_amount',
       '', 'These totals are a starting point for you or your tax preparer, not tax advice.'].join('\r\n') });
@@ -4585,7 +4585,7 @@
     const trips = tripsFor(Y).filter((x) => !BZSEL.biz || x.biz === BZSEL.biz);
     files.push({ name: 'mileage-log.csv', data: csv([['Date', 'Miles', 'Purpose', 'Business', 'Rate', 'Deduction'], ...trips.map((x) => [x.date, x.miles, x.purpose, x.biz, window.FDMileRate(x.date), ((Number(x.miles) || 0) * window.FDMileRate(x.date)).toFixed(2)])]) });
     const rq = bizSum(Y, '');
-    files.push({ name: 'estimated-payments.csv', data: csv([['Quarter', 'Due', 'Profit', 'Set aside / needed', 'Paid', 'Still to pay'], ...rq.quarters.map((q) => [`Q${q.q}`, q.due, q.profit.toFixed(2), (q.need ?? q.estimate).toFixed(2), (q.paid || 0).toFixed(2), (q.owed ?? q.estimate).toFixed(2)]),
+    files.push({ name: 'estimated-payments.csv', data: csv([['Quarter', 'Due', 'Profit', 'Your set-aside target', 'Paid', 'Left of target'], ...rq.quarters.map((q) => [`Q${q.q}`, q.due, q.profit.toFixed(2), (q.need ?? q.estimate).toFixed(2), (q.paid || 0).toFixed(2), (q.owed ?? q.estimate).toFixed(2)]),
       [], ['Payment date', 'Amount'], ...(YD.payments || []).map((x) => [x.date, Number(x.amount).toFixed(2)]), ...(YD.priorTax ? [[], ['Last year total tax', Number(YD.priorTax).toFixed(2)], ['Safe harbor', rq.safeHarbor != null ? rq.safeHarbor.toFixed(2) : '']] : [])]) });
     const keys = new Set(r.list.map((t) => t.splitOf || t.key)), recs = rows('receipts').filter((x) => keys.has(x.txKey)), byKey = Object.fromEntries(r.list.map((t) => [t.splitOf || t.key, t])), used = new Set();
     for (const x of recs) { try { const res = await FDStore.fetch(`/api/books/${encodeURIComponent(window.HF.state.bookId)}/files/${encodeURIComponent(x.fileId)}`, {}); if (!res.ok) continue;
@@ -4603,7 +4603,7 @@
   dash.draw('bizTx', (el) => {
     el.replaceChildren(); if (!hasBiz() || st('txns') !== 'ok') return;
     const r = bizSum(), B = BIZ();
-    if (r.missing.length) { const w = document.createElement('p'); w.className = 'fd-note fd-bad'; w.textContent = `⚠ ${r.missing.length} business expense${r.missing.length > 1 ? 's' : ''} of ${money0(B.receiptMin)} or more without a receipt photo. The IRS generally expects receipts at that size; open one to add a photo.`; el.append(w); }
+    if (r.missing.length) { const w = document.createElement('p'); w.className = 'fd-note fd-bad'; w.textContent = `⚠ ${r.missing.length} business expense${r.missing.length > 1 ? 's' : ''} of ${money0(B.receiptMin)} or more without a receipt photo. That’s at or above the receipt amount set for this business; open one to add a photo.`; el.append(w); }
     if (!r.list.length) { el.append(phMsg('No business transactions in this year yet.')); return; }
     const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Date', 'Vendor', 'Business', 'Tax line', 'Amount', ''].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i === 4) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
     const miss = new Set(r.missing.map((m) => m.key));
@@ -4693,7 +4693,7 @@
     const r = bizSum(BZSEL.year, ''), today = new Date().toISOString().slice(0, 10), B = BIZ();
     el.append(phMsg(`Self-employed people usually pay tax four times a year (IRS Form 1040-ES). This sets aside ${B.setAside}% of each period’s profit, after the home office share, as a rough guide; change the % in ⚙ Settings → Business. Your real amount depends on your whole tax situation.`));
     const Y = yearData(BZSEL.year), extra = r.paid > 0 || r.safeHarbor != null;
-    const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Payment', 'Covers', 'Due', 'Profit', extra ? 'Needed' : 'Set aside', ...(extra ? ['Paid', 'Still to pay'] : [])].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i > 2) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
+    const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Payment', 'Covers', 'Due', 'Profit', extra ? 'Your target' : 'Set aside', ...(extra ? ['Paid', 'Left of target'] : [])].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i > 2) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
     const cov = ['Jan – Mar', 'Apr – May', 'Jun – Aug', 'Sep – Dec'], nd = r.quarters.find((q) => q.due >= today);
     r.quarters.forEach((q, i) => { const tr = document.createElement('tr'); if (nd === q) tr.className = 'is-next';
       [`Q${q.q}${q.due < today ? ' ✓' : nd === q ? ' · next' : ''}`, cov[i], new Date(q.due + 'T00:00:00Z').toLocaleDateString(LOC, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), money2(q.profit), money2(extra ? q.need : q.estimate), ...(extra ? [money2(q.paid), money2(q.owed)] : [])].forEach((v, k) => { const td = document.createElement('td'); td.textContent = v; if (k > 2) td.className = 'fd-r'; tr.append(td); }); t.append(tr); });
@@ -4702,7 +4702,7 @@
       const row = document.createElement('div'); row.className = 'fd-row';
       const hi = document.createElement('label'); hi.className = 'fd-check'; const hc = document.createElement('input'); hc.type = 'checkbox'; hc.checked = !!Y.highIncome; hc.addEventListener('change', () => setYearData(BZSEL.year, (y) => { y.highIncome = hc.checked; })); hi.append(hc, ' Last year’s adjusted gross income was over $150,000 ($75,000 if married filing separately)');
       row.append(lbl(`Total tax on your ${BZSEL.year - 1} return`, bzNum(Y.priorTax, '$', (v) => setYearData(BZSEL.year, (y) => { y.priorTax = v; }), '10em')), hi);
-      d.append(row, phMsg(r.safeHarbor != null ? `Safe harbor: paying ${money2(r.safeHarbor)} in total (${Y.highIncome ? '110' : '100'}% of last year’s tax), on time in four parts, generally avoids an underpayment penalty even if you owe more in April. Each quarter asks for the smaller of that share and the set-aside amount.` : 'With last year’s total tax, each quarter can show the “safe harbor” amount: paying 100% of last year’s tax (110% at higher incomes) on time generally avoids an underpayment penalty.', 'fd-zero'));
+      d.append(row, phMsg(r.safeHarbor != null ? `Last-year figure: ${money2(r.safeHarbor)} in total (${Y.highIncome ? '110' : '100'}% of the last year’s tax you entered), split into four parts. Each quarter’s target is the smaller of that share and your set-aside amount. These are your own planning figures, not tax advice; ask your tax professional what to pay.` : 'Enter last year’s total tax to also see a last-year figure (100% of it, or 110% at higher incomes) split into four parts. These are your own planning figures, not tax advice; ask your tax professional what to pay.', 'fd-zero'));
       const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = `Payments made for ${BZSEL.year}`; d.append(h);
       (Y.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((x) => { const pr = document.createElement('div'); pr.className = 'fd-rb-row'; pr.append(`${x.date} · ${money2(x.amount)}`, rbtn('×', () => setYearData(BZSEL.year, (y) => { y.payments = (y.payments || []).filter((z) => z.id !== x.id); }))); d.append(pr); });
       const pd = document.createElement('input'); pd.type = 'date'; pd.className = 'fd-in'; pd.value = new Date().toISOString().slice(0, 10); let amt = null; const pa = bzNum('', 'Amount', (v) => { amt = v; });
