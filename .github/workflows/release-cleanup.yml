@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       dry_run: { description: 'Only list what would change (delete nothing)', type: boolean, default: false }
+permissions:
+  contents: read # the release token does the writing, in the other repo
 jobs:
   cleanup:
     runs-on: ubuntu-latest

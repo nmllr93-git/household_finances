@@ -7,6 +7,16 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell, dialog, cli
 const path = require('node:path');
 const fs = require('node:fs');
 const { fork, execFile } = require('node:child_process');
+
+// The app's own screens (setup, host, connect) are files in ui/. Only they may use the handlers that change this
+// computer (start a server, add logins, restore, trust a certificate...); a page from a server never can.
+const UI_DIR = path.join(__dirname, 'ui');
+function inUi(u) {
+  if (!/^file:/i.test(String(u || ''))) return false;
+  try { const rel = path.relative(UI_DIR, require('node:url').fileURLToPath(String(u).split(/[?#]/)[0])); return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel); } catch { return false; }
+}
+const fromApp = (e) => !!(e && e.senderFrame && inUi(e.senderFrame.url));
+const appOnly = (name, fn) => ipcMain.handle(name, (e, ...a) => { if (!fromApp(e)) throw new Error('Not allowed'); return fn(e, ...a); });
 let autoUpdater = null; try { ({ autoUpdater } = require('electron-updater')); } catch {} // missing only when running from source without npm install
 
 // The app was called "Household Finances" before it became Larenest: keep using that settings folder so nothing is lost.
@@ -91,7 +101,8 @@ async function stopServer() { if (child) { INFO = await call('stop'); keepAwake(
 // ---------- Tailscale (status only; turning it on/off is done in Tailscale itself) ----------
 let TS = { installed: false };
 function tailscale() {
-  const exe = process.platform === 'win32' ? ['C:\\Program Files\\Tailscale\\tailscale.exe', 'tailscale'] : ['/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
+  // Windows: full paths only (a bare name would also look in the current folder)
+  const exe = process.platform === 'win32' ? [...new Set([path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe'), 'C:\\Program Files\\Tailscale\\tailscale.exe'])] : ['/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
   const tryOne = (i) => { if (i >= exe.length) { TS = { installed: false }; buildTray(); return; }
     execFile(exe[i], ['status', '--json'], { timeout: 4000, windowsHide: true }, (err, out) => {
       if (err && err.code === 'ENOENT') return tryOne(i + 1);
@@ -112,6 +123,10 @@ function makeWindow() {
   win.webContents.on('will-attach-webview', (_e, wp, params) => { delete wp.preload; wp.nodeIntegration = false; wp.contextIsolation = true; if (params.src && !/^http:\/\/(localhost|127\.0\.0\.1):\d+\//.test(params.src)) _e.preventDefault(); });
   win.webContents.on('did-attach-webview', (_e, wc) => wc.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto):/.test(url)) shell.openExternal(url); return { action: 'deny' }; }));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto):/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  // the window only moves between the app's own screens and the computer you connected to; other sites open in the browser
+  const navOk = (u) => { if (inUi(u)) return true; try { const t = new URL(u); return /^https?:$/.test(t.protocol) && S.role === 'remote' && !!S.remoteUrl && t.hostname === new URL(S.remoteUrl).hostname; } catch { return false; } };
+  const guard = (e, u) => { if (navOk(u)) return; e.preventDefault(); if (/^https?:/i.test(u)) shell.openExternal(u); };
+  win.webContents.on('will-navigate', guard); win.webContents.on('will-redirect', guard);
   win.on('close', (e) => { if (!quitting && S.role === 'host') { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => { if (S.role === 'remote' && /^https?:/.test(url)) win.loadFile(path.join(__dirname, 'ui', 'connect.html'), { query: { failed: url } }); });
@@ -174,18 +189,18 @@ const loginItem = () => {
   try { app.setLoginItemSettings({ openAtLogin: !!S.startWithWindows, args: ['--hidden'] }); } catch {} };
 
 // ---------- setup + connect screens (preload.js) ----------
-ipcMain.handle('fd:defaults', () => ({ ...S, defaultDataDir: defaultDataDir(), dataDir: S.dataDir || defaultDataDir() }));
-ipcMain.handle('fd:pickFolder', async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the data folder', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; });
-ipcMain.handle('fd:hasData', (_e, dir) => fs.existsSync(path.join(dir || defaultDataDir(), 'finance.db')));
+appOnly('fd:defaults', () => ({ ...S, defaultDataDir: defaultDataDir(), dataDir: S.dataDir || defaultDataDir() }));
+appOnly('fd:pickFolder', async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the data folder', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; });
+appOnly('fd:hasData', (_e, dir) => fs.existsSync(path.join(dir || defaultDataDir(), 'finance.db')));
 // can this Windows user change files in the folder (and the database, if there is one)?
-ipcMain.handle('fd:canWrite', (_e, dir) => {
+appOnly('fd:canWrite', (_e, dir) => {
   const d = dir || defaultDataDir(), probe = path.join(d, '.write-test-' + process.pid);
   try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(probe, 'ok'); fs.unlinkSync(probe); } catch { return false; }
   const db = path.join(d, 'finance.db');
-  try { if (fs.existsSync(db)) { try { fs.accessSync(db, fs.constants.W_OK); } catch { fs.chmodSync(db, 0o666); fs.accessSync(db, fs.constants.W_OK); } } } catch { return false; }
+  try { if (fs.existsSync(db)) { try { fs.accessSync(db, fs.constants.W_OK); } catch { fs.chmodSync(db, process.platform === 'win32' ? 0o666 : 0o600); fs.accessSync(db, fs.constants.W_OK); } } } catch { return false; }
   return true;
 });
-ipcMain.handle('fd:startHost', async (_e, o) => {
+appOnly('fd:startHost', async (_e, o) => {
   if (insideInstall(o.dataDir)) throw new Error('Pick a folder outside the app\u2019s own folder (' + INSTALL_DIR + '). Updates replace everything in there, including your data.');
   const dir = o.dataDir || defaultDataDir(), restart = child && (dir !== (S.dataDir || defaultDataDir()));
   S = { ...S, role: 'host', mode: o.mode === 'host' ? 'host' : 'local', port: Number(o.port) || 8080, dataDir: dir === defaultDataDir() ? '' : dir, startWithWindows: !!o.startWithWindows };
@@ -195,12 +210,16 @@ ipcMain.handle('fd:startHost', async (_e, o) => {
   await startServer(); tailscale();
   return { ...INFO, books: await call('books') };
 });
-ipcMain.handle('fd:addUser', (_e, o) => call('addUser', o));
-ipcMain.handle('fd:logins', () => call('logins'));
-ipcMain.handle('fd:resetPassword', (e, o) => { if (!e.senderFrame || !/^file:/.test(e.senderFrame.url)) throw new Error('Not allowed'); return call('resetPassword', { name: o && o.name, password: o && o.password }); });
-ipcMain.handle('fd:openDashboard', async () => { await openDashboard(); return true; });
-ipcMain.handle('fd:useRemote', async () => { if (child) (intentional = true, await call('quit').catch(() => {})); S.role = 'remote'; saveSet(); buildTray(); await win.loadFile(path.join(__dirname, 'ui', 'connect.html')); });
-ipcMain.handle('fd:openHost', async (_e, url) => { S.role = 'remote'; S.remoteUrl = String(url).replace(/\/+$/, ''); saveSet(); await win.loadURL(S.remoteUrl + '/'); });
+appOnly('fd:addUser', (_e, o) => call('addUser', o));
+appOnly('fd:logins', () => call('logins'));
+appOnly('fd:resetPassword', (e, o) => { return call('resetPassword', { name: o && o.name, password: o && o.password }); });
+appOnly('fd:openDashboard', async () => { await openDashboard(); return true; });
+appOnly('fd:useRemote', async () => { if (child) (intentional = true, await call('quit').catch(() => {})); S.role = 'remote'; saveSet(); buildTray(); await win.loadFile(path.join(__dirname, 'ui', 'connect.html')); });
+appOnly('fd:openHost', async (_e, url) => {
+  let u; try { u = new URL(String(url)); } catch { throw new Error('Not a web address'); }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) throw new Error('Only http and https addresses can be opened');
+  S.role = 'remote'; S.remoteUrl = (u.origin + u.pathname).replace(/\/+$/, ''); saveSet(); await win.loadURL(S.remoteUrl + '/');
+});
 ipcMain.handle('fd:setupAgain', async () => { await win.loadFile(path.join(__dirname, 'ui', 'setup.html')); });
 
 // ---------- updates (GitHub Releases) ----------
@@ -290,16 +309,24 @@ const notifyHost = () => { try { if (win && !win.isDestroyed()) win.webContents.
 // HTTPS to another Larenest computer: trust its own certificate only if it's the one pinned from the connect screen
 const pinFile = () => path.join(app.getPath('userData'), 'tls-pins.json');
 const pins = () => { try { return JSON.parse(fs.readFileSync(pinFile(), 'utf8')) || []; } catch { return []; } };
-ipcMain.handle('fd:trustCert', (e, host, fp) => {
-  if (!e.senderFrame || !/^file:/.test(e.senderFrame.url) || !/^[0-9A-F]{64}$/i.test(String(fp || ''))) return false;
-  const l = [...new Set([String(fp).toUpperCase(), ...pins()])].slice(0, 20); try { fs.writeFileSync(pinFile(), JSON.stringify(l)); } catch {} return true;
+// Each pin is "host|FINGERPRINT" (host as the connect screen writes it: name or address, plus :port unless default),
+// so a certificate pinned for one computer is never accepted for another address. Older fingerprint-only pins are
+// tied to the first address they're used with.
+const savePins = (l) => { try { fs.writeFileSync(pinFile(), JSON.stringify(l.slice(0, 20))); } catch {} };
+appOnly('fd:trustCert', (e, host, fp) => {
+  const h = String(host || '').trim().toLowerCase();
+  if (!h || !/^[0-9A-F]{64}$/i.test(String(fp || ''))) return false;
+  const f = String(fp).toUpperCase(); savePins([...new Set([h + '|' + f, ...pins().filter((x) => x !== f)])]); return true;
 });
-app.on('certificate-error', (event, _wc, _url, _err, cert, cb) => {
-  let fp = ''; try { fp = require('crypto').createHash('sha256').update(Buffer.from(String(cert.data).replace(/-----[^-]+-----|\s/g, ''), 'base64')).digest('hex').toUpperCase(); } catch {}
-  if (fp && pins().includes(fp)) { event.preventDefault(); cb(true); } else cb(false);
+app.on('certificate-error', (event, _wc, url, _err, cert, cb) => {
+  let fp = '', host = ''; try { fp = require('crypto').createHash('sha256').update(Buffer.from(String(cert.data).replace(/-----[^-]+-----|\s/g, ''), 'base64')).digest('hex').toUpperCase(); } catch {}
+  try { host = new URL(url).host.toLowerCase(); } catch {}
+  const l = pins(); let ok = !!(fp && host && l.includes(host + '|' + fp));
+  if (!ok && fp && host && l.includes(fp)) { ok = true; savePins([host + '|' + fp, ...l.filter((x) => x !== fp)]); }
+  if (ok) { event.preventDefault(); cb(true); } else cb(false);
 });
-ipcMain.handle('fd:hostState', async () => { readSleep(); if (child) { await refresh().catch(() => {}); await refreshCloud(); } return hostState(); });
-ipcMain.handle('fd:hostAction', async (_e, act, arg) => {
+appOnly('fd:hostState', async () => { readSleep(); if (child) { await refresh().catch(() => {}); await refreshCloud(); } return hostState(); });
+appOnly('fd:hostAction', async (_e, act, arg) => {
   switch (act) {
     case 'start': await startServer(); break;
     case 'stop': await stopServer(); break;
@@ -342,15 +369,13 @@ function quitChild() {
   return new Promise((res) => { c.once('exit', () => res()); call('quit').catch(() => {}); setTimeout(() => { try { c.kill(); } catch {} }, 5000); });
 }
 let restorePicked = '';
-ipcMain.handle('fd:restorePick', async (e) => {
-  if (!e.senderFrame || !/^file:/.test(e.senderFrame.url)) throw new Error('Not allowed');
+appOnly('fd:restorePick', async (e) => {
   const r = await dialog.showOpenDialog(win, { title: 'Choose a Larenest backup', properties: ['openFile'], filters: [{ name: 'Larenest backups', extensions: ['lnbak', 'db'] }, { name: 'All files', extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   restorePicked = r.filePaths[0]; const name = path.basename(restorePicked);
   try { return { file: restorePicked, name, ...(await runRestore({ cmd: 'inspect', file: restorePicked })) }; } catch (err) { return { file: restorePicked, name, error: err.message }; }
 });
-ipcMain.handle('fd:restoreRun', async (e, o) => {
-  if (!e.senderFrame || !/^file:/.test(e.senderFrame.url)) throw new Error('Not allowed');
+appOnly('fd:restoreRun', async (e, o) => {
   if (!o || !o.file || o.file !== restorePicked) throw new Error('Pick the backup file again.');
   const dir = o.dataDir || S.dataDir || defaultDataDir();
   if (insideInstall(dir)) throw new Error('Pick a data folder outside the app\u2019s own folder (' + INSTALL_DIR + ').');

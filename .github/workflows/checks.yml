@@ -23,3 +23,11 @@ jobs:
       - run: npm run format:check
       - run: npm test
         timeout-minutes: 10
+      # The one-line Linux install pipes larenest.app/install.sh into sudo bash. That copy lives in the website repo
+      # and must stay the same as scripts/install-linux.sh (it went stale once, without the checksum and signature checks).
+      - name: Website installer matches scripts/install-linux.sh
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY_OWNER}/household_finances-releases/main/docs/install.sh" -o site-install.sh
+          if ! diff -q <(tr -d '\r' < site-install.sh) <(tr -d '\r' < scripts/install-linux.sh) >/dev/null; then
+            echo "::warning::larenest.app/install.sh differs from scripts/install-linux.sh. Copy it to household_finances-releases/docs/install.sh (a site change: needs approval)."
+          fi

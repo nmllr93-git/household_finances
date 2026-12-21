@@ -127,10 +127,19 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
     const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.textContent = 'It was reinstalled, continue';
     b.addEventListener('click', () => { window.__fdOkNewCert = true; b.remove(); go(raw); }); $('why').after(b);
   }
+  // Has this computer (by address or Larenest id) been reached over HTTPS before? Then a plain-HTTP answer is suspicious.
+  const seenTls = (u, j, m) => { const h = hostOf(u); return Object.keys(m).some((k) => k.slice(k.indexOf('|') + 1) === h) || !!(j && j.id && m['id|' + j.id]); };
+  function httpOnly(raw, u, j) {
+    say('This computer answered without encryption' + (j.name ? ' (' + j.name + ')' : '') + ', but it used an encrypted connection before.', 'bad');
+    explain(['If you didn’t change anything on that computer, don’t continue: another device on this network may be pretending to be your computer to catch your password. Scan the QR code in Host options on the computer instead; that always connects to the right one.',
+      'If you turned off its secure connection on purpose, you can continue, but your password and data will cross the network unencrypted.']);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.textContent = 'Continue without encryption';
+    b.addEventListener('click', () => { window.__fdOkHttp = true; b.remove(); go(u); }); $('why').after(b);
+  }
   async function go(raw) {
     let fp = ''; raw = String(raw || '').trim().replace(/[?#]fp=([0-9A-Fa-f]{64})\b.*$/, (m, f) => { fp = f.toUpperCase(); return ''; });
     let u = norm(raw); if (!u) { say('Enter an address.', 'bad'); return; }
-    const T = trustApi();
+    const T = trustApi(), known = fps(); // certificates saved before this attempt (not the ones this attempt adds)
     if (fp && T && /^https:/i.test(u)) { try { await T(hostOf(u), fp); setFp('qr|' + hostOf(u), fp); const j1 = await ping(u, 4000); if (j1 && j1.id) setFp('id|' + j1.id, fp); } catch (e) {} }
     // an http:// address of a computer that offers HTTPS: switch to it (encrypted), trusting the certificate it reports.
     // If that computer's certificate is different from last time, say so and let the person decide (it's expected after a reinstall).
@@ -144,6 +153,8 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
       const r = await fetch(u + '/api/ping', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
       const j = await r.json().catch(() => ({}));
       if (j.app !== 'larenest' && j.app !== 'household-finances') { say("Something answered at that address, but it isn't Larenest. Check the port.", 'bad'); return; }
+      // never drop from HTTPS to HTTP quietly for a computer we've had a secure connection with (someone on the Wi-Fi could be in the middle)
+      if (/^http:/i.test(u) && seenTls(u, j, known) && !window.__fdOkHttp) { httpOnly(raw, u, j); return; }
       save(u); remember(u, j); say('Connected. Opening…', 'ok');
       try { if (window.Capacitor) localStorage.setItem('fd-mode', 'remote'); } catch (e) {}
       if (window.FDApp && FDApp.openHost) FDApp.openHost(u); else { window.__fdOpening(u); location.href = u + homeQ(); }

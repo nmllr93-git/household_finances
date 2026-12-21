@@ -46,7 +46,7 @@ function userDataDir() {
 const APP_CFG = readCfg(path.join(ROOT, 'config.json'));
 const DATA_DIR = path.resolve(process.env.DATA_DIR || argOf('--data') || APP_CFG.dataDir || (process.env.FD_APPMODE ? userDataDir() : path.join(ROOT, 'data')));
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
-fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 }); // a new data folder is private to this account (Linux/Mac)
 // Per-install settings live in <data>/config.json: { "mode": "local" | "host", "port": 8080 }
 //   local = only this computer can open it (127.0.0.1); host = other devices on your network or Tailscale can too.
 // Environment variables PORT and HOST still win, so existing setups keep working unchanged.
@@ -54,7 +54,8 @@ const CFG_FILE = path.join(DATA_DIR, 'config.json');
 const CFG = { mode: 'host', port: 8080, ...readCfg(CFG_FILE) };
 const PORT = Number(process.env.PORT || argOf('--port') || CFG.port || 8080);
 const HOST = process.env.HOST || (CFG.mode === 'local' ? '127.0.0.1' : '0.0.0.0');
-const saveCfg = (patch) => { Object.assign(CFG, patch); fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2)); };
+const saveCfg = (patch) => { Object.assign(CFG, patch); fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2), { mode: 0o600 }); try { fs.chmodSync(CFG_FILE, 0o600); } catch {} }; // holds the cloud-copy key
+try { if (fs.existsSync(CFG_FILE)) fs.chmodSync(CFG_FILE, 0o600); } catch {}
 const SESSION_DAYS = 60;
 const MAX_BODY = 2 * 1024 * 1024; // 2 MB (a 5,000-row statement fits)
 
@@ -64,7 +65,7 @@ try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); } catch (e) { console.error
 // Clear the Read-only flag where we're allowed to, then check that writing works and explain if not.
 const DB_FILE = path.join(DATA_DIR, 'finance.db');
 for (const f of [DB_FILE, DB_FILE + '-wal', DB_FILE + '-shm']) {
-  try { if (fs.existsSync(f)) { try { fs.accessSync(f, fs.constants.W_OK); } catch { fs.chmodSync(f, 0o666); } } } catch {}
+  try { if (fs.existsSync(f)) { try { fs.accessSync(f, fs.constants.W_OK); } catch { fs.chmodSync(f, process.platform === 'win32' ? 0o666 : 0o600); } } } catch {}
 }
 const WRITE_HELP = `The server can't save to ${DATA_DIR}. Windows is blocking changes to the database files. Fix: in File Explorer right-click that folder → Properties → untick "Read-only" → Apply to all files; then Security tab → make sure your Windows user has "Modify". If the folder was made by an Administrator terminal or another account, either fix the permissions there or copy the folder to a new one you create (e.g. in Documents) and choose that folder instead.`;
 let DB_WRITABLE = true;
@@ -143,9 +144,11 @@ function setPassword(username, pw) {
     ON CONFLICT(username) DO UPDATE SET salt = excluded.salt, hash = excluded.hash`).run(username, salt, hashPw(pw, salt), new Date().toISOString());
   db.prepare('DELETE FROM sessions WHERE username = ?').run(username);
 }
+// The database keeps a SHA-256 of each sign-in token, not the token itself, so a copy of the database can't be used to sign in.
+const tokHash = (t) => 'h:' + crypto.createHash('sha256').update(String(t)).digest('base64url');
 function newSession(username) {
   const token = crypto.randomBytes(32).toString('base64url');
-  db.prepare('INSERT INTO sessions (token, username, expires) VALUES (?, ?, ?)').run(token, username, Date.now() + SESSION_DAYS * 864e5);
+  db.prepare('INSERT INTO sessions (token, username, expires) VALUES (?, ?, ?)').run(tokHash(token), username, Date.now() + SESSION_DAYS * 864e5);
   return token;
 }
 // ---------- encryption at rest: turn on/off, unlock, change password, unlock automatically on this computer ----------
@@ -212,7 +215,11 @@ encStartup();
 function sessionUser(req) {
   const m = /(?:^|;\s*)hf_session=([^;]+)/.exec(req.headers.cookie || '');
   if (!m) return null;
-  const s = db.prepare('SELECT username, expires FROM sessions WHERE token = ?').get(m[1]);
+  let s = db.prepare('SELECT username, expires FROM sessions WHERE token = ?').get(tokHash(m[1]));
+  if (!s && !m[1].startsWith('h:')) { // signed in before tokens were stored hashed: keep it, stored the new way from now on
+    s = db.prepare('SELECT username, expires FROM sessions WHERE token = ?').get(m[1]);
+    if (s) try { db.prepare('UPDATE sessions SET token = ? WHERE token = ?').run(tokHash(m[1]), m[1]); } catch {}
+  }
   if (!s || s.expires < Date.now()) return null;
   return s.username;
 }
@@ -221,10 +228,21 @@ const userBooks = (u) => db.prepare(`SELECT b.id, b.name, b.label, m.role FROM b
 const roleOf = (u, bookId) => (db.prepare('SELECT role FROM members WHERE username = ? AND book_id = ?').get(u, bookId) || {}).role;
 const canUse = (u, bookId) => !!db.prepare('SELECT 1 FROM members WHERE username = ? AND book_id = ?').get(u, bookId);
 
-// Slow down password guessing: 10 failures per address per 15 minutes.
-const fails = new Map();
-const tooMany = (ip) => { const f = fails.get(ip); return f && f.n >= 10 && Date.now() - f.t < 15 * 60e3; };
-const noteFail = (ip) => { const f = fails.get(ip); fails.set(ip, f && Date.now() - f.t < 15 * 60e3 ? { n: f.n + 1, t: f.t } : { n: 1, t: Date.now() }); };
+// Slow down password guessing: 10 failures per 15 minutes, counted per address AND per target (the login name, or the
+// encryption password), so signing in correctly as yourself never wipes the count against someone else's password.
+const FAIL_WINDOW = 15 * 60e3, FAIL_MAX = 10, fails = new Map();
+const failKeys = (ip, target) => ['ip:' + ip, ...(target ? [target] : [])];
+const tooMany = (ip, target) => failKeys(ip, target).some((k) => { const f = fails.get(k); return f && f.n >= FAIL_MAX && Date.now() - f.t < FAIL_WINDOW; });
+const noteFail = (ip, target) => {
+  const now = Date.now();
+  if (fails.size > 5000) for (const [k, f] of fails) if (now - f.t >= FAIL_WINDOW) fails.delete(k); // don't grow forever
+  let n = 0;
+  for (const k of failKeys(ip, target)) { const f = fails.get(k); const v = f && now - f.t < FAIL_WINDOW ? { n: f.n + 1, t: f.t } : { n: 1, t: now }; fails.set(k, v); n = Math.max(n, v.n); }
+  // A growing pause after the third miss in a row makes scripted guessing slower still (at most 2 seconds)
+  return n > 3 ? new Promise((r) => setTimeout(r, Math.min(2000, 125 * 2 ** (n - 3)))) : null;
+};
+// A success clears only the count for what was just proven (that login, or the encryption password); the address count runs out on its own.
+const clearFail = (target) => { if (target) fails.delete(target); };
 
 // ---------- HTTP helpers ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -232,7 +250,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
   // Plaid Link runs in their own frames from their own sites, only when you connect a bank with your own keys
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdn.plaid.com; frame-src https://cdn.plaid.com https://*.plaid.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.plaid.com; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdn.plaid.com; frame-src https://cdn.plaid.com https://*.plaid.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.plaid.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
 };
 function send(res, code, body, headers = {}) {
   const isObj = body !== null && typeof body === 'object' && !Buffer.isBuffer(body);
@@ -248,7 +266,8 @@ function readJson(req, max = MAX_BODY) {
   });
 }
 function serveStatic(req, res, urlPath) {
-  let rel = decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath);
+  let rel; try { rel = decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath); } catch { return send(res, 400, 'Bad request'); }
+  if (rel.includes('\0')) return send(res, 400, 'Bad request');
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 404, 'Not found');
   fs.stat(file, (err, st) => {
@@ -387,7 +406,8 @@ const MARKET = require('./core/market.js').createMarketData({
 const SF_FILE = path.join(DATA_DIR, 'simplefin.json');
 const sfAll = () => { try { return JSON.parse(fs.readFileSync(SF_FILE, 'utf8')) || {}; } catch { return {}; } };
 const SIMPLEFIN = require('./core/simplefin.js').createSimpleFin({
-  request: async (method, url, headers) => { const r = await fetch(url, { method, headers: { 'User-Agent': 'household-finance', ...headers }, signal: AbortSignal.timeout(60000) }); return { status: r.status, text: await r.text() }; },
+  // no redirects: a redirect would skip the address check in core/simplefin.js
+  request: async (method, url, headers) => { const r = await fetch(url, { method, headers: { 'User-Agent': 'household-finance', ...headers }, redirect: 'error', signal: AbortSignal.timeout(60000) }); return { status: r.status, text: await r.text() }; },
   load: (id) => openObj(sfAll()[id]) || null,
   save: (id, st) => { const a = sfAll(); if (st) a[id] = sealObj(st); else delete a[id]; privWrite(SF_FILE, a); },
   bookData: (id) => { const p = (r) => { try { return JSON.parse(r.json); } catch { return {}; } }; return { imports: BOOKS_STORE.listDocs(id, 'imports').map(p), accounts: BOOKS_STORE.listDocs(id, 'accounts').map(p) }; },
@@ -506,6 +526,9 @@ const DIGEST = require('./digest.js');
 const DIGEST_FILE = () => path.join(DATA_DIR, 'digest.json');
 const digestCfg = () => { try { return JSON.parse(fs.readFileSync(DIGEST_FILE(), 'utf8')) || {}; } catch { return {}; } };
 const digestSave = (c) => privWrite(DIGEST_FILE(), c, true);
+// The mail password is sealed with this computer's key, like bank credentials (older files kept it as plain text)
+const smtpPass = (p) => (typeof p === 'string' ? p : (p && openObj(p)) || '');
+const smtpOf = (c) => (c.smtp ? { ...c.smtp, pass: smtpPass(c.smtp.pass) } : c.smtp);
 const ownerName = () => (db.prepare('SELECT username FROM users ORDER BY rowid LIMIT 1').get() || {}).username;
 async function digestFor(username) {
   const parts = []; let total = '';
@@ -519,7 +542,7 @@ async function sendDigest(username) {
   if (!c.smtp || !c.smtp.host) throw new Error('The server owner hasn’t set up email sending yet.');
   if (!u || !u.email) throw new Error('Add your email address first.');
   const d = await digestFor(username); if (!d) throw new Error('Nothing to report yet: import some transactions first.');
-  await DIGEST.sendMail(c.smtp, { to: u.email, ...d });
+  await DIGEST.sendMail(smtpOf(c), { to: u.email, ...d });
   const c2 = digestCfg(); ((c2.users = c2.users || {})[username] = { ...(c2.users[username] || {}), lastSent: Date.now() }); digestSave(c2);
 }
 let digestBusy = false;
@@ -534,6 +557,9 @@ async function checkDigests() {
 }
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 
+// A browser names the page that sent a request in Origin: refuse one from another site (no header = not a browser page)
+const badOrigin = (req) => { if (!req.headers.origin) return false; try { return new URL(req.headers.origin).host !== req.headers.host; } catch { return true; } };
+
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
   const ip = req.socket.remoteAddress;
@@ -541,30 +567,32 @@ async function api(req, res, url) {
   { const m = /(?:^|:)100\.(\d+)\.\d+\.\d+$/.exec(ip || ''); if (m && +m[1] >= 64 && +m[1] <= 127 && !lanAddrs().includes(ip.replace(/^::ffff:/, ''))) TS_SEEN = Date.now(); }
 
   // ping: lets the desktop/phone connect screen confirm an address really is this app (no login, no data)
-  if (parts[1] === 'ping') { res.setHeader('Access-Control-Allow-Origin', '*'); if (!CFG.serverId) { try { saveCfg({ serverId: crypto.randomBytes(9).toString('base64url') }); } catch {} } return send(res, 200, { app: 'larenest', version: require('./package.json').version, id: CFG.serverId || '', name: os.hostname(), tls: SELFTLS ? { fp: SELFTLS.fp } : null, tsUrl: tsHttps().url }); }
+  if (parts[1] === 'ping') { res.setHeader('Access-Control-Allow-Origin', '*'); if (!CFG.serverId) { try { saveCfg({ serverId: crypto.randomBytes(9).toString('base64url') }); } catch {} } return send(res, 200, { app: 'larenest', ...(req.headers.origin ? {} : { version: require('./package.json').version }), id: CFG.serverId || '', name: os.hostname(), tls: SELFTLS ? { fp: SELFTLS.fp } : null, tsUrl: tsHttps().url }); }
 
   // encryption: status and unlock work without signing in (the password is the permission); everything else waits for unlock
   if (parts[1] === 'encryption' && (parts[2] === 'status' || parts[2] === 'unlock')) {
     if (parts[2] === 'status') return send(res, 200, encStatus());
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
-    if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
+    if (tooMany(ip, 'unlock')) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
     const b = await readJson(req);
-    if (!encUnlock({ password: b.password ?? null, recovery: b.recovery ?? null })) { noteFail(ip); return send(res, 403, { error: 'Wrong password or recovery key.' }); }
-    fails.delete(ip); return send(res, 200, encStatus());
+    if (!encUnlock({ password: b.password ?? null, recovery: b.recovery ?? null })) { await noteFail(ip, 'unlock'); return send(res, 403, { error: 'Wrong password or recovery key.' }); }
+    clearFail('unlock'); return send(res, 200, encStatus());
   }
   if (ENC_ON && !DEK) return send(res, 423, { error: 'The data on this server is encrypted and locked.', locked: true });
 
   if (parts[1] === 'login' && req.method === 'POST') {
-    if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
     const { username, password } = await readJson(req);
     const u = String(username || '').trim().toLowerCase();
-    if (!u || !password || !checkPw(u, String(password))) { noteFail(ip); return send(res, 401, { error: 'Wrong username or password.' }); }
-    fails.delete(ip);
+    if (tooMany(ip, u && 'user:' + u)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (!u || !password || !checkPw(u, String(password))) { await noteFail(ip, u && 'user:' + u); return send(res, 401, { error: 'Wrong username or password.' }); }
+    clearFail('user:' + u);
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(u), SESSION_DAYS * 86400) });
   }
   if (parts[1] === 'logout' && req.method === 'POST') {
     const m = /(?:^|;\s*)hf_session=([^;]+)/.exec(req.headers.cookie || '');
-    if (m) db.prepare('DELETE FROM sessions WHERE token = ?').run(m[1]);
+    if (m) db.prepare('DELETE FROM sessions WHERE token IN (?, ?)').run(tokHash(m[1]), m[1]);
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
   }
 
@@ -574,6 +602,7 @@ async function api(req, res, url) {
     if (!inv) return send(res, 404, { error: 'This invite link has expired or was already used. Ask for a new one.' });
     if (req.method === 'GET') return send(res, 200, inv.view);
     if (req.method === 'POST') {
+      if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
       if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
       const b = await readJson(req), u = String(b.username || '').trim().toLowerCase();
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(u)) return send(res, 400, { error: 'That login name is taken. Pick another.' });
@@ -581,7 +610,7 @@ async function api(req, res, url) {
         const ids = (inv.data.books || []).filter((x) => db.prepare('SELECT 1 FROM books WHERE id = ?').get(x.id)).map((x) => x.id + (x.role === 'view' ? ':view' : ''));
         if (inv.data.newBook) { const nb = createBook(inv.data.newBook.name, false); ids.unshift(nb.id); }
         addUser(u, String(b.password || ''), ids);
-      } catch (e) { noteFail(ip); return send(res, 400, { error: e.message }); }
+      } catch (e) { await noteFail(ip); return send(res, 400, { error: e.message }); }
       db.prepare('UPDATE invites SET used_by = ? WHERE token = ?').run(u, inv.row.token);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(u), SESSION_DAYS * 86400) });
     }
@@ -598,7 +627,7 @@ async function api(req, res, url) {
   const user = sessionUser(req);
   if (!user) return send(res, 401, { error: 'Not signed in' });
   // Writes must come from this site's own pages.
-  if (req.method !== 'GET' && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(res, 403, { error: 'Bad origin' });
+  if (req.method !== 'GET' && badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
 
   if (parts[1] === 'encryption') { // turn on/off, change password, automatic unlock: server owner only
     const owner = ownerName();
@@ -676,7 +705,7 @@ async function api(req, res, url) {
     if (req.method === 'POST' && !parts[2]) {
       const b = await readJson(req);
       if (b.smtp) { if (user !== owner) return send(res, 403, { error: `Only ${owner} (who set up this server) can change the email account.` });
-        const old = c.smtp || {}, sm = b.smtp; c.smtp = { host: String(sm.host || '').trim().slice(0, 120), port: Math.max(1, Math.min(65535, Number(sm.port) || 587)), user: String(sm.user || '').trim().slice(0, 120), from: String(sm.from || '').trim().slice(0, 120), pass: typeof sm.pass === 'string' && sm.pass ? sm.pass.slice(0, 200) : old.pass || '' }; }
+        const old = c.smtp || {}, sm = b.smtp; c.smtp = { host: String(sm.host || '').trim().slice(0, 120), port: Math.max(1, Math.min(65535, Number(sm.port) || 587)), user: String(sm.user || '').trim().slice(0, 120), from: String(sm.from || '').trim().slice(0, 120), pass: typeof sm.pass === 'string' && sm.pass ? sealObj(sm.pass.slice(0, 200)) : old.pass ? (typeof old.pass === 'string' ? sealObj(old.pass) : old.pass) : '' }; }
       if (b.me) { const m = b.me, email = String(m.email || '').trim(); if (email && !EMAIL_RE.test(email)) return send(res, 400, { error: 'That email address doesn’t look right.' });
         c.users[user] = { ...(c.users[user] || {}), email, on: !!m.on && !!email, day: Math.max(0, Math.min(6, Number(m.day) || 0)), hour: Math.max(0, Math.min(23, Number(m.hour) || 0)) }; }
       digestSave(c); return send(res, 200, { ok: true });
@@ -897,7 +926,7 @@ function start(opts = {}) {
         if (url.pathname.startsWith('/api/')) return send(res, 403, { error: 'This server only accepts encrypted connections from other devices. Open the https:// address instead.', https: to });
         // pages: go to the encrypted address, bringing this device's own settings along (they're kept per address by the browser)
         if (req.method !== 'GET' || !/\.html$|\/$/.test(url.pathname)) { res.writeHead(307, { Location: to, 'Cache-Control': 'no-store' }); return res.end(); }
-        const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Larenest</title><p style="font-family:sans-serif">Opening the secure address…</p><script>(function(){var to=${JSON.stringify(to).replace(/</g, '\\u003c')};try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^fd-/.test(k)&&k!=='fd-lock')o[k]=localStorage.getItem(k);}if(Object.keys(o).length){to=to.split('#')[0]+'#fdcarry='+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}}catch(e){}location.replace(to);})();</script><noscript><a href="${to.replace(/"/g, '&quot;')}">Continue to the secure address</a></noscript>`;
+        const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Larenest</title><p style="font-family:sans-serif">Opening the secure address…</p><script>(function(){var to=${JSON.stringify(to).replace(/</g, '\\u003c')};try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^fd-/.test(k)&&k!=='fd-lock')o[k]=localStorage.getItem(k);}if(Object.keys(o).length){to=to.split('#')[0]+'#fdcarry='+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}}catch(e){}location.replace(to);})();</script><noscript><a href="${to.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}">Continue to the secure address</a></noscript>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" }); return res.end(body);
       }
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
@@ -923,7 +952,8 @@ function start(opts = {}) {
     hs = https.createServer({ cert: SELFTLS.cert, key: SELFTLS.key, SNICallback: (name, cb) => cb(null, TSCTX && TSTLS && name === TSTLS.name ? TSCTX : selfCtx) }, handler);
   } catch (e) { SELFTLS = null; console.error('HTTPS is off (couldn’t make this computer’s certificate):', e.message); }
   const front = net.createServer((sock) => {
-    sock.once('data', (b) => { sock.pause(); sock.unshift(b); (hs && b[0] === 0x16 ? hs : server).emit('connection', sock); process.nextTick(() => sock.resume()); });
+    sock.setTimeout(30000, () => sock.destroy()); // a connection that never sends anything is closed after 30 seconds
+    sock.once('data', (b) => { sock.setTimeout(0); sock.pause(); sock.unshift(b); (hs && b[0] === 0x16 ? hs : server).emit('connection', sock); process.nextTick(() => sock.resume()); });
     sock.on('error', () => {});
   });
   FRONT = front; HTTPS = hs;

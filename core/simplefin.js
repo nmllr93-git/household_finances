@@ -65,7 +65,10 @@
     if (!a) return true;
     if (a === 'localhost' || a.endsWith('.local') || a.endsWith('.internal') || a.endsWith('.localdomain')) return true;
     // IPv6 loopback / unique-local / link-local
-    if (a === '::1' || a === '::' || /^fe80:/.test(a) || /^f[cd][0-9a-f]{2}:/.test(a)) return true;
+    if (a === '::1' || a === '::' || /^fe[89ab][0-9a-f]:/.test(a) || /^f[cd][0-9a-f]{2}:/.test(a) || /^ff[0-9a-f]{2}:/.test(a)) return true;
+    // IPv4 written inside IPv6 (::ffff:127.0.0.1, ::ffff:7f00:1, ::127.0.0.1, 64:ff9b::a00:1): judge the IPv4 part
+    const v6 = a.match(/^(?:::(?:ffff(?::0{1,4})?:)?|64:ff9b::)(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/);
+    if (v6) { if (v6[1]) return isPrivateAddress(v6[1]); const hi = parseInt(v6[2], 16), lo = parseInt(v6[3], 16); return isPrivateAddress([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.')); }
     const m = a.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
     if (m) {
       const [n1, n2] = [Number(m[1]), Number(m[2])];
@@ -75,19 +78,22 @@
       if (n1 === 192 && n2 === 168) return true; // RFC1918
       if (n1 === 169 && n2 === 254) return true; // link-local
       if (n1 === 0) return true; // "this network"
+      if (n1 === 100 && n2 >= 64 && n2 <= 127) return true; // shared/carrier-grade NAT, which Tailscale uses
+      if (n1 === 198 && (n2 === 18 || n2 === 19)) return true; // benchmarking
       if (n1 >= 224) return true; // multicast/reserved
       return false;
     }
     return false; // not a literal IP and not an obviously-local name; resolved below if we can
   }
-  async function assertPublicUrl(urlString) {
+  async function assertPublicUrl(urlString, msg = 'That setup token points to an address this server won’t connect to.') {
     const u = new URL(urlString);
-    if (isPrivateAddress(u.hostname)) throw err(400, 'That setup token points to an address this server won’t connect to.');
+    if (u.protocol !== 'https:' || isPrivateAddress(u.hostname)) throw err(400, msg);
     if (dnsLookup) {
       let addrs; try { addrs = await dnsLookup(u.hostname); } catch { return; } // if lookup fails, let the real request surface the error
-      for (const a of addrs || []) if (isPrivateAddress(a.address)) throw err(400, 'That setup token points to an address this server won’t connect to.');
+      for (const a of addrs || []) if (isPrivateAddress(a.address)) throw err(400, msg);
     }
   }
+  const BAD_ACCESS = 'SimpleFIN gave this server an address it won’t connect to (only public https addresses are allowed). Disconnect and connect again with a new setup token.';
 
   function createSimpleFin(env) {
     const busy = new Set();
@@ -102,10 +108,12 @@
       if (r.status === 403) throw err(400, 'SimpleFIN says this setup token was already used or has expired. Make a new one in SimpleFIN Bridge and paste that.');
       if (r.status >= 400) throw err(502, 'SimpleFIN returned an error (HTTP ' + r.status + '). Try again in a few minutes.');
       const access = String(r.text || '').trim(); try { splitAccess(access); } catch { throw err(502, 'SimpleFIN sent back something unexpected. Try a new setup token.'); }
+      await assertPublicUrl(access, BAD_ACCESS); // the address SimpleFIN sends back gets the same check as the one in the token
       return access;
     }
     async function pull(access, startUnix) {
       const { base, auth } = splitAccess(access);
+      await assertPublicUrl(base, BAD_ACCESS); // checked again before every sync (a saved address, or a name that now points elsewhere)
       const r = await env.request('GET', `${base}/accounts?start-date=${Math.floor(startUnix)}&pending=1`, { Authorization: auth }); // pending ones are shown, never saved
       if (r.status === 402) throw err(402, 'Your SimpleFIN subscription needs attention (payment required). Check your SimpleFIN Bridge account.');
       if (r.status === 403) throw err(403, 'SimpleFIN refused this connection. It may have been revoked; disconnect and connect again with a new setup token.');
@@ -248,5 +256,5 @@
     async function syncAll(bookIds) { const out = {}; for (const id of bookIds) { try { const st = await env.load(id); if (st && st.access) out[id] = await sync(id, true); } catch (e) { out[id] = { error: e.message }; } } return out; }
     return { handle, sync, syncAll, claim, guessKind };
   }
-  return { createSimpleFin, createBankSync: createSimpleFin, guessKind, splitAccess, clean, err };
+  return { createSimpleFin, createBankSync: createSimpleFin, guessKind, splitAccess, clean, err, isPrivateAddress };
 });

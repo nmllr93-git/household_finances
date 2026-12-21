@@ -1,5 +1,7 @@
 # Larenest handoff
 
+Updated 2026-12-21: security review fixes (PR #21, not released) and standing rule 12 restored; see §6a.
+
 Updated 2026-12-11: working through the 2026-12-11 backlog gaps in `docs/FUTURE.md` one at a time (Nate's order: subscriptions, alerts, price history, backups, household split, calendar feed, year-in-review share card; sinking funds on hold). All 7 items (subscription detector, alerts beyond the app, price history, backup gaps, per-purchase household split, bills calendar, year-in-review share card) are committed, not released — see §6 and docs/FUTURE.md. Pushing to `main` waits on Nate's OK of the screenshots (styling rule).
 
 Updated 2026-12-02 (later): added a fourth small fix on `main`, not yet released — a one-time Needs-attention tip once a dashboard has 10+ entries saved through "Add income or an expense by hand," pointing out that importing a statement (or bank sync) can save the retyping. See §6. `public/sw.js` cache bumped to `hf-v167`. The user asked where else users might get caught up; candidates discussed but not yet built are in §7 under "Accessibility / less-technical-user pass."
@@ -46,6 +48,7 @@ Status as of 2026-12-01:
 9. Never paste or store secrets. Pace API calls.
 10. The user wants a reminder, whenever a chat gets long, that starting a fresh chat is cheaper. A long thread re-reads its whole history on every message. Prefer one chat per task or release, and use this file to start it.
 11. Keep this handoff and `docs/FUTURE.md` current when work changes what is done, planned or still unverified, so the next agent has an accurate starting point.
+12. **Do a security/hardening review of the codebase after larger releases, or after two weeks of none having been performed** — whichever comes first. Check auth/session handling, injection and path-traversal risks, secrets handling, third-party API/token handling (Plaid, SimpleFIN, market data), TLS/cert handling, client-side XSS risk from imported/OCR'd data, the desktop/phone shells and the release pipeline. Log the date and findings in §6a below so the next session can see when the last review happened and what it covered. (Restored 2026-12-21; it had dropped out of this file.)
 
 ## 3. Release runbook
 
@@ -165,6 +168,16 @@ Original findings:
 Re-profile after both fixes (commits `1f3283e` + `441038c`, 2026-11-30, same synthetic 10-year book, same Playwright methodology): a real edit now shows `render()` called 1-2x (the pre-existing, legitimate "loading" + "loaded" double bump from `runtime.js`'s `load()` — unrelated to either bug, not something either fix touches) and `redrawAll()` called **0x** (previously 1x). A synthetic version-bump pass dropped from ~1070-1280ms to **~290-430ms** — better than the originally-estimated "roughly half," because fixing `layoutSync()` also stopped its own `showGroup()` tab-rebuild from running on every version bump, which the original profiling hadn't isolated as a separate cost. Every draw name with exactly one DOM element is now invoked exactly once per version bump (confirmed via an instrumented `dash.draw`); the two draw names with two real elements (`kBudgetMonth`, `catChip`) are invoked twice, correctly.
 
 **Decision (2026-11-30): shelved.** The user reviewed the ~300-430ms per-edit figure on a 10-year book and decided that's acceptable for now — full E2 (dirty-until-shown hidden panels, per-param revision tracking) is not scheduled. Revisit only if render cost becomes a felt problem in practice; if it does, the next profiling step (not yet done) would be breaking the remaining ~300-430ms down by visible-vs-hidden draws specifically, to see how much is genuinely wasted on off-screen tabs versus just the cost of drawing what's actually on screen.
+
+## 6a. Security reviews (standing rule 12)
+
+Next review due: after the next larger release, or by **2027-01-04**, whichever comes first.
+
+- **2026-12-10** (first review): read-only. Six medium findings, all fixed the same day in commit `62f7708`: SimpleFIN setup-token SSRF guard, bank-sync credentials sealed with a machine-bound key, `privWrite()` (0600) for `digest.json`/`api-keys.json`, CSV formula-injection escaping, `enc1:` look-alike values now encrypted (`sealedWith()`), SMTP header-injection checks (`assertHeaderSafe()`). Hardening notes left open then are covered by the 2026-12-21 review below.
+- **2026-12-21**: full read-only review of both repos at app `51185b5` / site `c385b0c` (report: the "Larenest security review" Claude Doc in the project). No critical/high. 7 medium (M1–M7), 12 low (L1–L12). Fixes, same day, in PR #21 (branch `security-review-2026-12-21`, not released):
+  - Fixed: M2 (connect screen HTTPS→HTTP stop screen), M3 (desktop IPC sender checks, `openHost` http(s) only, navigation guard, per-host pins), M4 (Android: other hosts open in the browser, `trustCert` only from the start page, per-host pins with migration), M5 (failed-password limits per login/unlock as well as per address; growing delay), M6 (SimpleFIN guard on the returned access URL, before each sync, no redirects, more ranges), M7 (release token, Linux signing key and Android keystore only in publish jobs that never run npm/Gradle), L3 part (Origin check on sign-in/invite/unlock), L4, L5 part (session tokens stored hashed), L6, L8 part (Node download checksums, `permissions:` blocks, version via `env:`), L9, L12.
+  - M1 (stale `docs/install.sh` on larenest.app): fix prepared as a PR in `household_finances-releases`, **needs Nate's approval to merge** (public site).
+  - Still open: L1 (Android `allowBackup` default: Nate to choose off vs device-to-device only), L2 (iPhone needs plain HTTP on home Wi-Fi), L3 rest (Host-header allowlist, JSON content-type on writes), L5 rest (calendar tokens kept in backups), L7 (view-only logins can add/delete shared-balance entries: confirm intent), L10 (site loads Google Fonts; site change), L11 (desktop build-tool advisories; `npm audit fix` changes nothing, needs an electron-builder bump), and the GitHub-settings items only Nate can do: make `RELEASES_TOKEN` a fine-grained token limited to Contents on the releases repo with an expiry, add a required-approval environment for the publish jobs, check branch protection and Dependabot alerts. Not verified on real devices: M2, M3, M4.
 
 ## 7. Open items and things not verified
 
