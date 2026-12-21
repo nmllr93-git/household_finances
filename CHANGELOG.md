@@ -22,6 +22,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: a split line with an amount but no category was dropped when saving, so the split no longer added up to the purchase. Business “Mark these” also no longer clears a purchase’s split or who-it’s-for shares
 - Fixed: after switching between Personal and Shared, your own report tabs, an open transaction editor and a selection could carry over into the other dashboard
 - Fixed: “Sync now” approved newly found bank accounts as if you had pressed Save accounts. New accounts now wait until you save them, as the screen says
+- Desktop: when Larenest started at sign-in, “Open dashboard” in the tray and opening the app from its shortcut did nothing; they now open the window. A desktop app set to connect to another computer now shows its connect screen when that computer is off, instead of no window at all
 
 ## Desktop 1.0.47
 
