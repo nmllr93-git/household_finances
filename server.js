@@ -221,10 +221,21 @@ const userBooks = (u) => db.prepare(`SELECT b.id, b.name, b.label, m.role FROM b
 const roleOf = (u, bookId) => (db.prepare('SELECT role FROM members WHERE username = ? AND book_id = ?').get(u, bookId) || {}).role;
 const canUse = (u, bookId) => !!db.prepare('SELECT 1 FROM members WHERE username = ? AND book_id = ?').get(u, bookId);
 
-// Slow down password guessing: 10 failures per address per 15 minutes.
-const fails = new Map();
-const tooMany = (ip) => { const f = fails.get(ip); return f && f.n >= 10 && Date.now() - f.t < 15 * 60e3; };
-const noteFail = (ip) => { const f = fails.get(ip); fails.set(ip, f && Date.now() - f.t < 15 * 60e3 ? { n: f.n + 1, t: f.t } : { n: 1, t: Date.now() }); };
+// Slow down password guessing: 10 failures per 15 minutes, counted per address AND per target (the login name, or the
+// encryption password), so signing in correctly as yourself never wipes the count against someone else's password.
+const FAIL_WINDOW = 15 * 60e3, FAIL_MAX = 10, fails = new Map();
+const failKeys = (ip, target) => ['ip:' + ip, ...(target ? [target] : [])];
+const tooMany = (ip, target) => failKeys(ip, target).some((k) => { const f = fails.get(k); return f && f.n >= FAIL_MAX && Date.now() - f.t < FAIL_WINDOW; });
+const noteFail = (ip, target) => {
+  const now = Date.now();
+  if (fails.size > 5000) for (const [k, f] of fails) if (now - f.t >= FAIL_WINDOW) fails.delete(k); // don't grow forever
+  let n = 0;
+  for (const k of failKeys(ip, target)) { const f = fails.get(k); const v = f && now - f.t < FAIL_WINDOW ? { n: f.n + 1, t: f.t } : { n: 1, t: now }; fails.set(k, v); n = Math.max(n, v.n); }
+  // A growing pause after the third miss in a row makes scripted guessing slower still (at most 2 seconds)
+  return n > 3 ? new Promise((r) => setTimeout(r, Math.min(2000, 125 * 2 ** (n - 3)))) : null;
+};
+// A success clears only the count for what was just proven (that login, or the encryption password); the address count runs out on its own.
+const clearFail = (target) => { if (target) fails.delete(target); };
 
 // ---------- HTTP helpers ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -534,6 +545,9 @@ async function checkDigests() {
 }
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 
+// A browser names the page that sent a request in Origin: refuse one from another site (no header = not a browser page)
+const badOrigin = (req) => { if (!req.headers.origin) return false; try { return new URL(req.headers.origin).host !== req.headers.host; } catch { return true; } };
+
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
   const ip = req.socket.remoteAddress;
@@ -547,19 +561,21 @@ async function api(req, res, url) {
   if (parts[1] === 'encryption' && (parts[2] === 'status' || parts[2] === 'unlock')) {
     if (parts[2] === 'status') return send(res, 200, encStatus());
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
-    if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
+    if (tooMany(ip, 'unlock')) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
     const b = await readJson(req);
-    if (!encUnlock({ password: b.password ?? null, recovery: b.recovery ?? null })) { noteFail(ip); return send(res, 403, { error: 'Wrong password or recovery key.' }); }
-    fails.delete(ip); return send(res, 200, encStatus());
+    if (!encUnlock({ password: b.password ?? null, recovery: b.recovery ?? null })) { await noteFail(ip, 'unlock'); return send(res, 403, { error: 'Wrong password or recovery key.' }); }
+    clearFail('unlock'); return send(res, 200, encStatus());
   }
   if (ENC_ON && !DEK) return send(res, 423, { error: 'The data on this server is encrypted and locked.', locked: true });
 
   if (parts[1] === 'login' && req.method === 'POST') {
-    if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
     const { username, password } = await readJson(req);
     const u = String(username || '').trim().toLowerCase();
-    if (!u || !password || !checkPw(u, String(password))) { noteFail(ip); return send(res, 401, { error: 'Wrong username or password.' }); }
-    fails.delete(ip);
+    if (tooMany(ip, u && 'user:' + u)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
+    if (!u || !password || !checkPw(u, String(password))) { await noteFail(ip, u && 'user:' + u); return send(res, 401, { error: 'Wrong username or password.' }); }
+    clearFail('user:' + u);
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(u), SESSION_DAYS * 86400) });
   }
   if (parts[1] === 'logout' && req.method === 'POST') {
@@ -574,6 +590,7 @@ async function api(req, res, url) {
     if (!inv) return send(res, 404, { error: 'This invite link has expired or was already used. Ask for a new one.' });
     if (req.method === 'GET') return send(res, 200, inv.view);
     if (req.method === 'POST') {
+      if (badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
       if (tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
       const b = await readJson(req), u = String(b.username || '').trim().toLowerCase();
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(u)) return send(res, 400, { error: 'That login name is taken. Pick another.' });
@@ -581,7 +598,7 @@ async function api(req, res, url) {
         const ids = (inv.data.books || []).filter((x) => db.prepare('SELECT 1 FROM books WHERE id = ?').get(x.id)).map((x) => x.id + (x.role === 'view' ? ':view' : ''));
         if (inv.data.newBook) { const nb = createBook(inv.data.newBook.name, false); ids.unshift(nb.id); }
         addUser(u, String(b.password || ''), ids);
-      } catch (e) { noteFail(ip); return send(res, 400, { error: e.message }); }
+      } catch (e) { await noteFail(ip); return send(res, 400, { error: e.message }); }
       db.prepare('UPDATE invites SET used_by = ? WHERE token = ?').run(u, inv.row.token);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, newSession(u), SESSION_DAYS * 86400) });
     }
@@ -598,7 +615,7 @@ async function api(req, res, url) {
   const user = sessionUser(req);
   if (!user) return send(res, 401, { error: 'Not signed in' });
   // Writes must come from this site's own pages.
-  if (req.method !== 'GET' && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(res, 403, { error: 'Bad origin' });
+  if (req.method !== 'GET' && badOrigin(req)) return send(res, 403, { error: 'Bad origin' });
 
   if (parts[1] === 'encryption') { // turn on/off, change password, automatic unlock: server owner only
     const owner = ownerName();

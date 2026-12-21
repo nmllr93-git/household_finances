@@ -5,6 +5,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Security: wrong-password limits are now counted per login and for the encryption password, so signing in correctly as yourself no longer resets the count of wrong guesses against someone else's login. After a few wrong tries in a row each answer also takes a little longer. Sign-in now refuses requests sent from other websites
 - iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
 
 ## Desktop 1.0.47
