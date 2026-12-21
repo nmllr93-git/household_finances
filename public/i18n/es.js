@@ -596,4 +596,6 @@ window.FDI18n.add({
   // ---- retries for one-time loads (2026-12-21) ----
   'Couldn’t reach market data right now. Trying again shortly…': 'No se pudo obtener los datos del mercado. Se volverá a intentar en breve…', 'Couldn’t reach economy data right now. Trying again shortly…': 'No se pudo obtener los datos económicos. Se volverá a intentar en breve…',
   'Can’t reach the server. Trying again…': 'No se puede conectar con el servidor. Volviendo a intentar…',
+  // ---- phone layout pass (2026-12-21) ----
+  'balances recorded': 'saldos registrados', 'For': 'De', 'Every statement and balance you’ve saved, with Undo': 'Cada estado de cuenta y saldo que guardaste, con Deshacer',
 });

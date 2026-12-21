@@ -444,12 +444,15 @@ html, body { overflow-x: clip; max-width: 100%; }
   .fd-imptbl, .fd-imptbl tbody { display: block; } .fd-imptbl thead { display: none; }
   .fd-imptbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--color-border-line); }
   .fd-imptbl tbody td { display: block; padding: 0; border: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
-  .fd-imptbl td:nth-child(3) { order: 1; font-weight: 600; } .fd-imptbl td:nth-child(1) { order: 2; text-align: right; font-size: 12.5px; color: var(--color-fg-muted); white-space: nowrap; }
-  .fd-imptbl td:nth-child(4) { order: 3; grid-column: 1 / -1; font-size: 12.5px; color: var(--color-fg-muted); }
+  .fd-imptbl td:nth-child(4).fd-empty { display: none; } .fd-imptbl td.fd-empty { visibility: hidden; }
+  .fd-imptbl tbody td[data-label]::before { content: attr(data-label) ' '; color: var(--color-fg-muted); }
+  .fd-imptbl td:nth-child(3) { order: 1; font-weight: 600; } .fd-imptbl td:nth-child(6) { order: 2; text-align: right; font-weight: 600; }
+  .fd-imptbl td:nth-child(4) { order: 3; grid-column: 1 / -1; color: var(--color-fg-muted); }
   .fd-imptbl td:nth-child(2) { display: none; }
-  .fd-imptbl td:nth-child(5) { order: 4; font-size: 12.5px; } .fd-imptbl td:nth-child(5)::after { content: ' rows'; }
-  .fd-imptbl td:nth-child(6) { order: 5; text-align: right; font-size: 12.5px; } .fd-imptbl td:nth-child(7) { order: 6; font-size: 12.5px; color: var(--color-fg-muted); }
-  .fd-imptbl td:nth-child(8) { order: 7; text-align: right; } .fd-imptbl tbody td[colspan] { grid-column: 1 / -1; }
+  .fd-imptbl td:nth-child(5) { order: 4; } .fd-imptbl td:nth-child(5)::after { content: ' rows'; }
+  .fd-imptbl td:nth-child(8) { order: 5; text-align: right; }
+  .fd-imptbl td:nth-child(7) { order: 6; color: var(--color-fg-muted); } .fd-imptbl td:nth-child(1) { order: 7; color: var(--color-fg-muted); white-space: nowrap; }
+  .fd-imptbl td:nth-child(9) { order: 8; grid-column: 1 / -1; text-align: right; } .fd-imptbl tbody td[colspan] { grid-column: 1 / -1; text-align: left; }
   /* account picker: the + button stays beside the dropdown */
   .fd-pickrow { flex-wrap: nowrap !important; align-items: flex-end; } .fd-pickrow .fd-field { flex: 1 1 auto; min-width: 0; } .fd-pickrow .fd-btn { flex: 0 0 auto; margin-bottom: 2px; }
   /* subscriptions: "Not recurring" appears when you tap the row */
@@ -829,3 +832,42 @@ details.fd-setgrp:not([open]) { margin-bottom: 6px; }
 @keyframes fd-toast-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .fd-toast { animation: none; } }
 @media print { .fd-toasts { display: none; } }
+/* Import history: folded by default; balance-only records grouped per account (page.js importRows). */
+details.fd-imphist { margin-top: var(--cds-gap-lg); }
+details.fd-imphist > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 0; }
+details.fd-imphist > summary::-webkit-details-marker { display: none; }
+details.fd-imphist > summary h2 { display: inline; margin: 0; }
+details.fd-imphist > summary h2::before { content: '▸ '; color: var(--color-fg-muted); }
+details.fd-imphist[open] > summary h2::before { content: '▾ '; }
+details.fd-imphist > summary .fd-note { margin: 0; }
+.fd-impgrp td { padding-top: 8px; padding-bottom: 8px; }
+.fd-impgrp-b { text-decoration: none; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); text-align: left; }
+.fd-impgrp-row td:first-child { padding-left: 18px; }
+
+/* Phone layout pass: larger text and 44 px touch targets on small touch screens; the + button stays off Import and Settings. */
+@media (max-width: 760px) {
+  :root { --cds-font-size-caption: 0.875rem; --cds-font-size-body: 1rem; }
+  #dash-root .fd-table td, #dash-root .fd-table th, #dash-root .fd-table td:nth-child(n) { font-size: 14px; }
+  #dash-root .fd-pill { font-size: 12px; }
+  #dash-root li, #dash-root .fd-note, #dash-root .fd-sub, #dash-root .fd-card h3, #dash-root .fd-rb-h, #dash-root .fd-rb-lbl, #dash-root .fd-field { font-size: 14px; }
+  body[data-fd-group=import] .fd-fab, body[data-fd-group=settings] .fd-fab { display: none; }
+  #dash-root { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  /* Ignore lives in the editor on phones (tap the row); a red button on every row read like Delete. */
+  #transactions .fd-table td.c-actions .fd-rowig { display: none; }
+  .fd-impgrp-row td:first-child { padding-left: 0; }
+  .fd-imptbl tbody tr.fd-impgrp { display: block; padding: 4px 0; }
+  .fd-impgrp-b { display: block; width: 100%; text-align: left; }
+  .fd-imptbl tbody tr.fd-impgrp-row { padding-left: 14px; border-left: 3px solid var(--color-border-line); }
+}
+@media (max-width: 760px) and (pointer: coarse) {
+  #dash-root .fd-btn { min-height: 44px; box-sizing: border-box; font-size: 15px; }
+  #dash-root .fd-btn.fd-sm { padding: 6px 14px; }
+  /* a transaction row is itself the tap target (it opens the editor), so its Edit button can stay compact */
+  #dash-root #transactions .fd-table td.c-actions .fd-btn { min-height: 34px; padding: 4px 14px; }
+  #dash-root button.fd-link { min-height: 44px; padding: 0 6px; }
+  #dash-root .fd-gs-head button.fd-link, #dash-root .fd-impgrp-b { min-height: 44px; }
+  #dash-root .fd-check { min-height: 44px; gap: 10px; font-size: 15px; }
+  #dash-root input[type=checkbox], #dash-root input[type=radio] { width: 22px; height: 22px; flex: none; }
+  #dash-root select, #dash-root .fd-in, #dash-root input[type=text], #dash-root input[type=number], #dash-root input[type=date], #dash-root input[type=email], #dash-root input[type=password], #dash-root input[type=search] { min-height: 44px; box-sizing: border-box; font-size: 16px; }
+  details.fd-imphist > summary { min-height: 44px; }
+}
