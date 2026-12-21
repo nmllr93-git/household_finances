@@ -5,21 +5,21 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
+
+## Desktop 1.0.48
+
 - Text sizes now follow one small set of steps (from 19 different sizes on a desktop screen down to 9), so headings, labels and numbers line up more evenly; small print is a touch larger
 - Results of an action (saved, synced, added budgets, couldn’t refresh, and errors that used to pop up a browser alert) now show as a short message at the bottom of the screen that a page refresh can’t wipe away
 - Calendar link: with a link turned on, “Show amounts” and “Remind me the day before each bill” now change the link too (same address), not only the downloaded file
 - Desktop: choosing “Someone already set it up on another computer” while this computer is hosting now asks first, since it stops Larenest for every device that connects here
 - Connect screen: the Windows Firewall tip now names the entry Windows actually shows (Node.js), and the desktop app's connect screen no longer talks about “this phone”
-
-- Android: Android's cloud backup of the app's data to your Google account is now off unless you turn it on in Settings → This phone → Cloud backup. Moving to a new phone with Android's transfer still brings your data along
 - Shared balances: someone with a view-only login can still share balances from their own dashboard into a shared one, but can only add or remove their own. A login that can edit the dashboard can now also hide a shared balance (⚙ next to it under Shared with this dashboard), on top of choosing where it counts
 - Security (Desktop and self-hosted server): sign-in tokens and the weekly-email password are no longer stored as plain text, a new data folder and its settings file are private to your account on Linux and Mac, and a few smaller hardening fixes. You stay signed in through the update
 - Security (Desktop): pages from the computer you connect to can no longer use the app's setup features or send the window to another address; links to other sites open in your browser, and each trusted certificate is tied to that computer's address
-- Security (Android): links from your computer's pages to other websites now open in your browser instead of inside the app, only the app's own start screen can trust a computer's certificate, and each trusted certificate is tied to that computer's address
 - Security (Desktop and self-hosted server): SimpleFIN bank sync now only ever connects to public, secure (https) addresses, including the address SimpleFIN sends back and on every sync, and no longer follows redirects
 - Security (Android and Desktop): when a computer you've connected to securely before suddenly answers only without encryption, the connect screen now stops and warns you instead of quietly switching, since another device on the Wi-Fi could be pretending to be your computer. Scanning the QR code is the safe way back
 - Security: wrong-password limits are now counted per login and for the encryption password, so signing in correctly as yourself no longer resets the count of wrong guesses against someone else's login. After a few wrong tries in a row each answer also takes a little longer. Sign-in now refuses requests sent from other websites
-- iPhone: the app now needs iOS 16 or later (it was iOS 15). This comes from the app framework update (Capacitor 9); iPhones that can't update past iOS 15 (iPhone 6s, 6s Plus, 7, 7 Plus, first-generation SE) can't install new builds
 - Fixed: bills paid by autopay (phone, insurance, loan payments) were counted as transfers and left out of spending. Only credit card payments count as transfers now
 - Fixed: a credit card refund could be paired with an unrelated purchase or paycheck of the same amount and both would disappear as a transfer
 - Fixed: after switching between Personal and Shared, the Business section could show (and save) the other dashboard’s businesses, and a layout change made just before switching could be saved into the other dashboard
@@ -42,6 +42,45 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: a link to the dashboard with an unusual ending after # could stop the dashboard from loading
 - Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
 - Mac: the app now has the usual app and Edit menus, so Cmd+Q, Cmd+C and Cmd+V work, and clicking the Dock icon opens the window
+- Business: clearer wording that the quarterly figures are your own set-aside targets, not tax advice. “Download tax packet” is now “Download records for your tax preparer”, and the estimates table says “Your target” and “Left of target”
+- Settings: “Backup & restore”, “Data sources” and the shared-balance options no longer disappear until a reload after one failed request; they try again on their own. Holdings, Markets and Economy say they couldn’t reach the data right now instead of saying it isn’t available in this copy. If the very first request fails when the dashboard opens, it tries again instead of staying empty
+- Phones: larger text and bigger tap targets (buttons, checkboxes, menus); the Getting started list folds to one line after you’ve seen it once (Show opens it), so the tabs are closer to the top; the + button no longer covers Import and Settings; Ignore moved into the transaction editor (tap a row) instead of a red button on every row
+- Import history is folded by default, and balance-only records are grouped into one line per account that opens to show them. On phones each record now reads as a labelled card
+- Settings, Arrange, Refresh, the menu, fold arrows and the small ⓘ and × buttons now use one set of line icons instead of text symbols, so they look the same on every device (Android no longer draws some as emoji)
+- One colour palette everywhere: the phone and desktop connect screen now uses the Larenest terracotta instead of blue, the desktop window no longer flashes dark slate before the dashboard appears, and in dark mode the money rings use colours made for dark backgrounds
+- Dates in Transactions, Biggest purchases, Import history, manual entries and the editor now read “Nov 27” (with the year only when it isn’t this year), like the bills list, instead of 2026-11-27. Downloaded files keep the 2026-11-27 form
+- Business print-out: the header now says the records are for your tax preparer, not “a starting point for your tax return”
+
+## Android 1.6.32
+
+- Text sizes now follow one small set of steps (from 19 different sizes on a desktop screen down to 9), so headings, labels and numbers line up more evenly; small print is a touch larger
+- Results of an action (saved, synced, added budgets, couldn’t refresh, and errors that used to pop up a browser alert) now show as a short message at the bottom of the screen that a page refresh can’t wipe away
+- Calendar link: with a link turned on, “Show amounts” and “Remind me the day before each bill” now change the link too (same address), not only the downloaded file
+- Connect screen: the Windows Firewall tip now names the entry Windows actually shows (Node.js), and the desktop app's connect screen no longer talks about “this phone”
+- Android: Android's cloud backup of the app's data to your Google account is now off unless you turn it on in Settings → This phone → Cloud backup. Moving to a new phone with Android's transfer still brings your data along
+- Shared balances: someone with a view-only login can still share balances from their own dashboard into a shared one, but can only add or remove their own. A login that can edit the dashboard can now also hide a shared balance (⚙ next to it under Shared with this dashboard), on top of choosing where it counts
+- Security (Android): links from your computer's pages to other websites now open in your browser instead of inside the app, only the app's own start screen can trust a computer's certificate, and each trusted certificate is tied to that computer's address
+- Security (Android and Desktop): when a computer you've connected to securely before suddenly answers only without encryption, the connect screen now stops and warns you instead of quietly switching, since another device on the Wi-Fi could be pretending to be your computer. Scanning the QR code is the safe way back
+- Security: wrong-password limits are now counted per login and for the encryption password, so signing in correctly as yourself no longer resets the count of wrong guesses against someone else's login. After a few wrong tries in a row each answer also takes a little longer. Sign-in now refuses requests sent from other websites
+- Fixed: bills paid by autopay (phone, insurance, loan payments) were counted as transfers and left out of spending. Only credit card payments count as transfers now
+- Fixed: a credit card refund could be paired with an unrelated purchase or paycheck of the same amount and both would disappear as a transfer
+- Fixed: after switching between Personal and Shared, the Business section could show (and save) the other dashboard’s businesses, and a layout change made just before switching could be saved into the other dashboard
+- Fixed: when a change couldn’t be saved (on a view-only dashboard, or when the computer running Larenest couldn’t be reached), the app could carry on as if it had saved. A banner now says the change wasn’t saved, and “Apply to selected” keeps the transactions that didn’t save selected so you can try again
+- Fixed: Chase checking statements imported every row with the description “DEBIT” or “CREDIT” instead of the payee
+- Fixed: a statement with one Amount column could import with every amount backwards (a savings statement that is mostly deposits, for example), and the same account could import one way one month and the other way the next. Larenest now reads the sign from rows like deposits, pay and purchases, and remembers it for that account
+- Fixed: a split line with an amount but no category was dropped when saving, so the split no longer added up to the purchase. Business “Mark these” also no longer clears a purchase’s split or who-it’s-for shares
+- Fixed: after switching between Personal and Shared, your own report tabs, an open transaction editor and a selection could carry over into the other dashboard
+- Fixed: “Sync now” approved newly found bank accounts as if you had pressed Save accounts. New accounts now wait until you save them, as the screen says
+- Faster loading: the app's files are now sent compressed (the main script goes from about 670 KB to 190 KB), and unchanged files aren't downloaded again
+- “Where the income went”: the Rent or Mortgage slice is now orange instead of white, so it shows up on the light theme. The extra space between Getting started and the tabs is gone
+- Fixed: “today” and “this month” were worked out in UTC, so in a US evening the app was already on tomorrow. A bill due today dropped off Upcoming bills in the late afternoon, a one-time bill added for today never reached the forecast, and on the last evening of a month “Spent this month” switched to the next, empty month. They now follow your own clock
+- Fixed: a monthly bill on the 29th to 31st drifted into the next month and skipped February (Jan 31 went to Mar 3) in Upcoming bills, the forecast and the bills calendar. It now falls on the last day of short months and goes back to its own day after
+- Fixed: the net worth chart dropped an account in the months between its balances (an account you record once a quarter, for example), which showed as false dips. Each account now keeps its last known balance until a newer one comes in
+- Fixed: Business “Print or save as PDF” opened the summary but never showed the print dialog
+- Fixed: saving a budget with the amount left blank saved it as $0; it now asks for an amount
+- Fixed: choosing a different backup file after the “Yes, replace everything here” step kept the restore armed for the new file. Choosing a file now starts the check over
+- Fixed: a link to the dashboard with an unusual ending after # could stop the dashboard from loading
+- Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
 - Business: clearer wording that the quarterly figures are your own set-aside targets, not tax advice. “Download tax packet” is now “Download records for your tax preparer”, and the estimates table says “Your target” and “Left of target”
 - Settings: “Backup & restore”, “Data sources” and the shared-balance options no longer disappear until a reload after one failed request; they try again on their own. Holdings, Markets and Economy say they couldn’t reach the data right now instead of saying it isn’t available in this copy. If the very first request fails when the dashboard opens, it tries again instead of staying empty
 - Phones: larger text and bigger tap targets (buttons, checkboxes, menus); the Getting started list folds to one line after you’ve seen it once (Show opens it), so the tabs are closer to the top; the + button no longer covers Import and Settings; Ignore moved into the transaction editor (tap a row) instead of a red button on every row

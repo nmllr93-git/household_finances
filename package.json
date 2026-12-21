@@ -1,6 +1,6 @@
 {
   "name": "larenest",
-  "version": "1.0.47",
+  "version": "1.0.48",
   "private": true,
   "description": "Larenest: self-hosted household budget dashboard (personal + shared budgets, statement import, subscriptions).",
   "main": "server.js",
