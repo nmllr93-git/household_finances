@@ -2529,9 +2529,11 @@
     const row = document.createElement('div'); row.className = 'fd-row fd-calrow';
     const lab = document.createElement('span'); lab.className = 'fd-note'; lab.textContent = TR('Put these bills on your calendar:');
     const amt = document.createElement('label'); amt.className = 'fd-check'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = calAmounts();
-    cb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-amounts', cb.checked ? '1' : '0'); } catch {} }); amt.append(cb, ' ' + TR('Show amounts'));
+    // with a calendar link on, these boxes also change the link (same address), not only the downloaded file
+    const linkSet = async (ch) => { if (PH() || !CALF || !CALF.on || CALF.bid !== bid) return; try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { keep: true, ...ch })), bid }; } catch (e) { alert(e.message); } dash.draw('calFeed'); };
+    cb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-amounts', cb.checked ? '1' : '0'); } catch {} linkSet({ amounts: cb.checked }); }); amt.append(cb, ' ' + TR('Show amounts'));
     const rem = document.createElement('label'); rem.className = 'fd-check'; const rb = document.createElement('input'); rb.type = 'checkbox'; rb.checked = calRemind();
-    rb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-remind', rb.checked ? '1' : '0'); } catch {} }); rem.append(rb, ' ' + TR('Remind me the day before each bill'));
+    rb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-remind', rb.checked ? '1' : '0'); } catch {} linkSet({ reminders: rb.checked }); }); rem.append(rb, ' ' + TR('Remind me the day before each bill'));
     const dl = rbtn(TR('Download calendar file'), () => { const items = calItems();
       if (!items.length) { alert(TR('Nothing recurring has been found yet, so there are no bills to add.')); return; }
       saveFile('larenest-bills.ics', window.FDIcs.build({ name: ((window.FD_BOOKS || []).find((b) => b.id === bid) || {}).name || 'Larenest', items, amounts: cb.checked, reminders: rb.checked }), 'text/calendar'); });
@@ -2550,7 +2552,7 @@
         box.append(note, rbtn(TR('Make a calendar link'), make, false)); return; }
       const url = await calUrl(CALF.token), inp = document.createElement('input'); inp.className = 'fd-in fd-calurl'; inp.readOnly = true; inp.value = url; inp.addEventListener('focus', () => inp.select());
       const r2 = document.createElement('div'); r2.className = 'fd-row'; r2.append(inp, rbtn(TR('Copy'), async (e) => { try { await navigator.clipboard.writeText(url); e.target.textContent = TR('Copied'); } catch { inp.select(); } }));
-      rb.checked = !!CALF.reminders;
+      rb.checked = !!CALF.reminders; cb.checked = !!CALF.amounts;
       note.textContent = TR('In your calendar app, add a calendar “from URL” (Apple Calendar: File → New Calendar Subscription; Outlook: Add calendar → Subscribe from web) and paste this link.') + ' ' + (CALF.amounts ? TR('Amounts are shown.') : TR('Amounts are hidden.')) + ' ' + (CALF.reminders ? TR('Day-before reminders are on.') : TR('Day-before reminders are off.'));
       const reach = document.createElement('p'); reach.className = 'fd-note';
       reach.textContent = TR('The calendar app fetches the link itself, so it has to be able to reach this computer at that address and trust its connection. Google Calendar can only fetch links on the public internet, so for Google use the file instead, unless this server is reachable online.');

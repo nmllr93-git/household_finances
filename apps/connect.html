@@ -98,15 +98,16 @@ html.reopening main > :not(#opening) { display:none; } #opening { text-align:cen
   const homeQ = () => (window.Capacitor ? '/?app=phone&home=' + encodeURIComponent(location.origin) : '/');
   // Connection problem detector: turn a failed connection into likely causes and fixes, in plain words
   function diagnose(u, took, timedOut) {
+    const PH = !!window.Capacitor, ME = PH ? 'this phone' : 'this computer', HOST = PH ? 'your computer' : 'the computer running Larenest'; // the desktop app shows this screen too
     let h = ''; try { h = new URL(u).hostname; } catch (e) {}
-    if (navigator.onLine === false) return ['This phone isn\u2019t connected to Wi-Fi or mobile data right now. Connect and try again.'];
+    if (navigator.onLine === false) return [(PH ? 'This phone isn\u2019t connected to Wi-Fi or mobile data' : 'This computer isn\u2019t connected to a network') + ' right now. Connect and try again.'];
     const out = [], ts = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h) || /\.ts\.net$/i.test(h), lan = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /\.local$/i.test(h);
-    if (h === 'localhost' || /^127\./.test(h)) out.push('\u201c' + h + '\u201d means \u201cthis phone itself\u201d. Use the address shown on your computer in Host options instead.');
+    if (h === 'localhost' || /^127\./.test(h)) out.push('\u201c' + h + '\u201d means \u201c' + ME + ' itself\u201d. Use the address shown on ' + HOST + ' in Host options instead.');
     if (timedOut) out.push('Nothing answered. Your computer may be asleep, turned off, or on a different network. Wake it up and check Larenest is open (Host options shows \u201cHosting\u201d).');
     else if (took < 2500) out.push('The connection was turned away right away. Usually Larenest isn\u2019t open on the computer, \u201cAllow other devices\u201d is off in Host options, the port is wrong (Host options shows it; usually 8080), or this device can\u2019t get to that network.');
-    if (ts) out.push('This is a Tailscale address. Open Tailscale on this phone and make sure it says Connected, and that your computer is signed in to the same Tailscale account.');
-    else if (lan) out.push('This is a home Wi-Fi address, so it only works when this phone is on the same Wi-Fi as your computer (not mobile data or a guest network). Away from home, use the Tailscale address.');
-    if (lan || ts) out.push('If it worked before: the computer\u2019s address may have changed (scan the QR code again), or Windows Firewall is blocking it (Windows Security \u2192 Firewall \u2192 Allow an app \u2192 tick Larenest for Private networks).');
+    if (ts) out.push('This is a Tailscale address. Open Tailscale on ' + ME + ' and make sure it says Connected, and that ' + HOST + ' is signed in to the same Tailscale account.');
+    else if (lan) out.push('This is a home Wi-Fi address, so it only works when ' + ME + ' is on the same Wi-Fi as ' + HOST + (PH ? ' (not mobile data or a guest network)' : '') + '. Away from home, use the Tailscale address.');
+    if (lan || ts) out.push('If it worked before: the computer\u2019s address may have changed (' + (PH ? 'scan the QR code again' : 'check Host options there') + '), or Windows Firewall on ' + HOST + ' is blocking it (Windows Security \u2192 Firewall \u2192 Allow an app \u2192 tick Node.js for Private networks; Larenest runs on Node.js).');
     return out;
   }
   function explain(items) { let ul = $('why'); if (!ul) { ul = document.createElement('ul'); ul.id = 'why'; ul.style.cssText = 'text-align:left;font-size:14px;margin:8px 0 0;padding-left:20px;line-height:1.4'; msg.after(ul); } ul.replaceChildren(); items.forEach((t) => { const li = document.createElement('li'); li.style.margin = '4px 0'; li.textContent = t; ul.append(li); }); }

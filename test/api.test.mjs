@@ -380,6 +380,9 @@ test('calendar link: made, fetched without signing in, view-only allowed, replac
   assert.match(await (await fetch(`${base}/api/cal/${reminded.json.token}.ics`)).text(), /BEGIN:VALARM\r\nACTION:DISPLAY/);
   const v = await req('POST', `/api/books/${b}/calfeed`, { amounts: false }, cookieC); assert.equal(v.status, 200); // view-only login: its own link
   assert.doesNotMatch(await (await fetch(`${base}/api/cal/${v.json.token}.ics`)).text(), /\$42/);
+  // keep: true changes the options of the link in place; the address stays the same
+  const kept = await req('POST', `/api/books/${b}/calfeed`, { keep: true, amounts: false }); assert.equal(kept.json.token, reminded.json.token); assert.equal(kept.json.amounts, false); assert.equal(kept.json.reminders, true);
+  assert.doesNotMatch(await (await fetch(`${base}/api/cal/${kept.json.token}.ics`)).text(), /\$42/);
   const again = await req('POST', `/api/books/${b}/calfeed`, {}); assert.notEqual(again.json.token, on.json.token);
   assert.equal((await fetch(`${base}/api/cal/${on.json.token}.ics`)).status, 404);
   assert.equal((await req('POST', `/api/books/${books()[0]}/calfeed`, {}, cookieB)).status, 403);
