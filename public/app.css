@@ -394,6 +394,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 
 /* getting started checklist + sample data banner */
 .fd-gs { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 12px; padding: 14px 16px; margin: 0 0 14px; }
+/* the page column already spaces its parts; no extra band under Getting started, and none at all once it's gone */
+#fd-start > .fd-gs { margin-bottom: 0; } #fd-start:empty { display: none; }
 .fd-gs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .fd-gs h2 { font-size: 16px; margin: 0; }
 .fd-gs ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

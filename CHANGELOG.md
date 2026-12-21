@@ -24,6 +24,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Fixed: “Sync now” approved newly found bank accounts as if you had pressed Save accounts. New accounts now wait until you save them, as the screen says
 - Desktop: when Larenest started at sign-in, “Open dashboard” in the tray and opening the app from its shortcut did nothing; they now open the window. A desktop app set to connect to another computer now shows its connect screen when that computer is off, instead of no window at all
 - Faster loading: the app's files are now sent compressed (the main script goes from about 670 KB to 190 KB), and unchanged files aren't downloaded again
+- “Where the income went”: the Rent or Mortgage slice is now orange instead of white, so it shows up on the light theme. The extra space between Getting started and the tabs is gone
 
 ## Desktop 1.0.47
 
