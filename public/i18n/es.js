@@ -577,4 +577,8 @@ window.FDI18n.add({
   'An image you can post: percentages and ranks only, never dollar amounts.': 'Una imagen que puedes publicar: solo porcentajes y posiciones, nunca cantidades en dólares.',
   'Show the store I visited most': 'Mostrar la tienda que más visité', 'Save image': 'Guardar imagen', 'Save or share': 'Guardar o compartir', 'Share…': 'Compartir…',
   'Made on this device; nothing is uploaded. Check the picture before you post it: category and store names are shown.': 'Se crea en este dispositivo; no se sube nada. Revisa la imagen antes de publicarla: se ven los nombres de categorías y tiendas.',
+  // ---- shared balances: hide (2026-12-21) ----
+  'Hidden': 'Oculto', 'Hide on this dashboard (stays listed here, greyed; untick to show it again)': 'Ocultar en este panel (sigue en esta lista, en gris; desmárcalo para volver a mostrarlo)',
+  'Cloud backup': 'Copia en la nube', 'Include this app in Android’s backup to your Google account': 'Incluir esta app en la copia de seguridad de Android en tu cuenta de Google',
+  'Off unless you turn it on. When on, Android copies this app’s data (in phone-only mode, your whole dashboard) to your Google account. Moving to a new phone with Android’s transfer works either way.': 'Desactivada salvo que la actives. Si está activada, Android copia los datos de esta app (en el modo solo teléfono, todo tu panel) a tu cuenta de Google. Pasar a un teléfono nuevo con la transferencia de Android funciona igual.',
 });
