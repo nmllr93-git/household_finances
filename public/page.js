@@ -23,6 +23,14 @@
   const lastMonth = () => { const p = period(); return p[p.length - 1]; };
   const longName = (m) => new Date(m + '-01T00:00:00Z').toLocaleString(LOC, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   // today's date where the person is; toISOString() is the UTC date, which in a US evening is already tomorrow
+  // Dates on screen: one short form, "Nov 27", with the year only when it isn't this year ("Nov 27, 2025"). A month on
+  // its own reads "Nov" / "Nov 2025". Files you download keep 2026-11-27, which spreadsheets sort and read correctly.
+  const dShort = (v) => {
+    const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(v || '')); if (!m) return String(v || '');
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +(m[3] || 15))), thisYear = +m[1] === new Date().getFullYear();
+    return d.toLocaleDateString(LOC, { month: 'short', ...(m[3] ? { day: 'numeric' } : {}), ...(thisYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+  };
+  window.FDDateShort = dShort;
   const localISO = (d = new Date()) => (window.FDLocalISO ? window.FDLocalISO(d) : d.toLocaleDateString('en-CA'));
   const todayUTC = () => new Date(localISO() + 'T00:00:00Z'); // today's local date as a UTC-midnight Date, like the dates parsed from YYYY-MM-DD
   const isCurrent = (m) => localISO().slice(0, 7) === m;
@@ -1518,7 +1526,7 @@
       const amt = td((t.type === 'income' ? '+' : '') + money2(t.amount), t.type === 'income' ? 'fd-good' : t.type === 'transfer' ? 'fd-zero' : '');
       const cat = td(t.category + (t.oneTime ? ' · one-time' : '') + (t.type === 'transfer' ? '' : t.type === 'income' ? ' · income' : ''), 'fd-l' + (t.category === 'Uncategorized' ? ' fd-warn' : ''));
       const descCell = () => { const c = td(t.description || '', 'fd-l fd-zero'); c.title = t.description || ''; return c; };
-      const base = { date: () => td(t.date || t.month), amount: () => amt, source: () => td(t.source, 'fd-l fd-zero'), description: descCell,
+      const base = { date: () => { const c = td(dShort(t.date || t.month)); c.title = t.date || t.month || ''; return c; }, amount: () => amt, source: () => td(t.source, 'fd-l fd-zero'), description: descCell,
         type: () => td(TYPE[t.type] || t.type, 'fd-l'), vendor: () => v, category: () => cat, tags: () => td((t.tags || []).join(', '), 'fd-l') };
       const inline = !!(document.querySelector('#fd-tedit') || {}).checked && !t.splitOf && t.source !== 'Manual entry';
       if (inline) {
@@ -1678,7 +1686,7 @@
   dash.draw('txEditTitle', (el) => {
     if (!editing) { el.textContent = ''; return; }
     const t = editing.t;
-    el.textContent = `${t.date || t.month} · ${money2(editing.total)} · ${t.source} · “${t.description || t.vendor}”`;
+    el.textContent = `${dShort(t.date || t.month)} · ${money2(editing.total)} · ${t.source} · “${t.description || t.vendor}”`;
   });
   dash.draw('txEditDesc', (el) => {
     el.replaceChildren(); if (!editing) return;
@@ -1833,7 +1841,7 @@
     for (const t of r) {
       const tr = document.createElement('tr'); tr.dataset.key = enc(t.key);
       const mine = byYou.has(t.key);
-      tr.append(td(t.date || t.month), td(t.vendor, 'fd-l'), td((t.type === 'income' ? '+' : '') + money2(t.amount)), td(t.source, 'fd-l fd-zero'),
+      tr.append(td(dShort(t.date || t.month)), td(t.vendor, 'fd-l'), td((t.type === 'income' ? '+' : '') + money2(t.amount)), td(t.source, 'fd-l fd-zero'),
         td(mine ? 'Ignored by you' : `Rule: ${t.rule}`, 'fd-l fd-zero'));
       const c = document.createElement('td');
       if (mine) {
@@ -2009,7 +2017,7 @@
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const h = document.createElement('p'); h.className = 'fd-rb-h';
     h.textContent = `Matches ${m.length} transaction${m.length === 1 ? '' : 's'}` + (m.length > 6 ? ' (latest 6 shown)' : ''); el.append(h);
-    for (const t of m.slice(0, 6)) { const p = document.createElement('div'); p.textContent = `${t.date || t.month} · ${t.vendor} · ${money2(t.amount)} · now ${t.category}`; el.append(p); }
+    for (const t of m.slice(0, 6)) { const p = document.createElement('div'); p.textContent = `${dShort(t.date || t.month)} · ${t.vendor} · ${money2(t.amount)} · now ${t.category}`; el.append(p); }
   });
 
   // ---- tags: totals for trips and events across categories ----
@@ -2087,7 +2095,7 @@
     for (const t of b) {
       const tr = document.createElement('tr'); tr.className = 'fd-click'; tr.title = 'Show this vendor’s transactions';
       tr.addEventListener('click', () => goTx({ search: t.vendor }));
-      tr.append(td(t.date || t.month), td(t.vendor + (t.oneTime ? ' · one-time' : ''), 'fd-l'), td(t.category, 'fd-l fd-zero'), td(money2(t.amount)));
+      tr.append(td(dShort(t.date || t.month)), td(t.vendor + (t.oneTime ? ' · one-time' : ''), 'fd-l'), td(t.category, 'fd-l fd-zero'), td(money2(t.amount)));
       el.append(tr);
     }
   });
@@ -4587,7 +4595,7 @@
     const rowsH = r.lines.map((l) => `<tr><td>${e(l.code === 'cogs' ? '' : l.code)}</td><td>${e(l.label)}</td><td class="r">${e(money2(l.amount))}</td></tr>`).join('');
     const txH = r.list.map((t) => `<tr><td>${e(t.date || t.month)}</td><td>${e(t.vendor)}</td><td>${e(lineName(t.line))}</td><td class="r">${e(money2(t.share))}</td><td>${rcptKeys().has(t.splitOf || t.key) ? '✓' : ''}</td></tr>`).join('');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(BZSEL.biz || 'Business')} ${BZSEL.year}</title><style>body{font:12px system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px}h2{font-size:14px;margin-top:20px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.r{text-align:right}p{color:#555}</style></head><body>
-      <h1>${e(BZSEL.biz || 'All businesses')} · ${BZSEL.year}</h1><p>From Larenest (${e(book())} dashboard), ${e(new Date().toLocaleDateString('en-US'))}. A starting point for your tax return, not tax advice.</p>
+      <h1>${e(BZSEL.biz || 'All businesses')} · ${BZSEL.year}</h1><p>From Larenest (${e(book())} dashboard), ${e(new Date().toLocaleDateString('en-US'))}. Records to share with your tax preparer. Not tax advice.</p>
       <table><tr><td>Income (gross receipts)</td><td class="r">${e(money2(r.income))}</td></tr>${r.cogs ? `<tr><td>Cost of goods sold (Part III)</td><td class="r">${e(money2(r.cogs))}</td></tr>` : ''}<tr><td>Expenses</td><td class="r">${e(money2(r.expenses))}</td></tr><tr><td>Meals deductible (50%)</td><td class="r">${e(money2(r.mealsDeductible))}</td></tr><tr><td>Standard mileage (${Math.round(r.miles)} mi)</td><td class="r">${e(money2(r.mileageCounted))}</td></tr><tr><td>Home office (simplified)</td><td class="r">${e(money2(r.homeOffice))}</td></tr><tr><th>Net profit</th><th class="r">${e(money2(r.net))}</th></tr></table>
       <h2>Expenses by Schedule C line</h2><table><tr><th>Line</th><th>Expense</th><th class="r">Amount</th></tr>${rowsH}</table>
       <h2>Transactions</h2><table><tr><th>Date</th><th>Vendor</th><th>Line</th><th class="r">Business amount</th><th>Receipt</th></tr>${txH}</table>
@@ -5135,7 +5143,7 @@
       const items = [...P.map((x) => ({ d: x.to + '-31', k: 'p', x })), ...PAY.map((x) => ({ d: x.date, k: 'y', x }))].sort((a, b) => (a.d < b.d ? 1 : -1));
       for (const it of items) { const tr = document.createElement('tr'); const x = it.x;
         if (it.k === 'p') tr.append(td(x.label, 'fd-l'), td(`Closed: ${money2(x.total)} shared; ` + Object.entries(x.net).map(([n, v]) => `${n} ${v >= 0 ? '+' : '−'}${money2(Math.abs(v))}`).join(', '), 'fd-l'));
-        else tr.append(td(x.date, 'fd-l'), td(`Payment: ${x.from} paid ${x.to} ${money2(x.amount)}`, 'fd-l'));
+        else tr.append(td(dShort(x.date), 'fd-l'), td(`Payment: ${x.from} paid ${x.to} ${money2(x.amount)}`, 'fd-l'));
         const c = document.createElement('td'); c.append(rbtn(it.k === 'p' ? 'Reopen' : 'Remove', async () => { await save(it.k === 'p' ? { periods: P.filter((y) => y !== x), payments: PAY } : { periods: P, payments: PAY.filter((y) => y !== x) }); })); tr.append(c); tb.append(tr); }
       if (!items.length) { const tr = document.createElement('tr'); tr.append(td('Nothing yet.', 'fd-l')); tb.append(tr); }
       t.append(tb); box.append(t);
@@ -5543,7 +5551,7 @@
     if (!r.length) return empty(el, 6, 'No manual entries yet.');
     for (const x of r) {
       const tr = document.createElement('tr'); tr.dataset.key = enc(x.id);
-      tr.append(td(x.date || ''), td(x.type === 'income' ? 'Income' : 'Expense', 'fd-l'), td(x.vendor || '', 'fd-l'), td(x.category || '', 'fd-l'), td(money2(Number(x.amount))));
+      tr.append(td(dShort(x.date)), td(x.type === 'income' ? 'Income' : 'Expense', 'fd-l'), td(x.vendor || '', 'fd-l'), td(x.category || '', 'fd-l'), td(money2(Number(x.amount))));
       const c = document.createElement('td'); const b = document.createElement('button');
       b.type = 'button'; b.className = 'fd-btn fd-quiet fd-sm'; b.textContent = 'Remove';
       b.addEventListener('click', async () => { b.disabled = true; try { const d = await db(); await d.doc('data/household/manual/' + x.id).delete(); } catch { b.disabled = false; b.textContent = 'Not removed'; } });
@@ -5572,7 +5580,7 @@
         const hr = document.createElement('tr'); hr.className = 'fd-impgrp';
         const c0 = document.createElement('td'); c0.colSpan = 9; c0.className = 'fd-l';
         const b = document.createElement('button'); b.type = 'button'; b.className = 'fd-link fd-impgrp-b'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
-        b.textContent = `${open ? '▾' : '▸'} ${x.accountName || TR('Account')}: ${g.length} ${TR('balances recorded')}` + (months.length ? ` (${months[0]} – ${months[months.length - 1]})` : '');
+        b.textContent = `${open ? '▾' : '▸'} ${x.accountName || TR('Account')}: ${g.length} ${TR('balances recorded')}` + (months.length ? ` (${dShort(months[0])} – ${dShort(months[months.length - 1])})` : '');
         b.addEventListener('click', () => { if (IMPBAL.has(k)) IMPBAL.delete(k); else IMPBAL.add(k); dash.draw('importRows'); });
         c0.append(b); hr.append(c0); el.append(hr);
         if (!open) continue;
@@ -5590,8 +5598,8 @@
       const rowsTxt = String(n) + (x.skipped ? ` (+${x.skipped} skipped)` : '');
       const rc = x.reconcile; const chk = td(!rc ? '—' : rc.diff ? `Off ${money2(Math.abs(rc.diff))}` : 'Adds up'); if (rc) chk.className = rc.diff ? 'fd-bad' : 'fd-good';
       if (rc) chk.title = `Opening ${money2(rc.opening)}, expected ${money2(rc.expected)}, statement ${money2(rc.closing)}`;
-      tr.append(td(String(x.importedAt || '').slice(0, 10)), td(x.book, 'fd-l'), td(x.accountName || '', 'fd-l'), td((x.fileName || '—') + (x.source ? ` · ${SRC[x.source] || x.source}` : ''), 'fd-l'),
-        td(rowsTxt), td(x.balance == null || x.balance === '' ? '—' : money2(Number(x.balance))), td(x.balanceMonth || '—'), chk);
+      tr.append(td(dShort(String(x.importedAt || '').slice(0, 10))), td(x.book, 'fd-l'), td(x.accountName || '', 'fd-l'), td((x.fileName || '—') + (x.source ? ` · ${SRC[x.source] || x.source}` : ''), 'fd-l'),
+        td(rowsTxt), td(x.balance == null || x.balance === '' ? '—' : money2(Number(x.balance))), td(x.balanceMonth ? dShort(x.balanceMonth) : '—'), chk);
       { const L = ['Saved', '', '', '', '', '', 'For', '', '']; [...tr.children].forEach((c, k) => { if (c.textContent === '—') c.classList.add('fd-empty'); else if (L[k]) c.dataset.label = TR(L[k]); }); }
       const c = document.createElement('td'); const b = document.createElement('button');
       b.type = 'button'; b.className = 'fd-btn fd-quiet fd-sm'; b.textContent = 'Undo…';
