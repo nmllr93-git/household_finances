@@ -32,9 +32,14 @@
     const show = () => { if (window.FDShow) window.FDShow(sec); else setTimeout(show, 200); }; setTimeout(show, bid && bid !== cur ? 700 : 50);
   };
 
+  // If the first request fails (connection blip, host still starting), try again instead of leaving an empty page.
+  let bootTries = 0;
   async function boot() {
     let me;
-    try { me = await window.HF.api('GET', '/api/me'); } catch { return; }
+    try { me = await window.HF.api('GET', '/api/me'); } catch (e) {
+      if (bootTries > 8) return;
+      if (window.FDToast && bootTries === 1) window.FDToast.bad('Can’t reach the server. Trying again…');
+      setTimeout(boot, Math.min(30000, 2000 * 2 ** bootTries++)); return; }
     books = me.books; window.FD_BOOKS = books.map((b) => ({ id: b.id, name: b.name }));
     $('#fd-user').textContent = me.username;
     const nav = $('#fd-books');

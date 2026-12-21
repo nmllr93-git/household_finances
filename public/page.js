@@ -77,6 +77,12 @@
     if (readOnly()) { saveFailed(); return false; }
     try { const d = await db(); if (!d) throw new Error('no db'); await d.collection('data/household/prefs').add({ book: book(), key, value: JSON.stringify(val) }); for (const o of old) await d.doc('data/household/prefs/' + o.id).delete(); return true; } catch { saveFailed(); return false; }
   };
+  // One-time fetches (logins, API keys, prices, economy data) that fail on a connection blip or a busy server must not
+  // hide their box until a reload: try again after 2, 4, 8, 16, 30 s. A 4xx answer (no access, not offered here) is final.
+  const RETRY = {};
+  const retryable = (r) => !r || r.status === 0 || r.status === 408 || r.status === 429 || r.status >= 500;
+  const retryLater = (key, again) => { const k = (RETRY[key] = (RETRY[key] || 0) + 1); if (k > 5) return; setTimeout(again, Math.min(30000, 2000 * 2 ** (k - 1))); };
+  const retryOk = (key) => { RETRY[key] = 0; };
   // business.js is a separate classic script, outside this function, so it can't see these helpers by name.
   // Hand them over explicitly; each one resolves when called, so helpers defined further down are fine.
   window.FDPage = { rows: (id) => rows(id), book: () => book(), prefRows: (k) => prefRows(k), prefGet: (k, d) => prefGet(k, d), prefSet: (k, v) => prefSet(k, v), rcptKeys: () => rcptKeys(), drawTiles: () => drawTiles() };
@@ -3305,7 +3311,7 @@
   });
 
   // ---- holdings: shares bought in lots, sold first-in-first-out, priced live where the server can ----
-  let DIVS = {}, QUOTES = {}, QSRC = [], QLIVE = false, qWant = '', qBusy = false, he = null, hSort = 'value';
+  let DIVS = {}, QUOTES = {}, QSRC = [], QLIVE = false, QERR = false, qWant = '', qBusy = false, he = null, hSort = 'value';
   const hRows = () => rows('holdings').filter((h) => h.book === book());
   const hNum = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
   const hCalc = (h) => {
@@ -3380,7 +3386,9 @@
   const loadQuotes = async (force) => {
     const syms = [...new Set([...hRows().map((h) => h.symbol), ...(prefGet('watch', []) || []).map((w) => w.symbol)].filter(Boolean))].sort().join(',');
     if (!syms || qBusy || (!force && syms === qWant)) return; qWant = syms; qBusy = true;
-    try { const r = await FDStore.fetch('/api/quotes?s=' + encodeURIComponent(syms), {}); if (r.ok) { const j = await r.json(); QUOTES = j.quotes || {}; QSRC = [...new Set(Object.values(QUOTES).map((x) => x.source))]; QLIVE = true; } } catch {}
+    let r = null; try { r = await FDStore.fetch('/api/quotes?s=' + encodeURIComponent(syms), {}); if (r.ok) { const j = await r.json(); QUOTES = j.quotes || {}; QSRC = [...new Set(Object.values(QUOTES).map((x) => x.source))]; QLIVE = true; QERR = false; retryOk('quotes'); } } catch { r = null; }
+    // A failed request isn't "this copy has no live prices": say it couldn't reach them, and try again shortly.
+    if (!QLIVE && retryable(r)) { QERR = true; retryLater('quotes', () => loadQuotes(true)); }
     qBusy = false; ['holdRows', 'holdTotals', 'holdAlloc', 'watchView'].forEach((d) => dash.draw(d));
   };
   const pctTxt = (v) => (v == null ? '' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`);
@@ -3397,7 +3405,7 @@
     if (sum('divs12') > 0) g.append(tile('Dividends (12 mo)', money0(sum('divs12')), value ? `${((sum('divs12') / value) * 100).toFixed(2)}% yield` : '', 'fd-good'));
     if (day != null) g.append(tile('Today', money0(day), value ? pctTxt((day / (value - day)) * 100) : '', day >= 0 ? 'fd-good' : 'fd-bad'));
     const n = document.createElement('p'); n.className = 'fd-note';
-    n.textContent = QSRC.length ? `Prices from ${QSRC.join(', ')} (refreshed hourly, delayed). ` : QLIVE ? 'Couldn’t get live prices right now, so entered prices are used. ' : 'Live prices are available on the self-hosted app; here, enter a price on each holding. ';
+    n.textContent = QSRC.length ? `Prices from ${QSRC.join(', ')} (refreshed hourly, delayed). ` : QLIVE || QERR ? 'Couldn’t get live prices right now, so entered prices are used. ' : 'Live prices are available on the self-hosted app; here, enter a price on each holding. ';
     const sync = rbtn('Update account balances from holdings', async () => {
       const by = {}; hs.forEach((h, i) => { if (h.account && cs[i].value != null) by[h.account] = (by[h.account] || 0) + cs[i].value; });
       const today = localISO(), names = Object.keys(by);
@@ -4371,7 +4379,7 @@
   const folSave = () => { try { localStorage.setItem('fd-sectors', JSON.stringify(FOL)); } catch {} };
   const loadMarkets = async (refresh) => {
     if (mkState === 'busy') return; mkState = 'busy'; dash.draw('mktView');
-    try { const r = await FDStore.fetch('/api/markets' + (refresh ? '?refresh=1' : ''), {}); if (!r.ok) throw new Error(); MK = await r.json(); mkState = 'ok'; } catch { mkState = MK ? 'ok' : 'none'; }
+    try { const r = await FDStore.fetch('/api/markets' + (refresh ? '?refresh=1' : ''), {}); if (!r.ok) throw r; MK = await r.json(); mkState = 'ok'; retryOk('mk'); } catch (e) { mkState = MK ? 'ok' : retryable(e instanceof Response ? e : null) ? 'err' : 'none'; if (mkState === 'err') retryLater('mk', () => { mkState = 'idle'; dash.draw('mktView'); }); }
     dash.draw('mktView');
   };
   const spark = (vals, up) => {
@@ -4385,6 +4393,7 @@
     el.replaceChildren();
     if (mkState === 'idle') { loadMarkets(); return; }
     if (mkState === 'busy' && !MK) { el.textContent = 'Loading market data…'; return; }
+    if (mkState === 'err' && !MK) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = TR('Couldn’t reach market data right now. Trying again shortly…'); el.append(p); return; }
     if (mkState === 'none' || !MK) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Market data comes from the self-hosted app (it uses your Finnhub and FMP keys). It isn’t available in this copy.'; el.append(p); return; }
     const t = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     const head = document.createElement('div'); head.className = 'fd-rb-row';
@@ -4474,7 +4483,8 @@
     } catch (err) { status.textContent = '✗ ' + err.message; status.className = 'fd-bad'; } finally { if (b) b.disabled = false; }
   });
   const apiBox = (host) => {
-    if (KEYS === null) { KEYS = false; FDStore.fetch('/api/keys', {}).then((r) => (r.ok ? r.json() : null)).then((j) => { KEYS = j || false; dash.draw('settingsView'); }).catch(() => {}); return; }
+    if (KEYS === null) { KEYS = false; const again = () => { KEYS = null; dash.draw('settingsView'); };
+      FDStore.fetch('/api/keys', {}).then(async (r) => { const j = r.ok ? await r.json() : null; KEYS = j || false; if (j) { retryOk('keys'); dash.draw('settingsView'); } else if (retryable(r)) retryLater('keys', again); }).catch(() => retryLater('keys', again)); return; }
     if (!KEYS) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-apis'; box.append(rhead('Data sources (API keys)'));
     const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = 'Each is free for personal use and takes about 2 minutes: click a name to sign up and get a key, paste it, and press Test. A key that works is saved right away. Keys are stored on this server only and apply to every dashboard.' + (KEYS.canEdit ? '' : ` Only ${KEYS.owner} can change them.`); box.append(n);
@@ -5341,7 +5351,8 @@
 
   // ---- sharing balances from a personal dashboard to shared dashboards (value only, read-only) ----
   let MEBOOKS = null;
-  const meBooks = () => { if (MEBOOKS === null) { MEBOOKS = []; FDStore.fetch('/api/me', {}).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && Array.isArray(j.books)) { MEBOOKS = j.books; ['acctEditor', 'acctRows', 'assetView', 'sharePub', 'settingsView'].forEach((d) => dash.draw(d)); } }).catch(() => {}); } return MEBOOKS; };
+  const meDraw = () => ['acctEditor', 'acctRows', 'assetView', 'sharePub', 'settingsView'].forEach((d) => dash.draw(d));
+  const meBooks = () => { if (MEBOOKS === null) { MEBOOKS = []; FDStore.fetch('/api/me', {}).then(async (r) => { const j = r.ok ? await r.json() : null; if (j && Array.isArray(j.books)) { retryOk('me'); MEBOOKS = j.books; meDraw(); } else if (retryable(r)) retryLater('me', () => { MEBOOKS = null; meDraw(); }); }).catch(() => retryLater('me', () => { MEBOOKS = null; meDraw(); })); } return MEBOOKS; };
   const myBookId = () => (meBooks().find((b) => b.label === book()) || {}).id;
   const shareTargets = () => meBooks().filter((b) => b.label !== book());
   const shareRows = (box, obj, isAcct) => {
@@ -5464,7 +5475,7 @@
   let ECO = null, ecoState = 'idle';
   const loadEcon = async (force) => {
     if (ecoState === 'busy' || (ecoState === 'ok' && !force)) return; ecoState = 'busy';
-    try { const r = await FDStore.fetch('/api/econ' + (force ? '?refresh=1' : ''), {}); if (!r.ok) throw 0; ECO = await r.json(); ecoState = 'ok'; } catch { ecoState = 'none'; }
+    try { const r = await FDStore.fetch('/api/econ' + (force ? '?refresh=1' : ''), {}); if (!r.ok) throw r; ECO = await r.json(); ecoState = 'ok'; retryOk('eco'); } catch (e) { ecoState = retryable(e instanceof Response ? e : null) ? 'err' : 'none'; if (ecoState === 'err') retryLater('eco', () => { ecoState = 'idle'; ['econView', 'healthRows', 'reviewHead', 'billRows', 'assetView'].forEach((d) => { try { dash.draw(d); } catch {} }); }); }
     ['econView', 'healthRows', 'reviewHead', 'billRows', 'assetView'].forEach((d) => { try { dash.draw(d); } catch {} });
   };
   const ser = (src, id) => (ECO && ECO[src] && ECO[src][id] && ECO[src][id].obs && ECO[src][id].obs.length ? ECO[src][id] : null);
@@ -5491,6 +5502,7 @@
     el.replaceChildren();
     if (ecoState === 'idle') { loadEcon(); return; }
     if (ecoState === 'busy' && !ECO) { el.textContent = 'Loading…'; return; }
+    if (!ECO && ecoState === 'err') { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = TR('Couldn’t reach economy data right now. Trying again shortly…'); el.append(p); return; }
     if (!ECO) { const p = document.createElement('p'); p.className = 'fd-note'; p.textContent = 'Economy data comes from the self-hosted app (FRED, BLS and EIA keys).'; el.append(p); return; }
     const tile2 = (label, s, fmt, sub, upBad = true) => { const l = eLast(s); if (!l) return null; const d = document.createElement('div'); d.className = 'fd-rtile';
       const a = document.createElement('div'); a.className = 'fd-zero'; a.textContent = label; const v = document.createElement('div'); v.className = 'fd-rval'; v.textContent = fmt(l[1]);

@@ -593,4 +593,7 @@ window.FDI18n.add({
   '✓ Updated': '✓ Actualizado', 'Couldn’t refresh': 'No se pudo actualizar', 'Couldn’t refresh. Check the connection to your computer and try again.': 'No se pudo actualizar. Revisa la conexión con tu computadora e inténtalo de nuevo.',
   'Synced. Added 1 new transaction.': 'Sincronizado. Se agregó 1 transacción nueva.', 'Synced. Added {0} new transactions.': 'Sincronizado. Se agregaron {0} transacciones nuevas.', 'Synced. Up to date; no new transactions.': 'Sincronizado. Todo al día; no hay transacciones nuevas.',
   'Sync failed:': 'Falló la sincronización:', 'Entry deleted.': 'Entrada eliminada.', 'Ignored. You can restore it from “Ignored transactions”.': 'Ignorada. Puedes restaurarla desde “Transacciones ignoradas”.',
+  // ---- retries for one-time loads (2026-12-21) ----
+  'Couldn’t reach market data right now. Trying again shortly…': 'No se pudo obtener los datos del mercado. Se volverá a intentar en breve…', 'Couldn’t reach economy data right now. Trying again shortly…': 'No se pudo obtener los datos económicos. Se volverá a intentar en breve…',
+  'Can’t reach the server. Trying again…': 'No se puede conectar con el servidor. Volviendo a intentar…',
 });
