@@ -3,6 +3,11 @@
   // month and day names follow the chosen language; amounts and number formats stay US
   const LOC = window.FDI18n && window.FDI18n.lang === 'es' ? 'es-US' : 'en-US';
   const TR = (x) => (window.FDI18n && window.FDI18n.tr ? window.FDI18n.tr(x) : x);
+  // The Settings boxes are rebuilt on every data refresh, and each one asks the server for its own state. Share one
+  // answer per address for a few seconds (and one request while it is in flight); any change sent to the server clears them.
+  const GETC = new Map();
+  const getJ = (url) => { const c = GETC.get(url); if (c && Date.now() - c.at < 15000) return c.p; const pr = FDStore.json('GET', url); GETC.set(url, { at: Date.now(), p: pr }); pr.catch(() => GETC.delete(url)); return pr; };
+  { const f = FDStore.fetch; FDStore.fetch = (u, o) => { if (o && o.method && String(o.method).toUpperCase() !== 'GET') GETC.clear(); return f.call(FDStore, u, o); }; }
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {} // landings start at the top, never mid-page after a reload
   const { money0, money2, enc, placeholder } = window.FD;
   const book = () => window.FD.book();
@@ -119,13 +124,19 @@
     (o, items) => (o.groups || []).forEach((g) => (g.values || []).forEach((v) => { const it = items.find((x) => x.name === v.name); if (it) v.color = it.color; })));
   // dashboard settings (per book)
   const SET = () => ({ type: /shared/i.test(book()) ? 'shared' : 'personal', people: [{ name: '', pct: 50 }, { name: '', pct: 50 }], tab: '', range: '', weekStart: 'mon', ...prefGet('settings', {}) });
-  let prefsReady = false;
+  let prefsReady = false, prefBook = null;
   let prefSnap = null;
   dash.draw('prefSync', () => {
     if (st('prefs') !== 'ok') return;
     const firstLoad = !prefsReady;
+    // Switching between Personal and Shared doesn't reload the page: anything open or remembered for the old dashboard
+    // (custom report tabs, an open report, the transaction editor, a selection) must not carry into the new one.
+    const switched = !firstLoad && prefBook !== book(), localOther = firstLoad && repLocalBook && repLocalBook !== book();
+    prefBook = book();
+    if (switched) { try { if (editing) closeEditor(); } catch {} try { SEL.clear(); asEd = null; colorPop?.remove(); } catch {} }
     COLORS = prefGet('colors', {}) || {};
-    const r = prefGet('reports', null); if (Array.isArray(r)) { REPS = r; try { navReports(); if (repOn != null) drawReport(); } catch {} }
+    const r = prefGet('reports', null);
+    if (Array.isArray(r) || switched || localOther) { REPS = Array.isArray(r) ? r : []; try { if (repOn != null && !REPS[repOn]) showGroup('all'); navReports(); if (repOn != null) drawReport(); } catch {} }
     const layoutChanged = window.__fdLayoutSync ? !!window.__fdLayoutSync() : false;
     const s = SET();
     const ncChanged = applySettings(s, false);
@@ -398,8 +409,10 @@
   showGroup(/^rep:/.test(NP.group || '') ? 'all' : NP.group || 'all');
   // ---- custom reports: your own tabs of chosen views, each resizable ----
   const RKEY = 'fd-reports', SIZES = [['S', 4, 'Third'], ['M', 6, 'Half'], ['L', 8, 'Two-thirds'], ['F', 12, 'Full']];
-  let REPS = (() => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]') || []; } catch { return []; } })();
-  const repSave = () => { try { localStorage.setItem(RKEY, JSON.stringify(REPS)); } catch {} prefSet('reports', REPS); };
+  // This device's copy remembers which dashboard it belongs to ({ book, reps }; older copies are a bare list).
+  let repLocalBook = null;
+  let REPS = (() => { try { const v = JSON.parse(localStorage.getItem(RKEY) || '[]'); if (Array.isArray(v)) return v; repLocalBook = v && v.book; return (v && Array.isArray(v.reps) && v.reps) || []; } catch { return []; } })();
+  const repSave = () => { try { localStorage.setItem(RKEY, JSON.stringify({ book: book(), reps: REPS })); } catch {} prefSet('reports', REPS); };
   const home = new Map(); ALL.forEach((id) => q(id).forEach((s) => { const mark = document.createComment('home:' + id); s.before(mark); home.set(s, mark); }));
   const secTitle = (id) => (q(id)[0]?.querySelector('h2')?.textContent || id).trim();
   const repBox = document.createElement('div'); repBox.id = 'fd-report'; repBox.hidden = true;
@@ -1702,8 +1715,10 @@
       let splits = null;
       if (E.split.checked) {
         splits = [];
-        for (let i = 1; i <= 4; i++) { const c = E['sc' + i].value.trim(), a = Number(E['sa' + i].value); if (c && a) splits.push({ category: c.slice(0, 40), amount: Math.round(a * 100) / 100 }); }
-        if (splits.length < 2 || Math.abs(splitTotal() - editing.total) > 0.009) { show(ids, 'fd-tx-miss'); return; }
+        let partial = false; // a line with an amount but no category (or the reverse) would be dropped and lose money
+        for (let i = 1; i <= 4; i++) { const c = E['sc' + i].value.trim(), a = Number(E['sa' + i].value) || 0; if (c && a) splits.push({ category: c.slice(0, 40), amount: Math.round(a * 100) / 100 }); else if (c || a) partial = true; }
+        const kept = Math.round(splits.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+        if (partial || splits.length < 2 || Math.abs(kept - editing.total) > 0.009) { show(ids, 'fd-tx-miss'); return; }
       }
       const change = { vendor: E.vendor.value.trim().slice(0, 40), category: E.split.checked ? '' : E.category.value.trim().slice(0, 40), type: E.type.value, oneTime: E.oneTime.checked, tags: E.tags ? parseTags(E.tags.value) : editing.t.tags || [] };
       if (E.note) change.note = E.note.value.trim().slice(0, 500);
@@ -3730,7 +3745,7 @@
   let DIG = null;
   const emailBox = async (host) => {
     if (window.FD_LOCAL) return; const tok = {}; host.__email = tok;
-    if (!DIG) { try { const r = await FDStore.fetch('/api/digest', {}); if (!r.ok) return; DIG = await r.json(); } catch (e) { return; } }
+    if (!DIG) { try { DIG = await getJ('/api/digest'); } catch (e) { return; } }
     if (host.__email !== tok || host.querySelector('.fd-emailbox')) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-apis fd-emailbox'; box.append(rhead('Weekly email')); host.append(box);
     box.append(phMsg('A short email once a week: last week’s spending and top categories, this month’s budget, bills due in the next 7 days and anything that needs attention, for each of your dashboards.'));
@@ -3874,7 +3889,7 @@
   // Encryption at rest (server owner): password-protect the data folder, recovery key, unlock automatically on this computer
   const encBox = async (host) => {
     if (window.FD_LOCAL || host.querySelector('.fd-encbox')) return; const tok = {}; host.__enc = tok;
-    let E; try { E = await FDStore.json('GET', '/api/encryption'); } catch (e) { return; }
+    let E; try { E = await getJ('/api/encryption'); } catch (e) { return; }
     if (host.__enc !== tok || host.querySelector('.fd-encbox') || !E.canEdit) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-encbox'; host.append(box);
     const pw = (ph, ac = 'new-password') => { const i = document.createElement('input'); i.type = 'password'; i.className = 'fd-in'; i.placeholder = ph; i.autocomplete = ac; return i; };
@@ -3913,7 +3928,7 @@
   // Your own Plaid keys (server owner), and a bank-sync box for each one that's set up
   const bankKeysBox = async (host) => {
     if (window.FD_LOCAL || host.querySelector('.fd-bkbox')) return; const tok = {}; host.__bk = tok;
-    let k; try { k = await FDStore.json('GET', '/api/bankkeys'); } catch (e) { return; }
+    let k; try { k = await getJ('/api/bankkeys'); } catch (e) { return; }
     if (host.__bk !== tok || host.querySelector('.fd-bkbox')) return;
     if (k.plaid.hasSecret) syncBox(host, SYNC_P.plaid).catch(() => {});
     if (!k.canEdit) return;
@@ -3993,16 +4008,16 @@
   let HOSTFP = ''; const withFp = (a) => (/^https:/.test(a) && HOSTFP ? a + '/?fp=' + HOSTFP : a);
   const hostAddrs = async () => {
     const here = (FDStore.base || location.origin).replace(/\/+$/, '');
-    if (!/\/\/(localhost|127\.0\.0\.1)(:|$)/.test(here)) { try { HOSTFP = (await FDStore.json('GET', '/api/connect-info')).fp || ''; } catch (e) {} return [HOSTFP && !window.FD_LOCAL ? here.replace(/^http:/, 'https:') : here]; }
-    try { const j = await FDStore.json('GET', '/api/connect-info'); HOSTFP = j.fp || ''; return j.addrs || []; } catch (e) { return []; }
+    if (!/\/\/(localhost|127\.0\.0\.1)(:|$)/.test(here)) { try { HOSTFP = (await getJ('/api/connect-info')).fp || ''; } catch (e) {} return [HOSTFP && !window.FD_LOCAL ? here.replace(/^http:/, 'https:') : here]; }
+    try { const j = await getJ('/api/connect-info'); HOSTFP = j.fp || ''; return j.addrs || []; } catch (e) { return []; }
   };
   // ⚙ Settings → Invite someone (server owner only): a one-time link + QR code; they choose their own login and password
   // "Where your data lives": plain explanation, with which optional services are actually turned on here
   const privacyBox = async (host) => {
     if (host.querySelector('.fd-privbox')) return; const tok = {}; host.__priv = tok;
-    let keys = {}; try { keys = (await FDStore.json('GET', '/api/keys')).set || {}; } catch (e) {}
-    let sf = false; try { sf = !!(await FDStore.json('GET', `/api/books/${encodeURIComponent(window.HF.state.bookId)}/simplefin`)).connected; } catch (e) {}
-    let bk = null; if (!window.FD_LOCAL) { try { bk = await FDStore.json('GET', '/api/bankkeys'); } catch (e) {} }
+    let keys = {}; try { keys = (await getJ('/api/keys')).set || {}; } catch (e) {}
+    let sf = false; try { sf = !!(await getJ(`/api/books/${encodeURIComponent(window.HF.state.bookId)}/simplefin`)).connected; } catch (e) {}
+    let bk = null; if (!window.FD_LOCAL) { try { bk = await getJ('/api/bankkeys'); } catch (e) {} }
     if (host.__priv !== tok || host.querySelector('.fd-privbox')) return;
     const box = document.createElement('details'); box.className = 'fd-rb fd-privbox'; const sm = document.createElement('summary'); sm.className = 'fd-rb-h'; sm.textContent = 'Where your data lives'; box.append(sm);
     if (window.FDDataMap) box.append(window.FDDataMap(!!window.FD_LOCAL)); box.open = true;
@@ -4020,7 +4035,7 @@
   const inviteBox = async (host) => {
     if (window.FD_LOCAL || host.querySelector('.fd-invbox')) return;
     const tok = {}; host.__inv = tok;
-    let info; try { info = await FDStore.json('GET', '/api/invites'); } catch (e) { return; } // not the owner: no box
+    let info; try { info = await getJ('/api/invites'); } catch (e) { return; } // not the owner: no box
     const addrs = await hostAddrs();
     if (host.__inv !== tok || host.querySelector('.fd-invbox')) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-apis fd-invbox'; host.append(box);
@@ -4068,7 +4083,7 @@
   const loginsBox = async (host) => {
     if (window.FD_LOCAL || host.querySelector('.fd-loginsbox')) return;
     const tok = {}; host.__lg = tok;
-    let info; try { info = await FDStore.json('GET', '/api/logins'); } catch (e) { return; } // not the owner: no box
+    let info; try { info = await getJ('/api/logins'); } catch (e) { return; } // not the owner: no box
     if (host.__lg !== tok || host.querySelector('.fd-loginsbox')) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-apis fd-loginsbox'; host.append(box);
     const draw = () => {
@@ -4139,7 +4154,8 @@
   // ⚙ Settings → Recent changes (who changed what on this dashboard)
   const activityBox = async (host) => {
     if (window.FD_LOCAL || host.querySelector('.fd-actbox')) return; const tok = {}; host.__act = tok;
-    let list = []; try { const r = await FDStore.fetch(`/api/books/${encodeURIComponent(myBookId())}/activity`, {}); if (!r.ok) return; list = await r.json(); } catch (e) { return; }
+    const bid = myBookId(); if (!bid) return; // the list of dashboards hasn't loaded yet; this box draws again when it has
+    let list = []; try { const r = await FDStore.fetch(`/api/books/${encodeURIComponent(bid)}/activity`, {}); if (!r.ok) return; list = await r.json(); } catch (e) { return; }
     if (host.__act !== tok || host.querySelector('.fd-actbox')) return;
     const box = document.createElement('div'); box.className = 'fd-rb fd-apis fd-actbox'; box.append(rhead('Recent changes')); host.append(box);
     if (!list.length) { box.append(phMsg('Nothing yet. Imports, edits, rules, budgets, accounts, goals and holdings added or removed on this dashboard are listed here, with who did it.')); return; }
@@ -4621,7 +4637,14 @@
     const row2 = document.createElement('div'); row2.className = 'fd-row'; row2.append(field('Business', bs), field('Business share %', pc), field('Schedule C line', ls));
     const msg = phMsg('');
     const markAll = rbtn('Mark these', async (e) => { const todo = go(); if (!todo.length) return; e.target.disabled = true; msg.className = 'fd-note'; msg.textContent = `Marking ${todo.length}…`;
-      try { const d = await db(); for (const t of todo) await d.collection('data/household/edits').add({ book: book(), txKey: t.splitOf || t.key, vendor: t.vendor, category: t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: null, biz: BM.biz, bizPct: BM.pct, schedC: BM.line || t.schedC || '', ...(t.note ? { note: t.note } : {}), createdAt: new Date().toISOString() });
+      // The newest edit wins whole, so keep what the last one set (splits, who it's for) and change only the business.
+      // A split's lines share one edit: mark the purchase once, not once per line.
+      const lastEdit = (key) => rows('edits').filter((x) => x.txKey === key && !x.receiptPatch).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).pop();
+      const seen = new Set();
+      try { const d = await db(); if (!d) throw new Error('no db');
+        for (const t of todo) { const key = t.splitOf || t.key; if (seen.has(key)) continue; seen.add(key); const prev = lastEdit(key) || {};
+          await d.collection('data/household/edits').add({ book: book(), txKey: key, vendor: t.vendor, category: t.splitOf ? prev.category || '' : t.category, type: t.type, oneTime: !!t.oneTime, tags: t.tags || [], splits: t.splitOf ? prev.splits || null : null,
+            ...(Array.isArray(t.who) && t.who.length ? { who: t.who } : {}), biz: BM.biz, bizPct: BM.pct, schedC: BM.line || t.schedC || '', ...(t.note ? { note: t.note } : {}), createdAt: new Date().toISOString() }); }
         msg.className = 'fd-note fd-good'; msg.textContent = `✓ Marked ${todo.length} as ${BM.biz}.`; } catch { msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t save. Try again.'; } e.target.disabled = false; }, false);
     const rule = rbtn('Also mark future ones (make a rule)', async (e) => { if (!BM.text.trim()) { msg.className = 'fd-note fd-bad'; msg.textContent = 'Rules match description text: type some text first.'; return; } e.target.disabled = true;
       try { const d = await db(); await d.collection('data/household/rules').add({ book: book(), match: BM.text.trim().slice(0, 60), vendor: '', category: '', type: '', oneTime: false, biz: BM.biz, bizPct: BM.pct, schedC: BM.line, createdAt: new Date().toISOString() });
@@ -4729,8 +4752,14 @@
   dash.onData(() => { document.querySelectorAll('.fd-bizbox').forEach((b) => b.__draw && b.__draw()); bizVisible();
     if (st('prefs') === 'ok') { const context = `${window.HF.state.bookId}:${SET().type}:${hasBiz()}`; if (context !== allLayoutContext) { allLayoutContext = context; if (curTab() === 'all' && !customized('all')) showGroup('all'); } } });
 
+  // Settings is only drawn while its tab is open: every box in it fetches from the server (keys, email, bank keys,
+  // encryption, invites, logins...), and redrawing it on every data refresh behind another tab made ~140 requests.
+  let settingsStale = false;
+  const settingsHidden = () => { const s = document.getElementById('settings'); return !!(s && (s.hidden || s.closest('[hidden]'))); };
+  { const show = showGroup; showGroup = (g) => { show(g); if (settingsStale && !settingsHidden()) { settingsStale = false; dash.draw('settingsView'); } }; }
   dash.draw('settingsView', (el) => {
     if (st('prefs') !== 'ok') return;
+    if (settingsHidden()) { settingsStale = true; return; }
     el.replaceChildren(); setGroups(el); if (sDraft && sDraft._book !== book()) sDraft = null; const s = sDraft || (sDraft = { ...SET(), _book: book() });
     const box = document.createElement('div'); box.className = 'fd-rb fd-setgrid';
     // two columns: the label, then the control with its explanation underneath in small text
@@ -4964,7 +4993,7 @@
       const ago = (iso) => { if (!iso) return 'never'; const d = (Date.now() - Date.parse(iso)) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : `${Math.floor(d)} days ago`; };
       const line = (state, label, text) => { const r = document.createElement('div'); r.className = 'fd-health-row is-' + state; const b = document.createElement('b'); b.textContent = label; const t = document.createElement('span'); t.textContent = text; r.append(b, t); return r; };
       async function drawHealth() {
-        let h; try { h = await FDStore.json('GET', '/api/backup-health'); } catch { hb.replaceChildren(); return; }
+        let h; try { h = await getJ('/api/backup-health'); } catch { hb.replaceChildren(); return; }
         let fv = null; try { fv = JSON.parse(localStorage.getItem(VK) || 'null'); } catch {}
         const rowsH = [rhead('Backup health')];
         if (h.kind === 'server') {

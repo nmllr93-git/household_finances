@@ -117,6 +117,25 @@
     const me = { id: '__new__', book: 'x', accountName: acct };
     return rows.filter((t) => !isDup(me, t, Number(t.amount)));
   }
+  const formKind = () => { const fm = document.querySelector('#fd-import-form'); return fm ? String(new FormData(fm).get('kind') || '').split(':')[0] : ''; };
+  // Which sign means money out, for a file with one Amount column. Rows that are clearly money in (pay, interest,
+  // deposits, refunds) or clearly money out (purchases, fees, withdrawals) decide it when the file has them; otherwise
+  // a cash account follows the usual bank layout (negative = out) and a card goes by which sign most rows have.
+  // A majority vote alone read a savings statement full of deposits backwards. Once saved, the choice is kept per account.
+  const IN_RE = /payroll|direct dep|\bdeposit|interest (paid|earned)|dividend|refund|transfer from|\bpayment (received|thank)/i;
+  const OUT_RE = /\bpurchase|\bpos\b|debit card|withdrawal|\bfee\b|\batm\b|check #|\bcheck \d|transfer to\b|bill ?pay|interest charge|late fee/i;
+  function guessFlip(raw, kind) {
+    let neg = 0, pos = 0; // votes for "negative = money out" / "positive = money out"
+    for (const x of raw) {
+      const d = x.description, i = IN_RE.test(d), o = OUT_RE.test(d);
+      if (i === o) continue;
+      if ((i && x.v > 0) || (o && x.v < 0)) neg++; else pos++;
+    }
+    if (neg + pos >= 2 && neg !== pos) return neg > pos;
+    if (kind === 'deposit') return true;
+    return raw.filter((x) => x.v < 0).length > raw.length / 2;
+  }
+  S.guessFlip = guessFlip;
   function parseRows() {
     const c = S.cols, body = S.grid.slice(S.hdrRow + 1);
     // a file is day-first if any of its dates can only be read that way (31/10/2026); then all of its dates are read day-first
@@ -135,7 +154,7 @@
     let flip = false;
     if (c.amount >= 0) {
       if (S.sign === 'neg') flip = true;
-      else if (S.sign === 'auto') flip = raw.filter((x) => x.v < 0).length > raw.length / 2;
+      else if (S.sign === 'auto') flip = guessFlip(raw, formKind());
     }
     S.parsed = raw.map((x) => ({ date: x.date, description: x.description, amount: Math.round((flip ? -x.v : x.v) * 100) / 100, bal: x.bal, ...(x.id ? { id: x.id } : {}) }));
     S.flip = flip;
@@ -160,7 +179,7 @@
   const mapKey = (book, acct) => 'fd-impmap:' + book + '|' + String(acct || '').trim().toLowerCase();
   const sig = () => S.header.map((h) => String(h).trim().toLowerCase()).join('|');
   const curAcct = () => { const fm = document.querySelector('#fd-import-form'); const f = fm ? new FormData(fm) : null; return f ? [String(f.get('book') || ''), String(f.get('account') || '')] : ['', '']; };
-  function saveMap(book, acct) { if (S.pdf || S.ofx || !S.header.length) return; try { localStorage.setItem(mapKey(book, acct), JSON.stringify({ sig: sig(), cols: S.cols, sign: S.sign, dates: S.dates || 'auto', savedAt: new Date().toISOString() })); } catch {} }
+  function saveMap(book, acct) { if (S.pdf || S.ofx || !S.header.length) return; try { localStorage.setItem(mapKey(book, acct), JSON.stringify({ sig: sig(), cols: S.cols, sign: S.sign === 'auto' && S.cols.amount >= 0 ? (S.flip ? 'neg' : 'pos') : S.sign, dates: S.dates || 'auto', savedAt: new Date().toISOString() })); } catch {} }
   function applyMap() {
     S.mapUsed = false; if (S.pdf || S.ofx || !S.header.length) return false;
     const [book, acct] = curAcct(); if (!acct) return false;
