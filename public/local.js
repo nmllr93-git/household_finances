@@ -293,6 +293,6 @@
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href*="/api/books/"][href$="/export"]'); if (!a) return;
     e.preventDefault(); const id = decodeURIComponent(a.getAttribute('href').split('/api/books/')[1].split('/')[0]);
-    window.FDLocal.exportFile(id).catch((err) => alert('Backup failed: ' + err.message));
+    window.FDLocal.exportFile(id).catch((err) => (window.FDToast ? window.FDToast.bad('Backup failed: ' + err.message) : alert('Backup failed: ' + err.message)));
   }, true);
 })();

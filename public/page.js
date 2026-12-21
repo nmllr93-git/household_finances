@@ -1121,7 +1121,7 @@
   const setNotRec = async (vendor, on) => { const cur = notRecList().filter((v) => v.toLowerCase() !== vendor.toLowerCase()); await prefSet('notRecurring', on ? [...cur, vendor] : cur); };
   document.addEventListener('click', (e) => { if (!matchMedia('(max-width: 640px)').matches) return; const tr = e.target.closest('#subscriptions tbody tr'); if (!tr || e.target.closest('button, a, input, select')) return; tr.classList.toggle('fd-open'); });
   const notRecBtn = (vendor) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fd-link fd-notrec'; b.textContent = 'Not recurring'; b.title = `${vendor} isn\u2019t a subscription or regular bill: stop treating it as one`;
-    b.addEventListener('click', async (e) => { e.stopPropagation(); b.disabled = true; try { await setNotRec(vendor, true); } catch (err) { b.disabled = false; alert('Not saved: ' + err.message); } }); return b; };
+    b.addEventListener('click', async (e) => { e.stopPropagation(); b.disabled = true; try { await setNotRec(vendor, true); } catch (err) { b.disabled = false; window.FDToast.bad('Not saved: ' + err.message); } }); return b; };
   dash.draw('notRecRows', (el) => {
     el.replaceChildren(); const l = notRecList(); if (!l.length) return;
     const p = document.createElement('p'); p.className = 'fd-note'; p.append('Not treated as recurring: ');
@@ -1174,7 +1174,7 @@
           if (!conf) { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fd-link fd-mkbill'; mb.textContent = TR('Make it a bill'); mb.title = TR('Add {0} to Confirmed bills & paydays with its usual amount and next date').replace('{0}', x.vendor);
             mb.addEventListener('click', async (e) => { e.stopPropagation(); mb.disabled = true; const nd = nextDue(x);
               const item = { id: Date.now().toString(36), kind: 'bill', label: String(x.vendor).slice(0, 40), amount: Math.round(x.lastCharge * 100) / 100, every: cadOf(x), start: (nd ? nd.date : todayUTC()).toISOString().slice(0, 10), replaces: String(x.vendor).slice(0, 60), overrides: {} };
-              try { SUBACT.delete(x.vendor); await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; alert('Not saved: ' + err.message); } });
+              try { SUBACT.delete(x.vendor); await schedSave([...schedList(), item]); } catch (err) { mb.disabled = false; window.FDToast.bad('Not saved: ' + err.message); } });
             acts.append(mb); }
           const ic = document.createElement('span'); ic.className = 'fd-subicons'; ic.append(bt, more); vc.append(' ', ic, acts); }
         tr.append(vc, td(money2(x.lastCharge)), td(String(x.months)), td(money2(x.avg)), td(money0(x.yearly)));
@@ -1287,7 +1287,7 @@
       try { const d = await db(); if (!d) throw new Error('no db');
         const docs = pick.map((x) => ({ book: bk, category: x.c.slice(0, 40), amount: Math.round((starterAmt[x.c] ?? x.amt) * 100) / 100, from, rollover: false, createdAt: new Date().toISOString() }));
         await d.collection('data/household/budgets').addBatch(docs);
-        starterOpen = false; starterAmt = {}; msg.textContent = `Added ${pick.length} budgets.`; }
+        starterOpen = false; starterAmt = {}; window.FDToast.good(pick.length === 1 ? TR('Added 1 budget.') : TR('Added {0} budgets.').replace('{0}', pick.length)); }
       catch (e) { add.disabled = false; msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t add them: ' + ((e && e.message) || e); }
     });
     const later = document.createElement('button'); later.type = 'button'; later.className = 'fd-btn fd-quiet'; later.textContent = 'Not now'; later.addEventListener('click', () => { starterOpen = false; dash.draw('budgetStarter'); });
@@ -1655,7 +1655,7 @@
       if (r.mime === 'application/pdf') { img = document.createElement('button'); img.type = 'button'; img.className = 'fd-rcpt-pdf'; img.textContent = '📄 ' + (r.name && r.name !== 'Receipt' ? r.name : 'PDF receipt'); img.title = TR('Open the PDF'); }
       else { img = document.createElement('img'); img.alt = r.name || 'Receipt'; img.loading = 'lazy'; fileUrl(r.fileId).then((u) => { img.src = u; }).catch(() => { img.alt = 'Photo not found'; }); }
       img.addEventListener('click', () => fileUrl(r.fileId).then((u) => window.open(u, '_blank')).catch(() => {}));
-      f.append(img); if (!ro) f.append(rbtn('Remove', async () => { if (!confirm('Remove this receipt photo?')) return; try { const d = await db(); await d.doc('data/household/receipts/' + r.id).delete(); await FDStore.fetch(`/api/books/${encodeURIComponent(window.HF.state.bookId)}/files/${encodeURIComponent(r.fileId)}`, { method: 'DELETE' }); } catch (e) { alert('Not removed: ' + e.message); } }));
+      f.append(img); if (!ro) f.append(rbtn('Remove', async () => { if (!confirm('Remove this receipt photo?')) return; try { const d = await db(); await d.doc('data/household/receipts/' + r.id).delete(); await FDStore.fetch(`/api/books/${encodeURIComponent(window.HF.state.bookId)}/files/${encodeURIComponent(r.fileId)}`, { method: 'DELETE' }); } catch (e) { window.FDToast.bad('Not removed: ' + e.message); } }));
       wrap.append(f); });
     if (ro) { if (!mine.length) el.append(phMsg('No receipt photos.')); return; }
     const lab = document.createElement('label'); lab.className = 'fd-btn fd-sm fd-quiet'; lab.textContent = mine.length ? '+ Add another receipt' : '+ Add a receipt (photo or PDF)';
@@ -1709,7 +1709,7 @@
         } else {
           await d.collection('data/household/edits').add({ book: book(), txKey: editing.key, vendor: '', category: '', type: '', oneTime: false, splits: null, ignored: true, createdAt: new Date().toISOString() });
         }
-        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 600);
+        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 600); window.FDToast.good(t.source === 'Manual entry' && String(editing.key).startsWith('m:') ? TR('Entry deleted.') : TR('Ignored. You can restore it from “Ignored transactions”.'));
       } catch { show(ids, 'fd-tx-err'); }
     }));
     f.addEventListener('submit', async (ev) => {
@@ -1735,7 +1735,7 @@
         } else {
           await d.collection('data/household/edits').add({ book: book(), txKey: editing.key, ...change, splits, createdAt: new Date().toISOString() });
         }
-        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 900);
+        show(ids, 'fd-tx-ok'); setTimeout(() => closeEditor(), 900); window.FDToast.good(TR('Saved.'));
       } catch { show(ids, 'fd-tx-err'); }
     });
   });
@@ -2334,7 +2334,7 @@
       const d = Math.min(dy * 0.5, NEED); ind.classList.add('on'); ind.style.transform = `translate(-50%, ${d}px)`; ind.textContent = dy >= NEED * 1.6 ? 'Release to refresh' : 'Pull to refresh'; }, { passive: true });
     document.addEventListener('touchend', async () => { if (y0 == null) return; const go = dy >= NEED * 1.6 && window.scrollY <= 0; y0 = null;
       if (!go) { ind.classList.remove('on'); ind.style.transform = ''; return; }
-      busy = true; ind.textContent = 'Refreshing…'; try { await window.HF.load(window.HF.state.bookId); } catch (e) {} ind.textContent = '✓ Updated'; setTimeout(() => { ind.classList.remove('on'); ind.style.transform = ''; busy = false; }, 700); });
+      busy = true; ind.textContent = 'Refreshing…'; let ok = true; try { await window.HF.load(window.HF.state.bookId); ok = !Object.values(window.HF.state.status || {}).includes('error'); } catch { ok = false; } ind.textContent = ok ? TR('✓ Updated') : TR('Couldn’t refresh'); if (!ok) window.FDToast.bad(TR('Couldn’t refresh. Check the connection to your computer and try again.')); setTimeout(() => { ind.classList.remove('on'); ind.style.transform = ''; busy = false; }, 700); });
   })();
   // category boxes: browsers only suggest categories matching what's typed, so a filled box hides the list. On focus,
   // empty it (current category shown as the placeholder) to show every category; leaving without a pick puts it back.
@@ -2418,7 +2418,7 @@
     saveFile(`transactions-${String(book()).toLowerCase()}-${localISO()}.csv`, lines.join('\r\n'), 'text/csv');
   }));
   // download a file (or, in phone-only mode, open the phone's share sheet)
-  const saveFile = (name, text, mime) => { if (window.FD_LOCAL && window.FDLocal) return window.FDLocal.saveText(name, text, mime, 'Save or send').catch((e) => alert(e.message));
+  const saveFile = (name, text, mime) => { if (window.FD_LOCAL && window.FDLocal) return window.FDLocal.saveText(name, text, mime, 'Save or send').catch((e) => window.FDToast.bad(e.message));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
 
   // ---- quick add (phones): jump straight to the manual entry form ----
@@ -2530,12 +2530,12 @@
     const lab = document.createElement('span'); lab.className = 'fd-note'; lab.textContent = TR('Put these bills on your calendar:');
     const amt = document.createElement('label'); amt.className = 'fd-check'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = calAmounts();
     // with a calendar link on, these boxes also change the link (same address), not only the downloaded file
-    const linkSet = async (ch) => { if (PH() || !CALF || !CALF.on || CALF.bid !== bid) return; try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { keep: true, ...ch })), bid }; } catch (e) { alert(e.message); } dash.draw('calFeed'); };
+    const linkSet = async (ch) => { if (PH() || !CALF || !CALF.on || CALF.bid !== bid) return; try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { keep: true, ...ch })), bid }; } catch (e) { window.FDToast.bad(e.message); } dash.draw('calFeed'); };
     cb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-amounts', cb.checked ? '1' : '0'); } catch {} linkSet({ amounts: cb.checked }); }); amt.append(cb, ' ' + TR('Show amounts'));
     const rem = document.createElement('label'); rem.className = 'fd-check'; const rb = document.createElement('input'); rb.type = 'checkbox'; rb.checked = calRemind();
     rb.addEventListener('change', () => { try { localStorage.setItem('fd-cal-remind', rb.checked ? '1' : '0'); } catch {} linkSet({ reminders: rb.checked }); }); rem.append(rb, ' ' + TR('Remind me the day before each bill'));
     const dl = rbtn(TR('Download calendar file'), () => { const items = calItems();
-      if (!items.length) { alert(TR('Nothing recurring has been found yet, so there are no bills to add.')); return; }
+      if (!items.length) { window.FDToast.info(TR('Nothing recurring has been found yet, so there are no bills to add.')); return; }
       saveFile('larenest-bills.ics', window.FDIcs.build({ name: ((window.FD_BOOKS || []).find((b) => b.id === bid) || {}).name || 'Larenest', items, amounts: cb.checked, reminders: rb.checked }), 'text/calendar'); });
     row.append(lab, dl); if (!PH()) row.append(rbtn(CALOPEN ? TR('Hide calendar link') : TR('Calendar link…'), () => { CALOPEN = !CALOPEN; dash.draw('calFeed'); })); row.append(amt, rem);
     el.append(row);
@@ -2546,7 +2546,7 @@
     const box = document.createElement('div'); box.className = 'fd-box fd-calbox'; el.append(box);
     const draw = async () => {
       box.replaceChildren(); if (!CALF || CALF.bid !== bid) { box.textContent = TR('Loading…'); try { CALF = { ...(await FDStore.json('GET', `/api/books/${encodeURIComponent(bid)}/calfeed`)), bid }; } catch (e) { box.textContent = e.message; return; } box.replaceChildren(); }
-      const make = async () => { try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { amounts: cb.checked, reminders: rb.checked })), bid }; } catch (e) { alert(e.message); } draw(); };
+      const make = async () => { try { CALF = { ...(await FDStore.json('POST', `/api/books/${encodeURIComponent(bid)}/calfeed`, { amounts: cb.checked, reminders: rb.checked })), bid }; } catch (e) { window.FDToast.bad(e.message); } draw(); };
       const note = document.createElement('p'); note.className = 'fd-note';
       if (!CALF.on) { note.textContent = TR('A calendar link lets a calendar app keep this dashboard’s bills up to date on its own. Anyone with the link can see the bill names and dates (and amounts, if shown), so share it only with your own calendar. You can turn it off any time.');
         box.append(note, rbtn(TR('Make a calendar link'), make, false)); return; }
@@ -2557,7 +2557,7 @@
       const reach = document.createElement('p'); reach.className = 'fd-note';
       reach.textContent = TR('The calendar app fetches the link itself, so it has to be able to reach this computer at that address and trust its connection. Google Calendar can only fetch links on the public internet, so for Google use the file instead, unless this server is reachable online.');
       const acts = document.createElement('div'); acts.className = 'fd-row';
-      acts.append(rbtn(TR('New link (the old one stops working)'), make), rbtn(TR('Turn off the link'), async () => { try { CALF = { ...(await FDStore.json('DELETE', `/api/books/${encodeURIComponent(bid)}/calfeed`)), bid }; } catch (e) { alert(e.message); } draw(); }));
+      acts.append(rbtn(TR('New link (the old one stops working)'), make), rbtn(TR('Turn off the link'), async () => { try { CALF = { ...(await FDStore.json('DELETE', `/api/books/${encodeURIComponent(bid)}/calfeed`)), bid }; } catch (e) { window.FDToast.bad(e.message); } draw(); }));
       box.append(r2, note, reach, acts);
     };
     draw();
@@ -3775,7 +3775,7 @@
     const msg = phMsg('');
     const saveMe = async () => { const r = await FDStore.fetch('/api/digest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ me: { email: em.value.trim(), on: oc.checked, day: Number(day.value), hour: Number(hr.value) } }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Not saved'); DIG = null; };
     const btns = document.createElement('div'); btns.className = 'fd-rb-row'; box.append(btns);
-    btns.append(rbtn('Save', async () => { try { await saveMe(); msg.className = 'fd-note fd-good'; msg.textContent = oc.checked ? 'Saved. Your weekly email is on.' : 'Saved.'; } catch (e) { msg.className = 'fd-note fd-bad'; msg.textContent = e.message; } }, false),
+    btns.append(rbtn('Save', async () => { try { await saveMe(); msg.className = 'fd-note fd-good'; msg.textContent = oc.checked ? 'Saved. Your weekly email is on.' : 'Saved.'; window.FDToast.good(TR(oc.checked ? 'Saved. Your weekly email is on.' : 'Saved.')); } catch (e) { msg.className = 'fd-note fd-bad'; msg.textContent = e.message; } }, false),
       rbtn('Send me one now', async () => { msg.className = 'fd-note'; msg.textContent = 'Sending…'; try { await saveMe(); const r = await FDStore.fetch('/api/digest/test', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error); msg.className = 'fd-note fd-good'; msg.textContent = `Sent to ${em.value.trim()}. Check your inbox (and spam folder).`; } catch (e) { msg.className = 'fd-note fd-bad'; msg.textContent = e.message; } })); box.append(msg);
     // the server's mail account (owner only)
     const sm = DIG.smtp;
@@ -3892,9 +3892,10 @@
           try { if (Object.keys(reviewed).length) await call('', 'POST', { accounts: reviewed }); const j = await call('/sync', 'POST').then((j) => { setTimeout(loadPending, 500); return j; }); st = j; draw();
             const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             const m = box.querySelector('.fd-sync-msg'); if (m) { m.className = 'fd-note fd-good fd-sync-msg'; m.textContent = '✓ Finished syncing at ' + at + '. ' + (j.added ? `Added ${j.added} new transaction${j.added === 1 ? '' : 's'}.` : 'Up to date; no new transactions.'); }
+            window.FDToast.good(j.added ? (j.added === 1 ? TR('Synced. Added 1 new transaction.') : TR('Synced. Added {0} new transactions.').replace('{0}', j.added)) : TR('Synced. Up to date; no new transactions.'));
             const nb = [...box.querySelectorAll('button')].find((x) => x.textContent === 'Sync now'); if (nb) { nb.textContent = '✓ Synced'; setTimeout(() => { nb.textContent = 'Sync now'; }, 4000); }
             if (window.HF && window.HF.state && window.HF.state.bookId) window.HF.load(window.HF.state.bookId); }
-          catch (err) { b.disabled = false; b.classList.remove('fd-busy'); b.textContent = 'Sync now'; msg.className = 'fd-note fd-bad fd-sync-msg'; msg.textContent = 'Sync failed: ' + err.message; } }, false),
+          catch (err) { b.disabled = false; b.classList.remove('fd-busy'); b.textContent = 'Sync now'; msg.className = 'fd-note fd-bad fd-sync-msg'; msg.textContent = 'Sync failed: ' + err.message; window.FDToast.bad(TR('Sync failed:') + ' ' + err.message); } }, false),
         ...(P.multi ? [rbtn('Add another bank', () => widget(msg).catch((e) => { msg.className = 'fd-note fd-bad'; msg.textContent = e.message; }), false)] : []),
         rbtn('Disconnect', async () => { if (!confirm(`Disconnect ${P.label} from this dashboard${P.multi ? ' (all its banks)' : ''}? Transactions already added stay.`)) return; try { await call('', 'DELETE'); st = await call(''); draw(); } catch (e) { msg.className = 'fd-note fd-bad'; msg.textContent = e.message; } }, false));
       msg.classList.add('fd-sync-msg'); box.append(btns, msg);
@@ -4242,7 +4243,7 @@
     const w = document.createElement('div'); w.className = 'fd-phonebanner';
     const t = document.createElement('div'); t.innerHTML = '<b>Your data is only on this phone.</b> Uninstalling the app or clearing its storage deletes it. Save a backup file somewhere safe (Drive, Files or email). To protect it with a password, use ⚙ Settings → On this phone → Backups.';
     const bar = document.createElement('div'); bar.className = 'fd-rb-row';
-    bar.append(rbtn('Make a backup now', async () => { try { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {} await L.exportFile(id); try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} bannerHide = true; dash.draw('phoneBanner'); } catch (e) { alert('Backup failed: ' + e.message); } }, false),
+    bar.append(rbtn('Make a backup now', async () => { try { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {} await L.exportFile(id); try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} bannerHide = true; dash.draw('phoneBanner'); } catch (e) { window.FDToast.bad('Backup failed: ' + e.message); } }, false),
       rbtn('Remind me in a week', async () => { await L.setKV('backupSnooze', Date.now() + 7 * 864e5); bannerHide = true; dash.draw('phoneBanner'); }));
     w.append(t, bar); el.append(w);
   });
@@ -4256,12 +4257,12 @@
     box.append(rhead('Dashboards'));
     const list = await L.books();
     list.forEach((b) => { const r = document.createElement('div'); r.className = 'fd-rb-row'; const i = document.createElement('input'); i.type = 'text'; i.value = b.name; i.maxLength = 40; i.className = 'fd-in';
-      const sv = rbtn('Rename', async () => { try { await L.saveBook({ id: b.id, name: i.value }); location.reload(); } catch (e) { alert(e.message); } });
-      const del = rbtn('Delete', async () => { if (!confirm(`Delete the "${b.name}" dashboard and everything in it? A backup is saved inside the app first.`)) return; try { await L.deleteBook(b.id); try { localStorage.removeItem('hf-book'); } catch (e) {} location.reload(); } catch (e) { alert(e.message); } });
+      const sv = rbtn('Rename', async () => { try { await L.saveBook({ id: b.id, name: i.value }); location.reload(); } catch (e) { window.FDToast.bad(e.message); } });
+      const del = rbtn('Delete', async () => { if (!confirm(`Delete the "${b.name}" dashboard and everything in it? A backup is saved inside the app first.`)) return; try { await L.deleteBook(b.id); try { localStorage.removeItem('hf-book'); } catch (e) {} location.reload(); } catch (e) { window.FDToast.bad(e.message); } });
       if (list.length < 2) del.disabled = true; r.append(i, sv, del); box.append(r); });
     const nr = document.createElement('div'); nr.className = 'fd-rb-row'; const ni = document.createElement('input'); ni.type = 'text'; ni.placeholder = 'New dashboard name, e.g. Shared household'; ni.className = 'fd-in'; ni.maxLength = 40;
     const ns = document.createElement('select'); ns.className = 'dash-select'; ns.append(new Option('Personal', 'p'), new Option('Shared', 's'));
-    nr.append(ni, ns, rbtn('+ Add dashboard', async () => { try { const b = await L.saveBook({ name: ni.value, shared: ns.value === 's' }); try { localStorage.setItem('hf-book', b.id); } catch (e) {} location.reload(); } catch (e) { alert(e.message); } }, false)); box.append(nr);
+    nr.append(ni, ns, rbtn('+ Add dashboard', async () => { try { const b = await L.saveBook({ name: ni.value, shared: ns.value === 's' }); try { localStorage.setItem('hf-book', b.id); } catch (e) {} location.reload(); } catch (e) { window.FDToast.bad(e.message); } }, false)); box.append(nr);
     // bill reminders
     box.append(rhead('Bill reminders'));
     if (!L.notificationsSupported()) box.append(phMsg('Reminders are available in the Android and iPhone apps.'));
@@ -4308,7 +4309,7 @@
       const bmsg = phMsg('');
       r.append(pw, rbtn('Save a backup file now', async () => { let id = ''; try { id = localStorage.getItem('hf-book') || ''; } catch (e) {}
         if (pw.value && pw.value.length < 8) { bmsg.className = 'fd-note fd-bad'; bmsg.textContent = TR('Use a password of at least 8 characters, or leave it empty.'); return; }
-        try { await L.exportFile(id, pw.value || ''); pw.value = ''; try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} dash.draw('settingsView'); } catch (e) { alert('Backup failed: ' + e.message); } }, false));
+        try { await L.exportFile(id, pw.value || ''); pw.value = ''; try { localStorage.setItem('fd-gs-backup', '1'); } catch (e) {} dash.draw('settingsView'); } catch (e) { window.FDToast.bad('Backup failed: ' + e.message); } }, false));
       box.append(r, bmsg, phMsg('Save it somewhere off this phone: Google Drive, iCloud Drive, Files on a computer, or email it to yourself. With a password, the file can only be opened with that password, so it’s safe to keep in the cloud. Write the password down: without it the file can’t be restored.')); }
     if (L.notificationsSupported()) {
       const o = (await L.getKV('backupRemind')) || { on: true, days: 14 }; const r = document.createElement('div'); r.className = 'fd-rb-row';
@@ -4351,7 +4352,7 @@
       if (i > 0) bar.append(rbtn('Back', () => { card._save && card._save(); card._save = null; i--; show(); }));
       if (i < steps.length - 1) bar.append(rbtn(i === 0 ? 'Get started' : 'Next', async () => {
         card._save && card._save(); card._save = null;
-        if (i === 1) { try { const list = await L.books(); await L.saveBook({ id: list[0].id, name: st0.name }); if (st0.shared && !list.some((b) => b.label === 'Shared')) await L.saveBook({ name: st0.sharedName, shared: true }); } catch (e) { alert(e.message); return; } }
+        if (i === 1) { try { const list = await L.books(); await L.saveBook({ id: list[0].id, name: st0.name }); if (st0.shared && !list.some((b) => b.label === 'Shared')) await L.saveBook({ name: st0.sharedName, shared: true }); } catch (e) { window.FDToast.bad(e.message); return; } }
         if (i === 2) { await L.setKV('billNotify', { on: st0.remind && L.notificationsSupported(), daysBefore: 1, hour: 9 }); if (st0.remind && L.notificationsSupported()) { try { await L.notifyPermission(); } catch (e) {} } }
         if (i === 3) { SIMPLE = st0.view === 'simple'; try { localStorage.setItem('fd-simple', SIMPLE ? '1' : '0'); } catch (e) {} simpleNav(); }
         i++; show(); }, false));
@@ -4563,7 +4564,7 @@
         ['24b', 'Meals deductible (50%)', r.mealsDeductible.toFixed(2)].join(','), ['9', `Standard mileage (${Math.round(r.miles)} mi)`, r.mileageCounted.toFixed(2)].map(csvEsc).join(','), ...(r.cogs ? [['4', 'Cost of goods sold (Part III)', r.cogs.toFixed(2)].join(',')] : []), ['30', 'Home office (simplified)', r.homeOffice.toFixed(2)].map(csvEsc).join(','), ['31', 'Net profit', r.net.toFixed(2)].map(csvEsc).join(',')];
       saveFile(`${who}-${BZSEL.year}-schedule-c-summary.csv`, L.join('\r\n'), 'text/csv'); }),
     rbtn('Print or save as PDF', () => bizPrint(r)));
-    { const pk = rbtn('Download records for your tax preparer (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { alert('Couldn’t build the records file: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
+    { const pk = rbtn('Download records for your tax preparer (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { window.FDToast.bad('Couldn’t build the records file: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
       dl.append(pk); el.append(dl, phMsg('One file for your tax preparer: the Schedule C summary, business transactions, every transaction for the year (business and personal), mileage log, estimated payments, a printable summary and the receipt photos.', 'fd-zero')); }
   });
   // printable summary as an HTML page (also put inside the tax packet)
@@ -4611,7 +4612,7 @@
   };
   // a plain printable page (the browser's Print → Save as PDF)
   // print from this page: the page's script policy blocks an inline print script in the new window
-  const bizPrint = (r) => { const w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups to print.'); w.document.write(bizHtml(r)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch { /* window closed */ } }, 300); };
+  const bizPrint = (r) => { const w = window.open('', '_blank'); if (!w) return window.FDToast.bad('Allow pop-ups to print.'); w.document.write(bizHtml(r)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch { /* window closed */ } }, 300); };
 
   // Business transactions, with missing-receipt flags
   let bizTxMore = 25;
@@ -4734,7 +4735,7 @@
     const draw = () => { const B = BIZ(); box.replaceChildren(rhead('Business'));
       box.append(phMsg(B.list.length ? 'Mark business income and expenses, keep a mileage log and get Schedule C totals at tax time. For self-employed people and side businesses without a separate company.' : 'Run a side business or freelance on your own (no LLC)? Add it here to mark business transactions, track mileage, see profit and get Schedule C totals at tax time. The Business tab and tiles appear once a business is added.'));
       const msg = phMsg('');
-      const save = async (next) => { try { await prefSetC('business', next); msg.className = 'fd-note fd-good'; msg.textContent = 'Saved.'; setTimeout(() => { msg.textContent = ''; }, 2000); } catch { msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t save. Try again.'; } };
+      const save = async (next) => { try { await prefSetC('business', next); msg.className = 'fd-note fd-good'; msg.textContent = 'Saved.'; setTimeout(() => { msg.textContent = ''; }, 2000); window.FDToast.good(TR('Saved.')); } catch { msg.className = 'fd-note fd-bad'; msg.textContent = 'Couldn’t save. Try again.'; } };
       B.list.forEach((x, i) => { const r = document.createElement('div'); r.className = 'fd-rb-row fd-bizrow2'; const n = document.createElement('strong'); n.textContent = x.name; n.translate = false;
         const sq = document.createElement('input'); sq.type = 'number'; sq.min = '0'; sq.max = '300'; sq.className = 'fd-in'; sq.style.maxWidth = '7em'; sq.value = x.sqft || ''; sq.placeholder = 'sq ft'; sq.disabled = ro;
         sq.addEventListener('change', () => { const L = BIZ().list, k = L.findIndex((y) => y.name === x.name); if (k < 0) return; L[k] = { ...L[k], sqft: Math.min(300, Math.max(0, Math.round(Number(sq.value) || 0))) }; save({ ...BIZ(), list: L }); });
@@ -4935,7 +4936,7 @@
     const msg = document.createElement('p'); msg.className = 'fd-note';
     const save = rbtn('Save settings', async () => {
       if (s.type === 'shared') { const tot = s.people.reduce((t, p) => t + (Number(p.pct) || 0), 0); s.people = s.people.filter((p) => p.name.trim()); if (s.people.length && Math.round(tot) !== 100) { msg.className = 'fd-note fd-bad'; msg.textContent = `The shares add up to ${tot}%; they need to add up to 100%.`; return; } }
-      const { _book, ...save } = s; const ok = await prefSet('settings', save); if (ok) { sDraft = null; applySettings(save, true); } msg.className = 'fd-note ' + (ok ? 'fd-good' : 'fd-bad'); msg.textContent = ok ? 'Saved.' : 'Couldn’t save. Try again.';
+      const { _book, ...save } = s; const ok = await prefSet('settings', save); if (ok) { sDraft = null; applySettings(save, true); } msg.className = 'fd-note ' + (ok ? 'fd-good' : 'fd-bad'); msg.textContent = ok ? 'Saved.' : 'Couldn’t save. Try again.'; if (ok) window.FDToast.good(TR('Saved.'));
     }, false);
     const resetC = rbtn('Reset all chart colors', async () => { COLORS = {}; await prefSet('colors', {}); redrawAll(); msg.className = 'fd-note'; msg.textContent = 'Chart colors reset.'; });
     const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, resetC); box.append(bar, msg);
@@ -5418,7 +5419,7 @@
               // transactions imported here stay (they're spending, not a balance); stop flagging this pair
               const left = rows('imports').some((b) => b.book === book() && keyA(b.accountName) === k && (b.txns || []).length);
               await prefSet('dupIgnore', [...(prefGet('dupIgnore', []) || []), d.key]);
-              if (left) alert('Removed this dashboard’s balances for ' + d.name + '. Its imported transactions were kept so your spending history stays; the shared balance is now the one counted.'); }
+              if (left) window.FDToast.info('Removed this dashboard’s balances for ' + d.name + '. Its imported transactions were kept so your spending history stays; the shared balance is now the one counted.', 12000); }
           } catch { rm.disabled = false; rm.textContent = 'Couldn’t remove'; }
         });
         const keep = rbtn('Keep both', async () => { const ig = prefGet('dupIgnore', []) || []; await prefSet('dupIgnore', [...ig, d.key]); });
@@ -5735,7 +5736,7 @@
       const photos = document.createElement('div'); photos.className = 'fd-rcpts'; const figure = document.createElement('figure'); let image;
       if (r.mime === 'application/pdf') { image = document.createElement('button'); image.type = 'button'; image.className = 'fd-rcpt-pdf'; image.textContent = TR('Open the PDF'); }
       else { image = document.createElement('img'); image.alt = TR('Receipt'); image.loading = 'lazy'; fileUrl(r.fileId).then((u) => { image.src = u; }).catch((e) => { image.alt = TR('Photo not found'); console.error('Receipt photo could not be loaded', e); }); }
-      image.addEventListener('click', () => fileUrl(r.fileId).then((u) => window.open(u, '_blank')).catch((e) => alert(TR('Could not open the receipt:') + ' ' + e.message)));
+      image.addEventListener('click', () => fileUrl(r.fileId).then((u) => window.open(u, '_blank')).catch((e) => window.FDToast.bad(TR('Could not open the receipt:') + ' ' + e.message)));
       figure.append(image); photos.append(figure); card.append(photos);
       if (window.FDReceipt.isAged(r)) card.append(phMsg('Still waiting after 2 weeks.'));
       if (ro) { const info = document.createElement('p'); info.translate = false; info.textContent = `${r.date || '—'} · ${r.vendor || '—'} · ${r.total == null ? '—' : money2(r.total)} · ${TR('Tip')}: ${r.tip == null ? '—' : money2(r.tip)}`; card.append(info); box.append(card); continue; }

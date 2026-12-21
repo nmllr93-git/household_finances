@@ -132,6 +132,24 @@
   window.claude = { use: async (name) => (name === 'db' ? dbShim : null) };
   window.HF = { load, api, schedule, state: S };
 
+  // One place where the result of an action appears. It lives outside every redrawn area, so a redraw can't wipe it.
+  // FDToast.show(text, 'good' | 'bad' | 'info', ms). Failures stay longer and are announced as alerts.
+  const toastTR = (x) => (window.FDI18n && window.FDI18n.tr ? window.FDI18n.tr(x) : x);
+  function toast(text, kind = 'good', ms) {
+    if (!text || !document.body) return;
+    let r = document.getElementById('fd-toasts');
+    if (!r) { r = document.createElement('div'); r.id = 'fd-toasts'; r.className = 'fd-toasts'; r.setAttribute('aria-live', 'polite'); document.body.append(r); }
+    const t = document.createElement('div'); t.className = 'fd-toast fd-toast-' + kind; t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+    const m = document.createElement('span'); m.textContent = toastTR(String(text));
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'fd-toast-x'; x.setAttribute('aria-label', toastTR('Dismiss')); x.textContent = '\u00d7';
+    const bye = () => { t.classList.add('fd-toast-out'); setTimeout(() => t.remove(), 200); };
+    x.addEventListener('click', bye); t.append(m, x); r.append(t);
+    while (r.children.length > 3) r.firstChild.remove();
+    setTimeout(bye, ms || (kind === 'bad' ? 9000 : 4000));
+    return t;
+  }
+  window.FDToast = { show: toast, good: (t, ms) => toast(t, 'good', ms), bad: (t, ms) => toast(t, 'bad', ms), info: (t, ms) => toast(t, 'info', ms) };
+
   // Redraw on width changes only: a phone keyboard opening changes the height, and redrawing then would replace the
   // box being typed in (closing the keyboard). If something is being edited, wait until it loses focus.
   let rt, lastW = window.innerWidth;
