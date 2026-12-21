@@ -358,7 +358,7 @@
   let scrollGroup = null, markPhoneNav = () => {};
   let showGroup = (g) => {
     const grpChanged = NP.group !== g;
-    NP.group = g; npSave();
+    NP.group = g; npSave(); document.body.dataset.fdGroup = g;
     const on = new Set(g === 'all' ? ALL : GROUPS[g] || ALL);
     if (SIMPLE && SIMPLE_GROUPS.has(g)) return showGroup('all');
     ALL.forEach((id) => q(id).forEach((s) => { s.hidden = !on.has(id) || HIDESEC.has(id) || (SIMPLE && SIMPLE_HIDE.has(id)); }));
@@ -1561,7 +1561,7 @@
       const c = document.createElement('td'); c.className = 'fd-nowrap c-actions'; const b = document.createElement('button');
       b.type = 'button'; b.className = 'fd-btn fd-quiet fd-sm'; b.textContent = 'Edit';
       b.addEventListener('click', () => openEditor(t));
-      const ig = document.createElement('button'); ig.type = 'button'; ig.className = 'fd-btn fd-quiet fd-sm';
+      const ig = document.createElement('button'); ig.type = 'button'; ig.className = 'fd-btn fd-quiet fd-sm fd-rowig';
       ig.textContent = t.source === 'Manual entry' ? 'Delete' : 'Ignore'; ig.style.color = 'var(--color-bad)';
       ig.addEventListener('click', async () => {
         if (t.source === 'Manual entry' && String(t.key).startsWith('m:')) { if (!confirm(TR('Delete this typed-in entry? This can’t be undone.'))) return; ig.disabled = true; try { const d = await db(); await d.doc('data/household/manual/' + String(t.key).slice(2)).delete(); } catch { ig.disabled = false; ig.textContent = 'Not deleted'; } return; }
@@ -3994,7 +3994,10 @@
     const bk = book(), get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     markPhoneSeen();
     if (prefGet('gsDismissed', false)) return; // dismissed for this dashboard, on every device (⚙ Settings can bring it back)
-    const folded = !!get('fd-gs-hide-' + bk); // "Hide" now folds it to one line on this device
+    // "Hide" folds it to one line on this device. On phones it also folds by itself after the first time it's shown,
+    // so the tabs aren't a full screen down; "Show" ('0') keeps it open.
+    const hv = get('fd-gs-hide-' + bk), seen = !!get('fd-gs-seen-' + bk);
+    const folded = hv === '1' || (hv !== '0' && onPhone() && seen);
     if (gsKeys === null) { gsKeys = false; FDStore.fetch('/api/keys', {}).then((r) => (r.ok ? r.json() : null)).then((j) => { gsKeys = !!(j && Object.values(j.set || {}).some(Boolean)); dash.draw('gettingStarted'); }).catch(() => {}); }
     const mine = (id) => (dash.data(id).data || []).filter((r) => r.book === bk);
     const go = (g) => () => { const b = document.querySelector(`.fd-navb[data-group="${g}"]`); if (b) { b.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
@@ -4006,11 +4009,12 @@
       ['Make a backup', 'Save a copy of your data somewhere safe, like a USB drive or cloud folder.', !!get('fd-gs-backup'), 'Back up', () => { const a = document.getElementById('fd-export'); if (window.FD_LOCAL) go('settings')(); else if (a) a.click(); }],
     ];
     const done = items.filter((x) => x[2]).length; if (done === items.length) return;
+    if (!seen) { try { localStorage.setItem('fd-gs-seen-' + bk, '1'); } catch (e) {} }
     const box = document.createElement('div'); box.className = 'fd-gs';
     const head = document.createElement('div'); head.className = 'fd-gs-head';
     const h = document.createElement('h2'); h.textContent = `Getting started · ${done} of ${items.length} done`;
     const hide = document.createElement('button'); hide.type = 'button'; hide.className = 'fd-link'; hide.textContent = folded ? 'Show' : 'Hide';
-    hide.addEventListener('click', () => { try { if (folded) localStorage.removeItem('fd-gs-hide-' + bk); else localStorage.setItem('fd-gs-hide-' + bk, '1'); } catch (e) {} dash.draw('gettingStarted'); });
+    hide.addEventListener('click', () => { try { localStorage.setItem('fd-gs-hide-' + bk, folded ? '0' : '1'); } catch (e) {} dash.draw('gettingStarted'); });
     const dis = document.createElement('button'); dis.type = 'button'; dis.className = 'fd-link'; dis.textContent = 'Dismiss'; dis.title = 'Remove this list from this dashboard on every device. Bring it back in ⚙ Settings.';
     dis.addEventListener('click', () => { dis.disabled = true; prefSet('gsDismissed', true).then(() => dash.draw('gettingStarted')); });
     const acts = document.createElement('span'); acts.className = 'fd-gs-acts'; acts.append(hide, dis);
@@ -4796,7 +4800,7 @@
     const sel = (opts, val, on) => { const x = document.createElement('select'); x.className = 'dash-select'; opts.forEach(([v, t]) => x.append(new Option(t, v))); x.value = val; x.addEventListener('change', () => on(x.value)); return x; };
     box.append(rhead(`Settings for the ${book()} dashboard`));
     box.append(rhead('General'));
-    if (prefGet('gsDismissed', false)) row('Getting started list', rbtn('Show it again', () => { prefSet('gsDismissed', false).then(() => { try { localStorage.removeItem('fd-gs-hide-' + book()); } catch (e) {} dash.draw('gettingStarted'); dash.draw('settingsView'); }); }));
+    if (prefGet('gsDismissed', false)) row('Getting started list', rbtn('Show it again', () => { prefSet('gsDismissed', false).then(() => { try { localStorage.setItem('fd-gs-hide-' + book(), '0'); } catch (e) {} dash.draw('gettingStarted'); dash.draw('settingsView'); }); }));
     if (window.FDApp && FDApp.checkUpdates) { const w = document.createElement('span'); w.className = 'fd-updrow'; const v = document.createElement('span'); v.className = 'fd-zero';
       FDApp.version?.().then((x) => { v.textContent = 'Version ' + x; }).catch(() => {});
       w.append(rbtn('Check for updates', () => FDApp.checkUpdates()), v); row('Desktop app', w, 'Checks automatically when the app starts and once a day. This only updates the app on this computer.'); }
@@ -5554,20 +5558,47 @@
     const r = rows('imports').slice().sort((a, b) => String(b.importedAt).localeCompare(String(a.importedAt)));
     if (!r.length) return empty(el, 9, 'Nothing imported yet. Use the forms above to add your first statement.');
     const SRC = { csv: 'CSV', ofx: 'OFX/QFX', pdf: 'PDF', sync: 'Bank sync', manual: 'Typed' };
+    // Balance-only records (no transactions) are grouped per account into one line that opens to show them, so a year of
+    // monthly balances isn't dozens of "0 rows" cards before the first real statement.
+    const nRows = (x) => (Array.isArray(x.txns) ? x.txns.length : Number(x.rowCount || 0));
+    const balKey = (x) => x.book + '\u0001' + (x.accountName || '');
+    const balGroups = new Map(); for (const x of r) if (!nRows(x) && !x.skipped) { const k = balKey(x); if (!balGroups.has(k)) balGroups.set(k, []); balGroups.get(k).push(x); }
+    const drawn = new Set();
     for (const x of r) {
-      const tr = document.createElement('tr'); tr.dataset.key = enc(x.id);
+      const g = !nRows(x) && !x.skipped ? balGroups.get(balKey(x)) : null;
+      if (g && g.length > 1) {
+        const k = balKey(x); if (drawn.has(k)) continue; drawn.add(k);
+        const open = IMPBAL.has(k), months = g.map((y) => y.balanceMonth).filter(Boolean).sort();
+        const hr = document.createElement('tr'); hr.className = 'fd-impgrp';
+        const c0 = document.createElement('td'); c0.colSpan = 9; c0.className = 'fd-l';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'fd-link fd-impgrp-b'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        b.textContent = `${open ? '▾' : '▸'} ${x.accountName || TR('Account')}: ${g.length} ${TR('balances recorded')}` + (months.length ? ` (${months[0]} – ${months[months.length - 1]})` : '');
+        b.addEventListener('click', () => { if (IMPBAL.has(k)) IMPBAL.delete(k); else IMPBAL.add(k); dash.draw('importRows'); });
+        c0.append(b); hr.append(c0); el.append(hr);
+        if (!open) continue;
+        for (const y of g) el.append(impRow(y, SRC, true));
+        continue;
+      }
+      el.append(impRow(x, SRC, false));
+    }
+  });
+  const IMPBAL = new Set();
+  function impRow(x, SRC, inGroup) {
+    {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(x.id); if (inGroup) tr.className = 'fd-impgrp-row';
       const n = Array.isArray(x.txns) ? x.txns.length : Number(x.rowCount || 0);
       const rowsTxt = String(n) + (x.skipped ? ` (+${x.skipped} skipped)` : '');
       const rc = x.reconcile; const chk = td(!rc ? '—' : rc.diff ? `Off ${money2(Math.abs(rc.diff))}` : 'Adds up'); if (rc) chk.className = rc.diff ? 'fd-bad' : 'fd-good';
       if (rc) chk.title = `Opening ${money2(rc.opening)}, expected ${money2(rc.expected)}, statement ${money2(rc.closing)}`;
       tr.append(td(String(x.importedAt || '').slice(0, 10)), td(x.book, 'fd-l'), td(x.accountName || '', 'fd-l'), td((x.fileName || '—') + (x.source ? ` · ${SRC[x.source] || x.source}` : ''), 'fd-l'),
         td(rowsTxt), td(x.balance == null || x.balance === '' ? '—' : money2(Number(x.balance))), td(x.balanceMonth || '—'), chk);
+      { const L = ['Saved', '', '', '', '', '', 'For', '', '']; [...tr.children].forEach((c, k) => { if (c.textContent === '—') c.classList.add('fd-empty'); else if (L[k]) c.dataset.label = TR(L[k]); }); }
       const c = document.createElement('td'); const b = document.createElement('button');
       b.type = 'button'; b.className = 'fd-btn fd-quiet fd-sm'; b.textContent = 'Undo…';
       b.addEventListener('click', () => { const nx = tr.nextElementSibling; if (nx && nx.classList.contains('fd-undo-row')) { nx.remove(); return; } tr.after(undoPanel(x, n)); });
-      c.append(b); tr.append(c); el.append(tr);
+      c.append(b); tr.append(c); return tr;
     }
-  });
+  }
   // Shows exactly what undo would remove, and asks about edits and receipts on these transactions (left alone unless ticked).
   function undoPanel(x, n) {
     const tr = document.createElement('tr'); tr.className = 'fd-undo-row'; const cell = document.createElement('td'); cell.colSpan = 9; tr.append(cell);
