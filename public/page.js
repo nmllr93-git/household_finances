@@ -455,7 +455,7 @@
   let layoutSnap = JSON.stringify(LAYOUT);
   let ARR = false; // Arrange mode on the current tab
   let laySaveT = null;
-  const laySave = () => { clearTimeout(laySaveT); laySaveT = setTimeout(() => prefSet('layout', LAYOUT), 400); };
+  const laySave = () => { clearTimeout(laySaveT); const bk = book(); laySaveT = setTimeout(() => { if (book() === bk) prefSet('layout', LAYOUT); }, 400); }; // never lands in a dashboard opened meanwhile
   const curTab = () => NP.group || 'all';
   const isRepTab = (g) => /^rep:\d+$/.test(g) && REPS[+g.slice(4)];
   const tabLay = (g) => (isRepTab(g) ? REPS[+g.slice(4)] : (LAYOUT.tabs[g] = LAYOUT.tabs[g] || {}));
