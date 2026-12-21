@@ -63,7 +63,8 @@ function loadOrMake(dir, addrs) {
 }
 
 // ---- Tailscale's free certificate for this computer's *.ts.net name ----
-const TS_BINS = process.platform === 'win32' ? ['C:\\Program Files\\Tailscale\\tailscale.exe', 'tailscale.exe', 'tailscale']
+// Windows: full paths only (a bare name would also look in the current folder)
+const TS_BINS = process.platform === 'win32' ? [...new Set([require('path').join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe'), 'C:\\Program Files\\Tailscale\\tailscale.exe'])]
   : process.platform === 'darwin' ? ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale', 'tailscale'] : ['tailscale', '/usr/bin/tailscale'];
 const run = (bin, args, ms = 60000) => new Promise((res) => execFile(bin, args, { timeout: ms, windowsHide: true }, (err, out, errOut) => res({ err, out: String(out || ''), errOut: String(errOut || '') })));
 async function tsBin() { for (const b of TS_BINS) { const r = await run(b, ['version'], 5000); if (!r.err) return b; } return null; }

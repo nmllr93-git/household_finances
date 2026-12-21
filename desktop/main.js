@@ -101,7 +101,8 @@ async function stopServer() { if (child) { INFO = await call('stop'); keepAwake(
 // ---------- Tailscale (status only; turning it on/off is done in Tailscale itself) ----------
 let TS = { installed: false };
 function tailscale() {
-  const exe = process.platform === 'win32' ? ['C:\\Program Files\\Tailscale\\tailscale.exe', 'tailscale'] : ['/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
+  // Windows: full paths only (a bare name would also look in the current folder)
+  const exe = process.platform === 'win32' ? [...new Set([path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe'), 'C:\\Program Files\\Tailscale\\tailscale.exe'])] : ['/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
   const tryOne = (i) => { if (i >= exe.length) { TS = { installed: false }; buildTray(); return; }
     execFile(exe[i], ['status', '--json'], { timeout: 4000, windowsHide: true }, (err, out) => {
       if (err && err.code === 'ENOENT') return tryOne(i + 1);
@@ -196,7 +197,7 @@ appOnly('fd:canWrite', (_e, dir) => {
   const d = dir || defaultDataDir(), probe = path.join(d, '.write-test-' + process.pid);
   try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(probe, 'ok'); fs.unlinkSync(probe); } catch { return false; }
   const db = path.join(d, 'finance.db');
-  try { if (fs.existsSync(db)) { try { fs.accessSync(db, fs.constants.W_OK); } catch { fs.chmodSync(db, 0o666); fs.accessSync(db, fs.constants.W_OK); } } } catch { return false; }
+  try { if (fs.existsSync(db)) { try { fs.accessSync(db, fs.constants.W_OK); } catch { fs.chmodSync(db, process.platform === 'win32' ? 0o666 : 0o600); fs.accessSync(db, fs.constants.W_OK); } } } catch { return false; }
   return true;
 });
 appOnly('fd:startHost', async (_e, o) => {
