@@ -36,3 +36,18 @@ test('a plain Date/Description/Amount file still reads', () => {
   assert.equal(rows[0].description, 'COFFEE');
   assert.equal(rows[0].amount, 4.5);
 });
+
+test('a savings statement that is mostly deposits is not read backwards', () => {
+  const S = load();
+  const rows = S.readGrid('Date,Description,Amount\n2026-10-01,DEPOSIT,500.00\n2026-10-15,DEPOSIT,500.00\n2026-10-31,INTEREST PAID,1.25\n2026-10-20,TRANSFER TO CHECKING,-200.00');
+  assert.equal(rows.find((r) => r.description === 'TRANSFER TO CHECKING').amount, 200, 'money out is positive');
+  assert.ok(rows.filter((r) => /DEPOSIT|INTEREST/.test(r.description)).every((r) => r.amount < 0), 'deposits are money in');
+});
+
+test('sign guess: keywords win, then the account type, then the majority', () => {
+  const S = load(), r = (description, v) => ({ description, v });
+  assert.equal(S.guessFlip([r('X', 10), r('Y', 20), r('Z', -5)], 'deposit'), true, 'cash accounts: negative = out');
+  assert.equal(S.guessFlip([r('AMAZON', 10), r('TARGET', 20), r('PAYMENT RECEIVED THANK YOU', -100)], 'credit'), false, 'card with positive purchases');
+  assert.equal(S.guessFlip([r('AMAZON', -10), r('TARGET', -20), r('PAYMENT THANK YOU', 100)], 'credit'), true, 'card with negative purchases');
+  assert.equal(S.guessFlip([r('A', -10), r('B', -20), r('C', 5)], ''), true, 'no hints: majority');
+});
