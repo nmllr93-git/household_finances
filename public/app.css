@@ -1,18 +1,4 @@
-/* Theme tokens (these replace the ones the Claude dashboard provided). Light and dark follow the device setting. */
-:root {
-  color-scheme: light dark;
-  --color-fg: #1d2430; --color-fg-muted: #5b6575; --color-bg: #ffffff; --color-panel: #f6f7f9; --color-border-line: #e2e5ea;
-  --color-ok: #1a7f4b; --color-warn: #b7791f; --color-bad: #c43c3c;
-  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-anthropic-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
-  --cds-font-size-caption: 0.8125rem; --cds-font-size-body: 0.9375rem; --cds-font-size-heading: 1.125rem; --cds-font-size-title: 1.75rem;
-  --cds-font-weight-medium: 600;
-  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
-  --cds-pad-lg: 16px; --cds-radius: 10px;
-  --cds-chart-grid: #eceff3; --cds-chart-axis: #c9ced6; --cds-chart-reference: #9aa3af; --cds-chart-status-critical: #d64545; --cds-chart-muted: #c9ced6;
-  --cds-text-secondary: #6b7380; --cds-surface-popover: #ffffff; --cds-border: #dfe3e8; --cds-shadow-popover: 0 6px 20px rgba(20, 30, 45, .14);
-  --series-1: #2f6fdf; --series-2: #e07b2e; --series-3: #1f9d8a; --series-4: #c2417a; --series-5: #7a5af8; --series-6: #8a8f98;
-}
+/* Colours and type sizes live in public/tokens.css (linked before this file). */
 /* Line icons (public/icons.js swaps the leading ⚙ ✎ ⟳ ☰ ⓘ × of a button for one). Masks, so they take the text colour. */
 :root {
   --fd-ico-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.47 10.58 L21.93 10.78 L21.93 13.22 L19.47 13.42 L18.29 16.27 L19.88 18.15 L18.15 19.88 L16.27 18.29 L13.42 19.47 L13.22 21.93 L10.78 21.93 L10.58 19.47 L7.73 18.29 L5.85 19.88 L4.12 18.15 L5.71 16.27 L4.53 13.42 L2.07 13.22 L2.07 10.78 L4.53 10.58 L5.71 7.73 L4.12 5.85 L5.85 4.12 L7.73 5.71 L10.58 4.53 L10.78 2.07 L13.22 2.07 L13.42 4.53 L16.27 5.71 L18.15 4.12 L19.88 5.85 L18.29 7.73 Z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
@@ -29,15 +15,6 @@
 .fd-ico-down { --i: var(--fd-ico-down); } .fd-ico-right { --i: var(--fd-ico-right); } .fd-ico-info { --i: var(--fd-ico-info); } .fd-ico-close { --i: var(--fd-ico-close); }
 .fd-caret.fd-ico { width: .8em; height: .8em; vertical-align: -.05em; margin-left: 2px; }
 @media (forced-colors: active) { .fd-ico { background: CanvasText; } }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-fg: #e8ebf0; --color-fg-muted: #9aa3b2; --color-bg: #12161c; --color-panel: #1a2029; --color-border-line: #2a313c;
-    --color-ok: #4cc38a; --color-warn: #e0a84a; --color-bad: #f07070;
-    --cds-chart-grid: #232a34; --cds-chart-axis: #3a4350; --cds-chart-reference: #6b7380; --cds-chart-status-critical: #f06464; --cds-chart-muted: #3a4350;
-    --cds-text-secondary: #9aa3b2; --cds-surface-popover: #1f2631; --cds-border: #323a46; --cds-shadow-popover: 0 6px 20px rgba(0, 0, 0, .5);
-    --series-1: #6ea0ff; --series-2: #f29b5c; --series-3: #45c7b2; --series-4: #e86fa5; --series-5: #a58cff; --series-6: #a3a9b3;
-  }
-}
 html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
 #dash-root { max-width: 1100px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 48px; }
 @media (min-width: 700px) { #dash-root { padding: 28px 28px 64px; } }
@@ -495,8 +472,8 @@ details.fd-setgrp-adv > summary.fd-setgrp-h { cursor: pointer; padding: 10px 2px
 
 /* ---------- Larenest look (body.fd-brand; ⚙ Settings → Larenest look turns it off) ---------- */
 .fd-brandbar { display: none; }
-body.fd-brand { --brand: #9C4A2F; --brand-gold: #E3A848; --brand-soft: rgba(156, 74, 47, .09); --brand-line: rgba(156, 74, 47, .28); --color-accent: var(--brand); }
-@media (prefers-color-scheme: dark) { body.fd-brand { --brand: #E08A66; --brand-soft: rgba(224, 138, 102, .13); --brand-line: rgba(224, 138, 102, .35); } }
+body.fd-brand { --brand: var(--lr-terracotta); --brand-gold: var(--lr-gold); --brand-soft: rgba(156, 74, 47, .09); --brand-line: rgba(156, 74, 47, .28); --color-accent: var(--brand); }
+@media (prefers-color-scheme: dark) { body.fd-brand { --brand-soft: rgba(224, 138, 102, .13); --brand-line: rgba(224, 138, 102, .35); } }
 body.fd-brand .fd-brandbar { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; }
 body.fd-brand .fd-brandname { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--brand); }
 body.fd-brand .fd-brandmark { flex: 0 0 auto; border-radius: 9px; }

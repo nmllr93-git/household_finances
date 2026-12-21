@@ -2857,7 +2857,7 @@
       p.dataset.slice = String(slices.indexOf(s)); if (!title) { const t = svgEl('title', {}); t.textContent = `${s.label}: ${money0(s.value)} (${Math.round(frac * 100)}%)`; p.append(t); }
       if (s.onClick) { p.style.cursor = 'pointer'; p.addEventListener('click', s.onClick); }
       svg.append(p);
-      if (labels && frac >= 0.1) { const am = a0 + frac * Math.PI; const tx = svgEl('text', { x: (c + r * Math.cos(am)).toFixed(1), y: (c + r * Math.sin(am) + 3.5).toFixed(1), 'text-anchor': 'middle', class: 'fd-ring-lab' }); tx.textContent = kMoney(s.value); if (/^#fff(fff)?$|#f6d84a/i.test(s.color)) tx.style.fill = '#1d2430'; svg.append(tx); }
+      if (labels && frac >= 0.1) { const am = a0 + frac * Math.PI; const tx = svgEl('text', { x: (c + r * Math.cos(am)).toFixed(1), y: (c + r * Math.sin(am) + 3.5).toFixed(1), 'text-anchor': 'middle', class: 'fd-ring-lab' }); tx.textContent = kMoney(s.value); if (/^#fff(fff)?$|#f6d84a|ring-spend/i.test(s.color)) tx.style.fill = '#1d2430'; svg.append(tx); }
       a0 += frac * Math.PI * 2;
     });
     const mks = marker == null ? [] : Array.isArray(marker) ? marker : [{ at: marker, label: 'today' }];
@@ -2907,16 +2907,16 @@
     if (mode === 'num') { el.append(tog); return; }
     if (mode === 'ring') {
       const inc = r.income, sp = r.income - r.net, s = inc >= sp
-        ? [{ label: 'Income', value: sp, color: '#2f6fd6' }, { label: 'Income over spending', value: inc - sp, color: '#0b5e31' }, { label: 'Spending', value: sp, color: '#f6d84a' }]
-        : [{ label: 'Income', value: inc, color: '#2f6fd6' }, { label: 'Spending', value: inc, color: '#f6d84a' }, { label: 'Spending over income', value: sp - inc, color: '#c43c3c' }];
-      const tipS = [{ label: 'Income', value: inc, color: '#2f6fd6' }, { label: 'Spending', value: sp, color: '#f6d84a' }, inc >= sp ? { label: 'Kept', value: inc - sp, color: '#0b5e31' } : { label: 'Overspent', value: sp - inc, color: '#c43c3c' }];
+        ? [{ label: 'Income', value: sp, color: 'var(--ring-income)' }, { label: 'Income over spending', value: inc - sp, color: 'var(--ring-kept)' }, { label: 'Spending', value: sp, color: 'var(--ring-spend)' }]
+        : [{ label: 'Income', value: inc, color: 'var(--ring-income)' }, { label: 'Spending', value: inc, color: 'var(--ring-spend)' }, { label: 'Spending over income', value: sp - inc, color: 'var(--ring-over)' }];
+      const tipS = [{ label: 'Income', value: inc, color: 'var(--ring-income)' }, { label: 'Spending', value: sp, color: 'var(--ring-spend)' }, inc >= sp ? { label: 'Kept', value: inc - sp, color: 'var(--ring-kept)' } : { label: 'Overspent', value: sp - inc, color: 'var(--ring-over)' }];
       const svg = ring(s, [`${inc >= sp ? '+' : '−'}${kMoney(Math.abs(inc - sp))}`, inc >= sp ? 'kept' : 'overspent'], { size: 150, width: 30, title: 'Cash flow', chart: 'ring-flow' });
       tipS[0].color = s[0].color; tipS[1].color = s.find((x) => x.label === 'Spending').color; tipS[2].color = s[inc >= sp ? 1 : 2].color;
       const lg = legend(tipS, 0, true);
       el.append(ringBox(svg, lg, [`Cash flow · ${money0(inc + sp)}`, tipS]), tog); return;
     }
     const spAll = r.income - r.net, max = Math.max(r.income, spAll, 1), box = document.createElement('div'); box.className = 'fd-flowbars';
-    [['Income', r.income, '#2f6fd6'], ['Spending', spAll, '#f6d84a']].forEach(([l, v, c]) => {
+    [['Income', r.income, 'var(--ring-income)'], ['Spending', spAll, 'var(--ring-spend)']].forEach(([l, v, c]) => {
       const row = document.createElement('div'); row.className = 'fd-bbar'; const n = document.createElement('span'); n.textContent = l; const val = document.createElement('b'); val.textContent = money0(v);
       const tr = document.createElement('div'); tr.className = 'fd-bbar-track'; const f = document.createElement('span'); f.style.width = (v / max) * 100 + '%'; f.style.background = c; f.style.boxShadow = 'inset 0 0 0 1px rgba(0,0,0,.2)'; tr.append(f); row.append(n, val, tr); box.append(row);
     });
@@ -2936,7 +2936,7 @@
     const hasMort = (latestTotal(['mortgage'])[0]?.total || 0) + sharedSum(['mortgage'], 'nw') > 0;
     if (hasHome && !hasMort) { const w = document.createElement('p'); w.className = 'fd-note fd-bad'; w.textContent = 'Your home’s full value is counted, but no mortgage balance is on this dashboard, so net worth is too high. Import a mortgage statement here, or share the mortgage from the dashboard that has it.'; el.append(w); } if (shC + shI + shA) { const sn = document.createElement('span'); sn.className = 'fd-zero'; sn.textContent = ` · incl. ${money0(shC + shI + shA)} shared`; nw.append(sn); }
     if (mode === 'num') { const tot = document.createElement('p'); tot.className = 'fd-sub fd-asset-tot'; const tb = document.createElement('b'); tb.textContent = money0(cv + iv + av); tot.append(av ? `Home & vehicles ${money0(av)} · total ` : 'Total ', tb); el.append(tot, nw, tog); return; }
-    const s = [{ label: 'Checking & savings', value: cv, color: '#2f6fd6' }, { label: 'Investments', value: iv, color: '#0b5e31' }]; if (av) s.push({ label: 'Home & vehicles', value: av, color: '#7b5ea7' });
+    const s = [{ label: 'Checking & savings', value: cv, color: 'var(--ring-income)' }, { label: 'Investments', value: iv, color: 'var(--ring-kept)' }]; if (av) s.push({ label: 'Home & vehicles', value: av, color: 'var(--ring-assets)' });
     const lg = legend(s, cv + iv, true); lg.querySelectorAll('li').forEach((li, k) => { li.classList.add('fd-click'); li.addEventListener('click', (e) => { e.stopPropagation(); if (k > 1) { showGroup('accounts'); return; } document.getElementById(k ? 'kpi-invest' : 'kpi-cash')?.click(); }); });
     el.append(ringBox(ring(s, [money0(cv + iv + av), 'total'], { size: 150, width: 30, labels: true, title: 'Cash & investments', chart: 'ring-assets' }), lg, ['Cash & investments', s]), nw, tog);
   });
@@ -2999,9 +2999,9 @@
     if (st('txns', 'period', 'subs') !== 'ok') return;
     el.replaceChildren(); const x = incomeSplit();
     if (!x.inc) { el.textContent = emptyIn('income'); return; }
-    const s = [[x.mort >= x.rent ? 'Mortgage' : 'Rent', x.home, '#e07b2e'], ['Utilities', x.util, '#2f6fd6'], ['Subs', x.subs, '#d43d3d'], ['Everyday', x.every, '#f6d84a'], ['One-time', x.one, '#7b5ea7']]
+    const s = [[x.mort >= x.rent ? 'Mortgage' : 'Rent', x.home, 'var(--ring-home)'], ['Utilities', x.util, 'var(--ring-income)'], ['Subs', x.subs, 'var(--ring-subs)'], ['Everyday', x.every, 'var(--ring-spend)'], ['One-time', x.one, 'var(--ring-assets)']]
       .filter(([, v]) => v > 0).map(([label, value, color]) => ({ label, value, color }));
-    s.push(x.kept >= 0 ? { label: 'Kept', value: x.kept, color: '#0b5e31' } : { label: 'Overspent', value: -x.kept, color: '#8b1e1e' });
+    s.push(x.kept >= 0 ? { label: 'Kept', value: x.kept, color: 'var(--ring-kept)' } : { label: 'Overspent', value: -x.kept, color: 'var(--ring-over-deep)' });
     const tot = x.kept >= 0 ? x.inc : x.inc - x.kept;
     el.append(ringBox(ring(s, [x.kept >= 0 ? `${Math.round((x.kept / x.inc) * 100)}%` : 'Over', x.kept >= 0 ? 'kept' : `by ${money0(-x.kept)}`], { size: 150, width: 30, labels: true, title: 'Where the income went', chart: 'ring-where' }), legend(s, tot, true), [`Income ${money0(x.inc)}`, s]));
   });
@@ -5075,7 +5075,7 @@
         if (w && wt > 0) { custN++; w.forEach((x) => { shouldP[x.name] += t.amount * x.pct / wt; }); } else people.forEach((q2) => { shouldP[q2.name] += t.amount * (q2.pct / 100); }); }
       else { un += t.amount; unSrc[t.source || 'Unknown'] = (unSrc[t.source || 'Unknown'] || 0) + t.amount; }
     });
-    const known = tot - un, cols = ['#2f6fd6', '#f6d84a', '#7b5ea7', '#0b5e31'];
+    const known = tot - un, cols = ['var(--ring-income)', 'var(--ring-spend)', 'var(--ring-assets)', 'var(--ring-kept)'];
     const sl = people.map((p, i) => ({ label: p.name, value: paid[p.name], color: cols[i % cols.length] })); if (un > 0) sl.push({ label: 'Unassigned', value: un, color: '#9aa3b2' });
     const t = document.createElement('table'); t.className = 'fd-table'; const tb = document.createElement('tbody');
     const hr = document.createElement('tr'); ['Person', 'Share', 'Should pay', 'Paid', 'Difference'].forEach((c, i) => { const th = document.createElement('th'); th.textContent = c; if (!i) th.className = 'fd-l'; hr.append(th); }); tb.append(hr);
@@ -5244,10 +5244,10 @@
     if (st('balance_totals', 'prefs') !== 'ok') return;
     el.replaceChildren();
     const cash = (latestTotal(['deposit'])[0]?.total || 0) + sharedSum(['deposit'], 'nw'), inv = (latestTotal(['investment'])[0]?.total || 0) + sharedSum(['investment'], 'nw'), own = assetsAll().reduce((t, a) => t + assetNow(a), 0) + sharedSum(['asset'], 'nw'), debt = debtTot() + sharedSum(['credit', 'mortgage', 'loan'], 'nw');
-    const sl = [{ label: 'Checking & savings', value: cash, color: '#2f6fd6' }, { label: 'Investments', value: inv, color: '#0b5e31' }, { label: 'Home & vehicles', value: own, color: '#7b5ea7' }].filter((x) => x.value > 0);
+    const sl = [{ label: 'Checking & savings', value: cash, color: 'var(--ring-income)' }, { label: 'Investments', value: inv, color: 'var(--ring-kept)' }, { label: 'Home & vehicles', value: own, color: 'var(--ring-assets)' }].filter((x) => x.value > 0);
     if (!sl.length) return;
     const side = legend(sl, 0, true); const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = `Own ${money0(cash + inv + own)} · owe ${money0(debt)} (mortgage, loans, cards)`; side.append(n);
-    el.append(ringBox(ring(sl, [money0(cash + inv + own - debt), 'net worth'], { size: 160, width: 28, labels: true, title: 'What you own', chart: 'ring-nw' }), side, ['What you own · net worth ' + money0(cash + inv + own - debt), [...sl, { label: 'Owed', value: debt, color: '#c43c3c' }]]));
+    el.append(ringBox(ring(sl, [money0(cash + inv + own - debt), 'net worth'], { size: 160, width: 28, labels: true, title: 'What you own', chart: 'ring-nw' }), side, ['What you own · net worth ' + money0(cash + inv + own - debt), [...sl, { label: 'Owed', value: debt, color: 'var(--ring-over)' }]]));
   });
   dash.draw('subsRing', (el) => {
     if (st('subs') !== 'ok') return;

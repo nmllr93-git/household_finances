@@ -1,0 +1,43 @@
+/* Larenest design tokens: the one place for colours and type sizes.
+   Used by the dashboard (app.css imports it), the sign-in / unlock / join pages, the phone and desktop start screen
+   (apps/connect.html) and, as a copy, the website (household_finances-releases/docs/tokens.css). Change a value here, not in
+   a page. Light and dark follow the device setting. */
+:root {
+  color-scheme: light dark;
+  /* brand */
+  --lr-terracotta: #9C4A2F; --lr-gold: #E3A848; --lr-cream: #FBF6EF; --lr-ink: #2B2420; --lr-stone: #7A6E66;
+  /* surfaces and text */
+  --color-fg: #1d2430; --color-fg-muted: #5b6575; --color-bg: #ffffff; --color-panel: #f6f7f9; --color-border-line: #e2e5ea;
+  --color-accent: var(--lr-terracotta);
+  /* status */
+  --color-ok: #1a7f4b; --color-warn: #b7791f; --color-bad: #c43c3c;
+  /* chart series (custom reports and charts) */
+  --series-1: #2f6fdf; --series-2: #e07b2e; --series-3: #1f9d8a; --series-4: #c2417a; --series-5: #7a5af8; --series-6: #8a8f98;
+  /* the money rings on the tiles: income, spending, kept, over, assets, subscriptions, housing */
+  --ring-income: #2f6fd6; --ring-spend: #f6d84a; --ring-kept: #0b5e31; --ring-over: #c43c3c; --ring-over-deep: #8b1e1e;
+  --ring-assets: #7b5ea7; --ring-subs: #d43d3d; --ring-home: #e07b2e;
+  /* type: one scale (12, 13, 15, 18, 22, 28 px) */
+  --fs-1: 0.75rem; --fs-2: 0.8125rem; --fs-3: 0.9375rem; --fs-4: 1.125rem; --fs-5: 1.375rem; --fs-6: 1.75rem;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  /* names the dashboard's styles use (kept so app.css and page.js don't change) */
+  --font-anthropic-sans: var(--font-sans); --font-anthropic-serif: var(--font-serif);
+  --cds-font-size-caption: var(--fs-2); --cds-font-size-body: var(--fs-3); --cds-font-size-heading: var(--fs-4); --cds-font-size-title: var(--fs-6);
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-pad-lg: 16px; --cds-radius: 10px;
+  --cds-chart-grid: #eceff3; --cds-chart-axis: #c9ced6; --cds-chart-reference: #9aa3af; --cds-chart-status-critical: #d64545; --cds-chart-muted: #c9ced6;
+  --cds-text-secondary: #6b7380; --cds-surface-popover: #ffffff; --cds-border: #dfe3e8; --cds-shadow-popover: 0 6px 20px rgba(20, 30, 45, .14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lr-terracotta: #E08A66;
+    --color-fg: #e8ebf0; --color-fg-muted: #9aa3b2; --color-bg: #12161c; --color-panel: #1a2029; --color-border-line: #2a313c;
+    --color-ok: #4cc38a; --color-warn: #e0a84a; --color-bad: #f07070;
+    --series-1: #6ea0ff; --series-2: #f29b5c; --series-3: #45c7b2; --series-4: #e86fa5; --series-5: #a58cff; --series-6: #a3a9b3;
+    --ring-income: #5b8ff0; --ring-spend: #e9c93c; --ring-kept: #2f9e5f; --ring-over: #e35d5d; --ring-over-deep: #b83a3a;
+    --ring-assets: #9a80c9; --ring-subs: #e35d5d; --ring-home: #f29b5c;
+    --cds-chart-grid: #232a34; --cds-chart-axis: #3a4350; --cds-chart-reference: #6b7380; --cds-chart-status-critical: #f06464; --cds-chart-muted: #3a4350;
+    --cds-text-secondary: #9aa3b2; --cds-surface-popover: #1f2631; --cds-border: #323a46; --cds-shadow-popover: 0 6px 20px rgba(0, 0, 0, .5);
+  }
+}

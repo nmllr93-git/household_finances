@@ -3,7 +3,7 @@
 //   Tray icon: open, allow other devices on/off, start/stop, phone addresses, Tailscale status, start with Windows.
 // - "Connect to another computer" role: opens the connect screen and then that server's pages.
 'use strict';
-const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell, dialog, clipboard, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell, dialog, clipboard, powerSaveBlocker, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { fork, execFile } = require('node:child_process');
@@ -117,7 +117,7 @@ function tailscale() {
 let win = null, tray = null, quitting = false;
 function makeWindow() {
   if (win) return win;
-  win = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 500, show: false, icon: ICON, title: 'Larenest', backgroundColor: '#1f2a37', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 500, show: false, icon: ICON, title: 'Larenest', backgroundColor: nativeTheme.shouldUseDarkColors ? '#12161c' : '#ffffff', // the dashboard's own background (public/tokens.css), so the window doesn't flash slate first autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true } });
   // the dashboard tab is a <webview>: only allow it to show the local server, and open outside links in the browser
   win.webContents.on('will-attach-webview', (_e, wp, params) => { delete wp.preload; wp.nodeIntegration = false; wp.contextIsolation = true; if (params.src && !/^http:\/\/(localhost|127\.0\.0\.1):\d+\//.test(params.src)) _e.preventDefault(); });
