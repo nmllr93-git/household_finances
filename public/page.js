@@ -176,7 +176,8 @@
     document.querySelectorAll('.fd-tab').forEach((b) => { const on = b.dataset.book === bk; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   });
   document.querySelectorAll('.fd-tab').forEach((b) => b.addEventListener('click', () => dash.setParams({ book: b.dataset.book })));
-  const go = location.hash && document.querySelector(location.hash);
+  // an odd hash (a share link, "#1", "#a b") would make querySelector throw and stop the rest of this script
+  let go = null; try { go = location.hash && document.querySelector(location.hash); } catch { go = null; }
   if (go) setTimeout(() => go.scrollIntoView(), 300);
   document.querySelectorAll('.fd > section[id], .fd > div > section[id]').forEach((s) => {
     if (!('IntersectionObserver' in window)) return;
@@ -1295,8 +1296,8 @@
     f.addEventListener('focusin', () => { if (!f.elements.from.value && lastMonth()) f.elements.from.value = lastMonth().month; });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const cat = f.elements.category.value.trim(), amt = Number(f.elements.amount.value), from = f.elements.from.value || (lastMonth() && lastMonth().month);
-      if (!cat || !isFinite(amt) || amt < 0 || !/^\d{4}-\d{2}$/.test(from || '')) { show(BUD, 'fd-bud-miss'); return; }
+      const cat = f.elements.category.value.trim(), amtS = String(f.elements.amount.value).trim(), amt = Number(amtS), from = f.elements.from.value || (lastMonth() && lastMonth().month);
+      if (!cat || !amtS || !isFinite(amt) || amt < 0 || !/^\d{4}-\d{2}$/.test(from || '')) { show(BUD, 'fd-bud-miss'); return; }
       try {
         const d = await db(); if (!d) throw new Error('no db');
         await d.collection('data/household/budgets').add({ book: book(), category: cat.slice(0, 40), amount: Math.round(amt * 100) / 100, from, rollover: f.elements.rollover.checked, createdAt: new Date().toISOString() });
@@ -1554,7 +1555,7 @@
       const ig = document.createElement('button'); ig.type = 'button'; ig.className = 'fd-btn fd-quiet fd-sm';
       ig.textContent = t.source === 'Manual entry' ? 'Delete' : 'Ignore'; ig.style.color = 'var(--color-bad)';
       ig.addEventListener('click', async () => {
-        if (t.source === 'Manual entry' && String(t.key).startsWith('m:')) { ig.disabled = true; try { const d = await db(); await d.doc('data/household/manual/' + String(t.key).slice(2)).delete(); } catch { ig.disabled = false; ig.textContent = 'Not deleted'; } return; }
+        if (t.source === 'Manual entry' && String(t.key).startsWith('m:')) { if (!confirm(TR('Delete this typed-in entry? This can’t be undone.'))) return; ig.disabled = true; try { const d = await db(); await d.doc('data/household/manual/' + String(t.key).slice(2)).delete(); } catch { ig.disabled = false; ig.textContent = 'Not deleted'; } return; }
         quickSave(t, { txKey: t.splitOf || t.key, ignored: true }, ig);
       });
       c.append(b, ' ', ig); tr.append(c);
@@ -2432,8 +2433,10 @@
     // home, vehicles and shared values without history are counted at today's value in every month
     const homeNow = assetsAll().reduce((t, a) => t + assetNow(a), 0) + sharedIn().filter((d) => d.kind === 'asset' && !d.history && shIncl(d).nw).reduce((t, d) => t + (Number(d.balance) || 0), 0);
     for (const m of per) {
-      for (const k of ['deposit', 'investment', 'credit', 'mortgage', 'loan']) { const r = b.filter((x) => x.kind === k && x.month === m.month); if (r.length) last[k] = r; }
-      let A = 0, D = 0; for (const [k, r] of Object.entries(last)) for (const x of r) { if (ASSET[k]) A += x.balance; else D += x.balance; }
+      // carry each account's last known balance forward on its own, as balance_totals does, so an account
+      // recorded quarterly doesn't vanish in the months between
+      for (const x of b) if (x.month === m.month) (last[x.kind] = last[x.kind] || {})[x.label || x.account] = x;
+      let A = 0, D = 0; for (const [k, by] of Object.entries(last)) for (const x of Object.values(by)) { if (ASSET[k]) A += x.balance; else D += x.balance; }
       const has = Object.keys(last).length > 0;
       A += sharedAt(['deposit', 'investment', 'asset'], 'nw', m.month) + homeNow; D += sharedAt(['credit', 'mortgage', 'loan'], 'nw', m.month);
       nw.push(has ? Math.round(A - D) : null); as.push(has ? Math.round(A) : null); de.push(has ? Math.round(D) : null);
@@ -2782,7 +2785,7 @@
       } catch { save.disabled = false; msg.textContent = 'Couldn’t save. Try again.'; }
     }, false);
     const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, rbtn('Cancel', () => { ge = null; dash.draw('goalEditor'); }));
-    if (ge.id) { const del = rbtn('Delete goal', async () => { try { const d = await db(); await d.doc('data/household/goals/' + ge.id).delete(); ge = null; dash.draw('goalEditor'); } catch { msg.textContent = 'Couldn’t delete. Try again.'; } }); del.style.color = 'var(--color-bad)'; bar.append(del); }
+    if (ge.id) { const del = rbtn('Delete goal', async () => { if (!confirm(TR('Delete the goal “{0}”? This can’t be undone.').replace('{0}', ge.name || ''))) return; try { const d = await db(); await d.doc('data/household/goals/' + ge.id).delete(); ge = null; dash.draw('goalEditor'); } catch { msg.textContent = 'Couldn’t delete. Try again.'; } }); del.style.color = 'var(--color-bad)'; bar.append(del); }
     box.append(bar, msg); el.append(box);
   });
   dash.draw('goalRows', (el) => {
@@ -3436,7 +3439,7 @@
       } catch { save.disabled = false; msg.textContent = 'Couldn’t save. Try again.'; }
     }, false);
     const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(save, rbtn('Cancel', () => { he = null; dash.draw('holdEditor'); }));
-    if (he.id) { const del = rbtn('Delete holding', async () => { try { const d = await db(); await d.doc('data/household/holdings/' + he.id).delete(); he = null; dash.draw('holdEditor'); } catch { msg.textContent = 'Couldn’t delete. Try again.'; } }); del.style.color = 'var(--color-bad)'; bar.append(del); }
+    if (he.id) { const del = rbtn('Delete holding', async () => { if (!confirm(TR('Delete {0} and all its purchases, sales and dividends? This can’t be undone.').replace('{0}', he.symbol || he.name || TR('this holding')))) return; try { const d = await db(); await d.doc('data/household/holdings/' + he.id).delete(); he = null; dash.draw('holdEditor'); } catch { msg.textContent = 'Couldn’t delete. Try again.'; } }); del.style.color = 'var(--color-bad)'; bar.append(del); }
     box.append(bar, msg); el.append(box);
     setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
   });
@@ -3613,7 +3616,7 @@
     const L = schedList(); const EV = { weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Monthly', yearly: 'Yearly', once: 'Once' };
     if (!L.length && !schEd) { const n = document.createElement('p'); n.className = 'fd-note'; n.textContent = 'Know an exact amount or date (rent, a paycheck, a bill that just arrived)? Add it here and the forecast uses it instead of its estimate.'; box.append(n); }
     for (const x of L) { const r = document.createElement('div'); r.className = 'fd-alloc'; const a = document.createElement('span'); a.textContent = `${x.kind === 'pay' ? 'Payday' : 'Bill'} · ${x.label} · ${EV[x.every] || x.every} from ${x.start}${x.replaces ? ` · replaces the “${x.replaces}” estimate` : ''}`;
-      const b = document.createElement('span'); b.append((x.kind === 'pay' ? '+' : '−') + money2(Number(x.amount)) + ' ', rbtn('Edit', () => { schEd = { ...x }; dash.draw('forecast90'); }), rbtn('Remove', async () => { await schedSave(schedList().filter((y) => y.id !== x.id)); })); r.append(a, b); box.append(r); }
+      const b = document.createElement('span'); b.append((x.kind === 'pay' ? '+' : '−') + money2(Number(x.amount)) + ' ', rbtn('Edit', () => { schEd = { ...x }; dash.draw('forecast90'); }), rbtn('Remove', async () => { if (!confirm(TR('Remove {0} from confirmed bills & paydays? The forecast goes back to estimating it.').replace('{0}', x.label || TR('this item')))) return; await schedSave(schedList().filter((y) => y.id !== x.id)); })); r.append(a, b); box.append(r); }
     if (!schEd) { box.append(rbtn('Add a confirmed bill or payday', () => { schEd = { kind: 'bill', label: '', amount: '', every: 'monthly', start: new Date().toLocaleDateString('en-CA'), replaces: '' }; dash.draw('forecast90'); }, false)); el.append(box); return; }
     const f = document.createElement('div'); f.className = 'fd-rb-row'; const E = schEd;
     const kd = document.createElement('select'); kd.className = 'dash-select'; kd.append(new Option('Bill', 'bill'), new Option('Payday', 'pay')); kd.value = E.kind; kd.addEventListener('change', () => { E.kind = kd.value; dash.draw('forecast90'); });
@@ -4549,11 +4552,11 @@
         ['24b', 'Meals deductible (50%)', r.mealsDeductible.toFixed(2)].join(','), ['9', `Standard mileage (${Math.round(r.miles)} mi)`, r.mileageCounted.toFixed(2)].map(csvEsc).join(','), ...(r.cogs ? [['4', 'Cost of goods sold (Part III)', r.cogs.toFixed(2)].join(',')] : []), ['30', 'Home office (simplified)', r.homeOffice.toFixed(2)].map(csvEsc).join(','), ['31', 'Net profit', r.net.toFixed(2)].map(csvEsc).join(',')];
       saveFile(`${who}-${BZSEL.year}-schedule-c-summary.csv`, L.join('\r\n'), 'text/csv'); }),
     rbtn('Print or save as PDF', () => bizPrint(r)));
-    { const pk = rbtn('Download tax packet (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { alert('Couldn’t build the tax packet: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
+    { const pk = rbtn('Download records for your tax preparer (ZIP)', async () => { pk.disabled = true; const t0 = pk.textContent; pk.textContent = 'Building…'; try { await bizPacket(r); } catch (e) { alert('Couldn’t build the records file: ' + e.message); } pk.disabled = false; pk.textContent = t0; }, false);
       dl.append(pk); el.append(dl, phMsg('One file for your tax preparer: the Schedule C summary, business transactions, every transaction for the year (business and personal), mileage log, estimated payments, a printable summary and the receipt photos.', 'fd-zero')); }
   });
   // printable summary as an HTML page (also put inside the tax packet)
-  const bizHtml = (r, auto) => {
+  const bizHtml = (r) => {
     const e = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     const rowsH = r.lines.map((l) => `<tr><td>${e(l.code === 'cogs' ? '' : l.code)}</td><td>${e(l.label)}</td><td class="r">${e(money2(l.amount))}</td></tr>`).join('');
     const txH = r.list.map((t) => `<tr><td>${e(t.date || t.month)}</td><td>${e(t.vendor)}</td><td>${e(lineName(t.line))}</td><td class="r">${e(money2(t.share))}</td><td>${rcptKeys().has(t.splitOf || t.key) ? '✓' : ''}</td></tr>`).join('');
@@ -4562,17 +4565,17 @@
       <table><tr><td>Income (gross receipts)</td><td class="r">${e(money2(r.income))}</td></tr>${r.cogs ? `<tr><td>Cost of goods sold (Part III)</td><td class="r">${e(money2(r.cogs))}</td></tr>` : ''}<tr><td>Expenses</td><td class="r">${e(money2(r.expenses))}</td></tr><tr><td>Meals deductible (50%)</td><td class="r">${e(money2(r.mealsDeductible))}</td></tr><tr><td>Standard mileage (${Math.round(r.miles)} mi)</td><td class="r">${e(money2(r.mileageCounted))}</td></tr><tr><td>Home office (simplified)</td><td class="r">${e(money2(r.homeOffice))}</td></tr><tr><th>Net profit</th><th class="r">${e(money2(r.net))}</th></tr></table>
       <h2>Expenses by Schedule C line</h2><table><tr><th>Line</th><th>Expense</th><th class="r">Amount</th></tr>${rowsH}</table>
       <h2>Transactions</h2><table><tr><th>Date</th><th>Vendor</th><th>Line</th><th class="r">Business amount</th><th>Receipt</th></tr>${txH}</table>
-      ${auto ? '<script>setTimeout(()=>print(),300)<\/script>' : ''}</body></html>`;
+      </body></html>`;
   };
   // the tax packet: one ZIP with every file a tax preparer usually asks for
   const bizPacket = async (r) => {
     const Y = BZSEL.year, who = (BZSEL.biz || 'business').replace(/[^\w-]+/g, '-').toLowerCase(), B = BIZ(), YD = yearData(Y), csv = (rows0) => rows0.map((x) => x.map(csvEsc).join(',')).join('\r\n');
     const files = [];
-    files.push({ name: 'README.txt', data: [`Tax packet for ${BZSEL.biz || 'all businesses'} — ${Y}`, `Made by Larenest on ${new Date().toLocaleDateString('en-US')} from the ${book()} dashboard.`, '',
+    files.push({ name: 'README.txt', data: [`Business records for ${BZSEL.biz || 'all businesses'} — ${Y}, for your tax preparer`, `Made by Larenest on ${new Date().toLocaleDateString('en-US')} from the ${book()} dashboard.`, '',
       'summary.html                 Printable summary (open it and print, or save as PDF)', 'schedule-c-summary.csv       Totals by Schedule C line, mileage, home office, net profit', 'business-transactions.csv    Every business transaction, with its line, business share and receipt',
       `all-transactions-${Y}.csv    Every transaction in the year, business and personal`, 'mileage-log.csv              Business trips at the IRS standard rate', 'estimated-payments.csv       Quarterly estimates, payments made', 'receipts/                    Receipt photos, named date_vendor_amount',
       '', 'These totals are a starting point for you or your tax preparer, not tax advice.'].join('\r\n') });
-    files.push({ name: 'summary.html', data: bizHtml(r, false) });
+    files.push({ name: 'summary.html', data: bizHtml(r) });
     files.push({ name: 'schedule-c-summary.csv', data: csv([['Line', 'Item', 'Amount'], ['1', 'Gross receipts (income)', r.income.toFixed(2)], ...(r.cogs ? [['4', 'Cost of goods sold (Part III)', r.cogs.toFixed(2)]] : []),
       ...r.lines.filter((l) => l.code !== 'cogs').map((l) => [l.code, l.label, l.amount.toFixed(2)]), ['24b', 'Meals deductible (50%)', r.mealsDeductible.toFixed(2)], ['9', `Standard mileage (${Math.round(r.miles)} mi)`, r.mileageCounted.toFixed(2)],
       ['30', `Home office, simplified (${B.list.reduce((s0, x) => s0 + (!BZSEL.biz || x.name === BZSEL.biz ? Number(x.sqft) || 0 : 0), 0)} sq ft)`, r.homeOffice.toFixed(2)], ['31', 'Net profit', r.net.toFixed(2)]]) });
@@ -4585,7 +4588,7 @@
     const trips = tripsFor(Y).filter((x) => !BZSEL.biz || x.biz === BZSEL.biz);
     files.push({ name: 'mileage-log.csv', data: csv([['Date', 'Miles', 'Purpose', 'Business', 'Rate', 'Deduction'], ...trips.map((x) => [x.date, x.miles, x.purpose, x.biz, window.FDMileRate(x.date), ((Number(x.miles) || 0) * window.FDMileRate(x.date)).toFixed(2)])]) });
     const rq = bizSum(Y, '');
-    files.push({ name: 'estimated-payments.csv', data: csv([['Quarter', 'Due', 'Profit', 'Set aside / needed', 'Paid', 'Still to pay'], ...rq.quarters.map((q) => [`Q${q.q}`, q.due, q.profit.toFixed(2), (q.need ?? q.estimate).toFixed(2), (q.paid || 0).toFixed(2), (q.owed ?? q.estimate).toFixed(2)]),
+    files.push({ name: 'estimated-payments.csv', data: csv([['Quarter', 'Due', 'Profit', 'Your set-aside target', 'Paid', 'Left of target'], ...rq.quarters.map((q) => [`Q${q.q}`, q.due, q.profit.toFixed(2), (q.need ?? q.estimate).toFixed(2), (q.paid || 0).toFixed(2), (q.owed ?? q.estimate).toFixed(2)]),
       [], ['Payment date', 'Amount'], ...(YD.payments || []).map((x) => [x.date, Number(x.amount).toFixed(2)]), ...(YD.priorTax ? [[], ['Last year total tax', Number(YD.priorTax).toFixed(2)], ['Safe harbor', rq.safeHarbor != null ? rq.safeHarbor.toFixed(2) : '']] : [])]) });
     const keys = new Set(r.list.map((t) => t.splitOf || t.key)), recs = rows('receipts').filter((x) => keys.has(x.txKey)), byKey = Object.fromEntries(r.list.map((t) => [t.splitOf || t.key, t])), used = new Set();
     for (const x of recs) { try { const res = await FDStore.fetch(`/api/books/${encodeURIComponent(window.HF.state.bookId)}/files/${encodeURIComponent(x.fileId)}`, {}); if (!res.ok) continue;
@@ -4596,14 +4599,15 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   };
   // a plain printable page (the browser's Print → Save as PDF)
-  const bizPrint = (r) => { const w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups to print.'); w.document.write(bizHtml(r, true)); w.document.close(); };
+  // print from this page: the page's script policy blocks an inline print script in the new window
+  const bizPrint = (r) => { const w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups to print.'); w.document.write(bizHtml(r)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch { /* window closed */ } }, 300); };
 
   // Business transactions, with missing-receipt flags
   let bizTxMore = 25;
   dash.draw('bizTx', (el) => {
     el.replaceChildren(); if (!hasBiz() || st('txns') !== 'ok') return;
     const r = bizSum(), B = BIZ();
-    if (r.missing.length) { const w = document.createElement('p'); w.className = 'fd-note fd-bad'; w.textContent = `⚠ ${r.missing.length} business expense${r.missing.length > 1 ? 's' : ''} of ${money0(B.receiptMin)} or more without a receipt photo. The IRS generally expects receipts at that size; open one to add a photo.`; el.append(w); }
+    if (r.missing.length) { const w = document.createElement('p'); w.className = 'fd-note fd-bad'; w.textContent = `⚠ ${r.missing.length} business expense${r.missing.length > 1 ? 's' : ''} of ${money0(B.receiptMin)} or more without a receipt photo. That’s at or above the receipt amount set for this business; open one to add a photo.`; el.append(w); }
     if (!r.list.length) { el.append(phMsg('No business transactions in this year yet.')); return; }
     const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Date', 'Vendor', 'Business', 'Tax line', 'Amount', ''].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i === 4) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
     const miss = new Set(r.missing.map((m) => m.key));
@@ -4693,7 +4697,7 @@
     const r = bizSum(BZSEL.year, ''), today = new Date().toISOString().slice(0, 10), B = BIZ();
     el.append(phMsg(`Self-employed people usually pay tax four times a year (IRS Form 1040-ES). This sets aside ${B.setAside}% of each period’s profit, after the home office share, as a rough guide; change the % in ⚙ Settings → Business. Your real amount depends on your whole tax situation.`));
     const Y = yearData(BZSEL.year), extra = r.paid > 0 || r.safeHarbor != null;
-    const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Payment', 'Covers', 'Due', 'Profit', extra ? 'Needed' : 'Set aside', ...(extra ? ['Paid', 'Still to pay'] : [])].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i > 2) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
+    const t = document.createElement('table'); t.className = 'fd-table fd-biztable'; const hd = document.createElement('tr'); ['Payment', 'Covers', 'Due', 'Profit', extra ? 'Your target' : 'Set aside', ...(extra ? ['Paid', 'Left of target'] : [])].forEach((h, i) => { const th = document.createElement('th'); th.textContent = h; if (i > 2) th.className = 'fd-r'; hd.append(th); }); t.append(hd);
     const cov = ['Jan – Mar', 'Apr – May', 'Jun – Aug', 'Sep – Dec'], nd = r.quarters.find((q) => q.due >= today);
     r.quarters.forEach((q, i) => { const tr = document.createElement('tr'); if (nd === q) tr.className = 'is-next';
       [`Q${q.q}${q.due < today ? ' ✓' : nd === q ? ' · next' : ''}`, cov[i], new Date(q.due + 'T00:00:00Z').toLocaleDateString(LOC, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), money2(q.profit), money2(extra ? q.need : q.estimate), ...(extra ? [money2(q.paid), money2(q.owed)] : [])].forEach((v, k) => { const td = document.createElement('td'); td.textContent = v; if (k > 2) td.className = 'fd-r'; tr.append(td); }); t.append(tr); });
@@ -4702,7 +4706,7 @@
       const row = document.createElement('div'); row.className = 'fd-row';
       const hi = document.createElement('label'); hi.className = 'fd-check'; const hc = document.createElement('input'); hc.type = 'checkbox'; hc.checked = !!Y.highIncome; hc.addEventListener('change', () => setYearData(BZSEL.year, (y) => { y.highIncome = hc.checked; })); hi.append(hc, ' Last year’s adjusted gross income was over $150,000 ($75,000 if married filing separately)');
       row.append(lbl(`Total tax on your ${BZSEL.year - 1} return`, bzNum(Y.priorTax, '$', (v) => setYearData(BZSEL.year, (y) => { y.priorTax = v; }), '10em')), hi);
-      d.append(row, phMsg(r.safeHarbor != null ? `Safe harbor: paying ${money2(r.safeHarbor)} in total (${Y.highIncome ? '110' : '100'}% of last year’s tax), on time in four parts, generally avoids an underpayment penalty even if you owe more in April. Each quarter asks for the smaller of that share and the set-aside amount.` : 'With last year’s total tax, each quarter can show the “safe harbor” amount: paying 100% of last year’s tax (110% at higher incomes) on time generally avoids an underpayment penalty.', 'fd-zero'));
+      d.append(row, phMsg(r.safeHarbor != null ? `Last-year figure: ${money2(r.safeHarbor)} in total (${Y.highIncome ? '110' : '100'}% of the last year’s tax you entered), split into four parts. Each quarter’s target is the smaller of that share and your set-aside amount. These are your own planning figures, not tax advice; ask your tax professional what to pay.` : 'Enter last year’s total tax to also see a last-year figure (100% of it, or 110% at higher incomes) split into four parts. These are your own planning figures, not tax advice; ask your tax professional what to pay.', 'fd-zero'));
       const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = `Payments made for ${BZSEL.year}`; d.append(h);
       (Y.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((x) => { const pr = document.createElement('div'); pr.className = 'fd-rb-row'; pr.append(`${x.date} · ${money2(x.amount)}`, rbtn('×', () => setYearData(BZSEL.year, (y) => { y.payments = (y.payments || []).filter((z) => z.id !== x.id); }))); d.append(pr); });
       const pd = document.createElement('input'); pd.type = 'date'; pd.className = 'fd-in'; pd.value = new Date().toISOString().slice(0, 10); let amt = null; const pa = bzNum('', 'Amount', (v) => { amt = v; });
@@ -4805,7 +4809,15 @@
     { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = document.body.classList.contains('fd-brand');
       i.addEventListener('change', () => { document.body.classList.toggle('fd-brand', i.checked); try { localStorage.setItem('fd-brand', i.checked ? '1' : '0'); } catch {} });
       l.append(i, ' Show the Larenest logo and colors (this device only)'); row('Larenest look', l); }
-    if (widgetApi() || (window.LarenestWidgetNative && window.LarenestWidgetNative.alertsAllowed)) box.append(rhead('This phone'));
+    const NB = window.LarenestWidgetNative && typeof window.LarenestWidgetNative.setCloudBackup === 'function' ? window.LarenestWidgetNative : null;
+    if (widgetApi() || (window.LarenestWidgetNative && window.LarenestWidgetNative.alertsAllowed) || NB) box.append(rhead('This phone'));
+    if (NB) { // Android app: Google cloud backup of the app's own data (off unless turned on here)
+      const w = document.createElement('div'), l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox';
+      i.checked = (() => { try { return !!NB.cloudBackup(); } catch { return false; } })();
+      i.addEventListener('change', () => { try { NB.setCloudBackup(i.checked); } catch {} });
+      l.append(i, ' ' + TR('Include this app in Android’s backup to your Google account'));
+      w.append(l, phMsg(TR('Off unless you turn it on. When on, Android copies this app’s data (in phone-only mode, your whole dashboard) to your Google account. Moving to a new phone with Android’s transfer works either way.')));
+      row('Cloud backup', w); }
     if (widgetApi()) { const w = document.createElement('div'); const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = wHide();
       const stt = document.createElement('div'); stt.className = 'fd-zero';
       const run = async () => { stt.textContent = 'Updating the widget…'; const ok = await pushWidget(true); stt.textContent = ok ? '✓ Widget updated with this dashboard.' : !widgetApi() ? 'The widget can’t be reached from here. Update the Larenest phone app to the newest version.' : st('budget_totals', 'subs') !== 'ok' ? 'Still loading this dashboard; try again in a moment.' : 'Couldn’t update the widget: ' + wState; };
@@ -4973,6 +4985,8 @@
           if (!r.ok) throw new Error(out.error || r.status); rmsg.className = 'fd-note fd-good'; rmsg.textContent = `Restored ${out.restored} items${out.photos != null ? ` and ${out.photos} photo${out.photos === 1 ? '' : 's'}` : ''}.` + (out.unresolved ? ` ${out.unresolved} edit${out.unresolved === 1 ? '' : 's'} pointed at transactions that weren’t in the backup and were kept as they were.` : '') + (out.missingPhotos ? ` ${out.missingPhotos} receipt photo${out.missingPhotos === 1 ? ' wasn’t' : 's weren’t'} in the backup.` : '') + (out.legacy ? ' (An older backup without photos: your current receipt photos were kept.)' : '') + ' Reloading…'; setTimeout(() => location.reload(), out.unresolved || out.missingPhotos || out.legacy ? 7000 : 1200); }
         catch (e) { rs.disabled = false; armed = false; rs.textContent = 'Restore from backup…'; rmsg.className = 'fd-note fd-bad'; rmsg.textContent = 'Restore failed: ' + e.message; }
       });
+      // choosing a different file disarms the confirm, so "Yes, replace everything" always refers to the file shown
+      fi.addEventListener('change', () => { if (!armed) return; armed = false; rs.textContent = 'Restore from backup…'; rmsg.className = 'fd-note'; rmsg.textContent = ''; });
       const br = document.createElement('div'); br.className = 'fd-rb-row'; br.append(bpw, dl); const br2 = document.createElement('div'); br2.className = 'fd-rb-row'; br2.append(fi, rpw, rs); bk.append(br, br2, rmsg);
       // check the chosen file without restoring it: the same checks a restore makes, then stop
       const vmsg = document.createElement('p'); vmsg.className = 'fd-note';
@@ -5168,7 +5182,7 @@
         const next = list.slice(); if (asEd.i == null) next.push(a); else next[asEd.i] = a; await saveAll(next); dash.draw('assetView');
       }, false);
       const bar = document.createElement('div'); bar.className = 'fd-rb-row'; bar.append(sv, rbtn('Cancel', () => { asEd = null; dash.draw('assetView'); }));
-      if (asEd.i != null) bar.append(rbtn('Delete', async () => { const next = list.slice(); next.splice(asEd.i, 1); await saveAll(next); dash.draw('assetView'); }));
+      if (asEd.i != null) bar.append(rbtn('Delete', async () => { if (!confirm(TR('Delete {0} and its value and odometer history? This can’t be undone.').replace('{0}', asEd.name || TR('this item')))) return; const next = list.slice(); next.splice(asEd.i, 1); await saveAll(next); dash.draw('assetView'); }));
       box.append(bar, msg);
       el.append(box); return;
     }
@@ -5361,20 +5375,22 @@
   // receiving side: values shared into this dashboard
   const SH_VIEWS = [['cash', 'Cash & investments tile'], ['inv', 'Investments chart'], ['nw', 'Net worth (tile, ring and chart)']];
   const shIncl = (d) => ({ cash: true, inv: true, nw: true, ...((prefGet('shareIncl', {}) || {})[d.key] || {}) });
-  const sharedIn = () => { const seen = new Map(), nm = prefGet('shareNames', {}) || {}; rows('shares').filter((d) => d.book === book()).forEach((d) => { const p = seen.get(d.key); if (!p || String(d.createdAt) > String(p.createdAt)) seen.set(d.key, d); });
+  const sharedAll = () => { const seen = new Map(), nm = prefGet('shareNames', {}) || {}; rows('shares').filter((d) => d.book === book()).forEach((d) => { const p = seen.get(d.key); if (!p || String(d.createdAt) > String(p.createdAt)) seen.set(d.key, d); });
     return [...seen.values()].map((d) => (nm[d.key] ? { ...d, srcName: d.name, name: nm[d.key] } : d)); };
+  // a value someone shared here can be hidden by a login that can edit this dashboard: it then shows only in the list below, greyed
+  const sharedIn = () => sharedAll().filter((d) => !shIncl(d).hide);
   const sharedSum = (kinds, view) => sharedIn().filter((d) => kinds.includes(d.kind) && shIncl(d)[view]).reduce((t, d) => t + (Number(d.balance) || 0), 0);
   const sharedAt = (kinds, view, month) => sharedIn().filter((d) => kinds.includes(d.kind) && shIncl(d)[view] && d.history).reduce((t, d) => { const h = d.history.filter((x) => x[0] <= month).pop(); return t + (h ? h[1] : 0); }, 0);
   let shOpen = null;
   dash.draw('sharedView', (el) => {
     if (st('prefs') !== 'ok') return;
-    el.replaceChildren(); const sec = el.closest('section'); const list = sharedIn();
+    el.replaceChildren(); const sec = el.closest('section'); const list = sharedAll();
     if (sec) sec.classList.toggle('fd-none', !list.length);
     if (!list.length) return;
     const KN = { deposit: 'Checking & savings', investment: 'Investments & retirement', asset: 'Home, vehicles & other', credit: 'Credit cards', mortgage: 'Mortgage', loan: 'Loans' };
     const own = acctList(), ownAssets = prefGet('assets', []) || [];
     const ign = prefGet('dupIgnore', []) || [];
-    const dups = list.filter((d) => !ign.includes(d.key) && (d.kind === 'asset' ? ownAssets.some((a) => keyA(a.name) === keyA(d.name)) : own.some((a) => keyA(a.name) === keyA(d.name))));
+    const dups = list.filter((d) => !shIncl(d).hide && !ign.includes(d.key) && (d.kind === 'asset' ? ownAssets.some((a) => keyA(a.name) === keyA(d.name)) : own.some((a) => keyA(a.name) === keyA(d.name))));
     if (dups.length) {
       const w = document.createElement('div'); w.className = 'fd-rb fd-dup';
       const h = document.createElement('p'); h.className = 'fd-rb-h'; h.textContent = `Possible duplicates: ${dups.length} shared ${dups.length === 1 ? 'value is' : 'values are'} also entered on this dashboard, so ${dups.length === 1 ? 'it' : 'they'} may be counted twice.`; w.append(h);
@@ -5409,7 +5425,8 @@
       g.forEach((d) => {
         const inc = shIncl(d), tr = document.createElement('tr'), debt = ['credit', 'mortgage', 'loan'].includes(d.kind);
         const nm = td('', 'fd-l'); const b = document.createElement('strong'); b.textContent = d.name; const sub = document.createElement('div'); sub.className = 'fd-zero fd-rsub'; sub.textContent = (d.type || '') + (d.history ? ' · history shared' : ''); nm.append(b, sub);
-        const cs = td(SH_VIEWS.filter(([v]) => inc[v]).map(([, l]) => l.replace(/ \(.*\)| tile| chart/, '')).join(', ') || 'Nowhere', 'fd-l fd-zero');
+        const cs = td(inc.hide ? TR('Hidden') : SH_VIEWS.filter(([v]) => inc[v]).map(([, l]) => l.replace(/ \(.*\)| tile| chart/, '')).join(', ') || 'Nowhere', 'fd-l fd-zero');
+        if (inc.hide) tr.classList.add('fd-zero');
         const gearC = td(''); const gb = document.createElement('button'); gb.type = 'button'; gb.className = 'fd-gear fd-gear-inline'; gb.textContent = '⚙'; gb.title = 'Choose where this counts'; gb.setAttribute('aria-label', 'Choose where ' + d.name + ' counts');
         gb.addEventListener('click', () => { shOpen = shOpen === d.key ? null : d.key; dash.draw('sharedView'); }); gearC.append(gb);
         tr.append(nm, td([d.owner, d.srcLabel].filter(Boolean).join(' · '), 'fd-l'), td((debt ? '−' : '') + money0(d.balance), debt ? 'fd-bad' : ''), td(d.asOf || '–', 'fd-zero'), cs, gearC); tb.append(tr);
@@ -5417,6 +5434,9 @@
           const er = document.createElement('tr'); const ec = document.createElement('td'); ec.colSpan = 6; const w = document.createElement('div'); w.className = 'fd-chkgrid fd-shopts';
           SH_VIEWS.forEach(([v, lab]) => { if (v === 'inv' && d.kind !== 'investment') return; const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!inc[v];
             i.addEventListener('change', async () => { const all = prefGet('shareIncl', {}) || {}; all[d.key] = { ...inc, [v]: i.checked }; await prefSet('shareIncl', all); }); l.append(i, ' ' + lab); w.append(l); });
+          { const l = document.createElement('label'); l.className = 'fd-check'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!inc.hide;
+            i.addEventListener('change', async () => { const all = prefGet('shareIncl', {}) || {}; all[d.key] = { ...inc, hide: i.checked }; await prefSet('shareIncl', all); });
+            l.append(i, ' ' + TR('Hide on this dashboard (stays listed here, greyed; untick to show it again)')); w.append(l); }
           // a name just for this dashboard; the sharing dashboard keeps its own
           const nr = document.createElement('div'); nr.className = 'fd-rb-row'; const nl = document.createElement('span'); nl.className = 'fd-rb-lbl'; nl.textContent = 'Name on this dashboard';
           const ni = rin(d.name, d.srcName || d.name, () => {}); const ns = rbtn('Save name', async () => { const all = { ...(prefGet('shareNames', {}) || {}) }; const v = String(ni.value || '').trim().slice(0, 60);

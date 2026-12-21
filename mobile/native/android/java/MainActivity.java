@@ -28,6 +28,11 @@ public class MainActivity extends BridgeActivity {
             // receipt scanning for pages served by your computer: the photo's text, read on this phone (runs on the bridge's own thread)
             @JavascriptInterface
             public String ocr(String b64) { try { return OcrPlugin.readText(b64); } catch (Exception e) { return ""; } }
+            // Android's cloud backup of this app's data: off unless turned on in Settings (see LarenestBackupAgent)
+            @JavascriptInterface
+            public boolean cloudBackup() { return LarenestBackupAgent.cloudOn(ctx); }
+            @JavascriptInterface
+            public void setCloudBackup(boolean on) { LarenestBackupAgent.setCloud(ctx, on); try { new android.app.backup.BackupManager(ctx).dataChanged(); } catch (Exception e) {} }
             @JavascriptInterface
             public void schedule(int minutes) { WidgetStore.schedule(ctx, Math.max(0, Math.min(1440, minutes))); }
             // phone alerts need the notification permission (Android 13+); returns true when allowed

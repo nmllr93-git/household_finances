@@ -5,6 +5,8 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 
 ## Unreleased
 
+- Android: Android's cloud backup of the app's data to your Google account is now off unless you turn it on in Settings → This phone → Cloud backup. Moving to a new phone with Android's transfer still brings your data along
+- Shared balances: someone with a view-only login can still share balances from their own dashboard into a shared one, but can only add or remove their own. A login that can edit the dashboard can now also hide a shared balance (⚙ next to it under Shared with this dashboard), on top of choosing where it counts
 - Security (Desktop and self-hosted server): sign-in tokens and the weekly-email password are no longer stored as plain text, a new data folder and its settings file are private to your account on Linux and Mac, and a few smaller hardening fixes. You stay signed in through the update
 - Security (Desktop): pages from the computer you connect to can no longer use the app's setup features or send the window to another address; links to other sites open in your browser, and each trusted certificate is tied to that computer's address
 - Security (Android): links from your computer's pages to other websites now open in your browser instead of inside the app, only the app's own start screen can trust a computer's certificate, and each trusted certificate is tied to that computer's address
@@ -25,6 +27,14 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Desktop: when Larenest started at sign-in, “Open dashboard” in the tray and opening the app from its shortcut did nothing; they now open the window. A desktop app set to connect to another computer now shows its connect screen when that computer is off, instead of no window at all
 - Faster loading: the app's files are now sent compressed (the main script goes from about 670 KB to 190 KB), and unchanged files aren't downloaded again
 - “Where the income went”: the Rent or Mortgage slice is now orange instead of white, so it shows up on the light theme. The extra space between Getting started and the tabs is gone
+- Fixed: the net worth chart dropped an account in the months between its balances (an account you record once a quarter, for example), which showed as false dips. Each account now keeps its last known balance until a newer one comes in
+- Fixed: Business “Print or save as PDF” opened the summary but never showed the print dialog
+- Fixed: saving a budget with the amount left blank saved it as $0; it now asks for an amount
+- Fixed: choosing a different backup file after the “Yes, replace everything here” step kept the restore armed for the new file. Choosing a file now starts the check over
+- Fixed: a link to the dashboard with an unusual ending after # could stop the dashboard from loading
+- Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
+- Mac: the app now has the usual app and Edit menus, so Cmd+Q, Cmd+C and Cmd+V work, and clicking the Dock icon opens the window
+- Business: clearer wording that the quarterly figures are your own set-aside targets, not tax advice. “Download tax packet” is now “Download records for your tax preparer”, and the estimates table says “Your target” and “Left of target”
 
 ## Desktop 1.0.47
 
