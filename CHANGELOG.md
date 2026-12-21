@@ -18,6 +18,9 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Docker: the key files for “Unlock automatically” and bank connections now live in their own volume (`/keys`), so updating the image no longer locks an encrypted database or drops bank connections. Add `- larenest-keys:/keys` to your compose file (see docs/LINUX.md); after this update you may need to unlock with your password and reconnect banks one last time
 - Fixed: when a change couldn’t be saved (on a view-only dashboard, or when the computer running Larenest couldn’t be reached), the app could carry on as if it had saved. A banner now says the change wasn’t saved, and “Apply to selected” keeps the transactions that didn’t save selected so you can try again
 - Fixed: Chase checking statements imported every row with the description “DEBIT” or “CREDIT” instead of the payee
+- Fixed: a statement with one Amount column could import with every amount backwards (a savings statement that is mostly deposits, for example), and the same account could import one way one month and the other way the next. Larenest now reads the sign from rows like deposits, pay and purchases, and remembers it for that account
+- Fixed: a split line with an amount but no category was dropped when saving, so the split no longer added up to the purchase. Business “Mark these” also no longer clears a purchase’s split or who-it’s-for shares
+- Fixed: after switching between Personal and Shared, your own report tabs, an open transaction editor and a selection could carry over into the other dashboard
 
 ## Desktop 1.0.47
 
