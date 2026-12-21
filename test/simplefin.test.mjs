@@ -85,3 +85,35 @@ test('a problem right after connecting keeps the connection (setup tokens work o
   const r = await sf.handle('POST', [], 'b1', async () => ({ token }));
   assert.equal(r.status, 200); assert.equal(r.body.connected, true); assert.match(r.body.lastError, /payment required/i);
 });
+
+// Security review 2026-12-21, M6: the address SimpleFIN sends back must pass the same guard as the token's address.
+test('address guard: private, Tailscale and IPv4-in-IPv6 addresses are refused', () => {
+  const { isPrivateAddress } = createRequire(import.meta.url)('../core/simplefin.js');
+  for (const a of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.1.1', '100.64.0.1', '100.101.102.103', '0.0.0.0', '::1', '[::1]', 'fe80::1', 'fd12::1',
+    '::ffff:127.0.0.1', '::ffff:7f00:1', '[::ffff:c0a8:101]', '::127.0.0.1', '64:ff9b::a00:1', 'localhost', 'router.local']) assert.equal(isPrivateAddress(a), true, a);
+  for (const a of ['8.8.8.8', '100.63.0.1', '100.128.0.1', 'bridge.example', '2606:4700::1111', '::ffff:808:808']) assert.equal(isPrivateAddress(a), false, a);
+});
+
+test('address guard: a returned access URL on the home network is refused and never contacted', async () => {
+  for (const bad of ['https://user:pw@192.168.1.1:8080/internal', 'http://user:pw@bridge.example/simplefin', 'https://user:pw@[::ffff:7f00:1]/x', 'https://user:pw@100.100.1.1/x']) {
+    const calls = [];
+    const sf = createSimpleFin({
+      request: async (method, url) => { calls.push(url); return url.startsWith('https://claim.example/') ? { status: 200, text: bad } : { status: 200, text: 'secret router page' }; },
+      load: () => null, save: () => {}, bookData: () => ({ imports: [], accounts: [] }), addDoc: () => {},
+    });
+    const r = await sf.handle('POST', [], 'b1', body({ token }));
+    assert.equal(r.status, 400, bad); assert.match(r.body.error, /won’t connect/);
+    assert.deepEqual(calls, ['https://claim.example/abc'], 'only the claim address was contacted: ' + bad);
+    assert.ok(!JSON.stringify(r.body).includes('secret router page'));
+  }
+});
+
+test('address guard: a saved connection that points somewhere private is refused before each sync', async () => {
+  const calls = [], state = { b1: { access: 'https://u:p@10.0.0.5/simplefin', accounts: { a1: { name: 'Checking' } } } };
+  const sf = createSimpleFin({
+    request: async (method, url) => { calls.push(url); return { status: 200, text: '{"accounts":[]}' }; },
+    load: (id) => state[id] || null, save: (id, st) => { if (st) state[id] = st; }, bookData: () => ({ imports: [], accounts: [] }), addDoc: () => {},
+  });
+  const s = await sf.handle('POST', ['sync'], 'b1', body({}));
+  assert.notEqual(s.status, 200); assert.match(s.body.error, /won’t connect/); assert.equal(calls.length, 0);
+});

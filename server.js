@@ -398,7 +398,7 @@ const MARKET = require('./core/market.js').createMarketData({
 const SF_FILE = path.join(DATA_DIR, 'simplefin.json');
 const sfAll = () => { try { return JSON.parse(fs.readFileSync(SF_FILE, 'utf8')) || {}; } catch { return {}; } };
 const SIMPLEFIN = require('./core/simplefin.js').createSimpleFin({
-  request: async (method, url, headers) => { const r = await fetch(url, { method, headers: { 'User-Agent': 'household-finance', ...headers }, signal: AbortSignal.timeout(60000) }); return { status: r.status, text: await r.text() }; },
+  request: async (method, url, headers) => { const r = await fetch(url, { method, headers: { 'User-Agent': 'household-finance', ...headers }, redirect: 'error', signal: AbortSignal.timeout(60000) }); // no redirects: they'd skip the address check return { status: r.status, text: await r.text() }; },
   load: (id) => openObj(sfAll()[id]) || null,
   save: (id, st) => { const a = sfAll(); if (st) a[id] = sealObj(st); else delete a[id]; privWrite(SF_FILE, a); },
   bookData: (id) => { const p = (r) => { try { return JSON.parse(r.json); } catch { return {}; } }; return { imports: BOOKS_STORE.listDocs(id, 'imports').map(p), accounts: BOOKS_STORE.listDocs(id, 'accounts').map(p) }; },
