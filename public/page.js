@@ -2991,7 +2991,7 @@
     if (st('txns', 'period', 'subs') !== 'ok') return;
     el.replaceChildren(); const x = incomeSplit();
     if (!x.inc) { el.textContent = emptyIn('income'); return; }
-    const s = [[x.mort >= x.rent ? 'Mortgage' : 'Rent', x.home, '#ffffff'], ['Utilities', x.util, '#2f6fd6'], ['Subs', x.subs, '#d43d3d'], ['Everyday', x.every, '#f6d84a'], ['One-time', x.one, '#7b5ea7']]
+    const s = [[x.mort >= x.rent ? 'Mortgage' : 'Rent', x.home, '#e07b2e'], ['Utilities', x.util, '#2f6fd6'], ['Subs', x.subs, '#d43d3d'], ['Everyday', x.every, '#f6d84a'], ['One-time', x.one, '#7b5ea7']]
       .filter(([, v]) => v > 0).map(([label, value, color]) => ({ label, value, color }));
     s.push(x.kept >= 0 ? { label: 'Kept', value: x.kept, color: '#0b5e31' } : { label: 'Overspent', value: -x.kept, color: '#8b1e1e' });
     const tot = x.kept >= 0 ? x.inc : x.inc - x.kept;
