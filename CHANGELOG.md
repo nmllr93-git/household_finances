@@ -42,6 +42,7 @@ Headings must be exactly `## Desktop <version>` or `## Android <version>`.
 - Deleting a holding, a home, vehicle or other asset, a typed-in transaction or a goal, and removing a confirmed bill or payday, now asks first. None of these can be undone
 - Mac: the app now has the usual app and Edit menus, so Cmd+Q, Cmd+C and Cmd+V work, and clicking the Dock icon opens the window
 - Business: clearer wording that the quarterly figures are your own set-aside targets, not tax advice. “Download tax packet” is now “Download records for your tax preparer”, and the estimates table says “Your target” and “Left of target”
+- Settings: “Backup & restore”, “Data sources” and the shared-balance options no longer disappear until a reload after one failed request; they try again on their own. Holdings, Markets and Economy say they couldn’t reach the data right now instead of saying it isn’t available in this copy
 
 ## Desktop 1.0.47
 
