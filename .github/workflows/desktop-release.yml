@@ -38,7 +38,7 @@ jobs:
         id: ver
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }} # reading the public releases repo needs no release token
         run: |
           V=$(node -p "require('./desktop/package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
@@ -57,15 +57,35 @@ jobs:
       - run: node scripts/prepare.js && npx electron-builder --win --publish never
         if: steps.ver.outputs.new == 'true'
         working-directory: desktop
-      - name: Publish the installer, blockmap and latest.yml in one step
+      - name: Hand the Windows files to the publish job
         if: steps.ver.outputs.new == 'true'
-        working-directory: desktop/dist
-        shell: bash
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          {
+            name: windows-dist,
+            path: "desktop/dist/*.exe\ndesktop/dist/*.blockmap\ndesktop/dist/latest.yml",
+            retention-days: 3,
+            if-no-files-found: error
+          }
+
+  # Publishing is its own small job: it never installs or runs build dependencies, so the release token
+  # (secrets.RELEASES_TOKEN) is only ever on a machine that downloads the finished files and uploads them.
+  publish-windows:
+    needs: windows
+    if: needs.windows.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: "scripts/release-notes.js\nscripts/release-majors.json\nCHANGELOG.md", sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows-dist, path: dist }
+      - name: Publish the installer, blockmap and latest.yml in one step
+        working-directory: dist
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          V: ${{ needs.windows.outputs.version }}
         run: |
-          V=$(node -p "require('../package.json').version")
-          node ../../scripts/release-notes.js Desktop "$V" > notes.md
+          node ../scripts/release-notes.js Desktop "$V" > notes.md
           gh release create "v$V" --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" --title "Desktop $V" --notes-file notes.md --latest *.exe *.blockmap latest.yml
 
   # Mac: Apple Silicon (arm64) and Intel (x64), each with a matching built-in Node. Added to the same release.
@@ -116,7 +136,9 @@ jobs:
       - name: Build for Intel Macs
         working-directory: desktop
         run: |
-          NV=$(node -v); curl -fsSL "https://nodejs.org/dist/$NV/node-$NV-darwin-x64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          NV=$(node -v); F="node-$NV-darwin-x64.tar.gz"; cd "$RUNNER_TEMP"
+          curl -fsSLO "https://nodejs.org/dist/$NV/$F" && curl -fsSL "https://nodejs.org/dist/$NV/SHASUMS256.txt" | grep " $F\$" | shasum -a 256 -c - # this Node ships inside the app
+          tar -xzf "$F"; cd "$GITHUB_WORKSPACE/desktop"
           FD_NODE_BIN="$RUNNER_TEMP/node-$NV-darwin-x64/bin/node" node scripts/prepare.js && npx electron-builder --mac --x64 --publish never $MAC_FLAGS
       - name: Check the signature
         if: env.HAS_CERT == 'true'
@@ -127,13 +149,26 @@ jobs:
         if: ${{ !inputs.mac_publish }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: mac-test, path: desktop/dist/*.dmg, retention-days: 7 }
-      - name: Add the Mac files to the release
+      - name: Hand the Mac files to the publish job
         if: inputs.mac_publish
-        working-directory: desktop/dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-dist, path: "desktop/dist/*.dmg\ndesktop/dist/latest-mac.yml", retention-days: 3, if-no-files-found: error }
+
+  publish-mac:
+    needs: mac
+    if: inputs.mac_publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: desktop/package.json, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac-dist, path: dist }
+      - name: Add the Mac files to the release
+        working-directory: dist
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          V=$(node -p "require('../package.json').version")
+          V=$(node -p "require('../desktop/package.json').version")
           gh release upload "v$V" --clobber --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" *.dmg latest-mac.yml
 
   # Linux: AppImage (any distribution, updates itself) and .deb (Debian/Ubuntu/Mint), for x86-64 and ARM64, plus the
@@ -156,7 +191,9 @@ jobs:
       - name: Build for ARM64 (with an ARM64 Node inside)
         working-directory: desktop
         run: |
-          NV=$(node -v); curl -fsSL "https://nodejs.org/dist/$NV/node-$NV-linux-arm64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          NV=$(node -v); F="node-$NV-linux-arm64.tar.xz"; cd "$RUNNER_TEMP"
+          curl -fsSLO "https://nodejs.org/dist/$NV/$F" && curl -fsSL "https://nodejs.org/dist/$NV/SHASUMS256.txt" | grep " $F\$" | sha256sum -c - # this Node ships inside the app
+          tar -xJf "$F"; cd "$GITHUB_WORKSPACE/desktop"
           FD_NODE_BIN="$RUNNER_TEMP/node-$NV-linux-arm64/bin/node" node scripts/prepare.js && npx electron-builder --linux --arm64 --publish never
       - name: Server download for the Linux installer
         run: |
@@ -172,9 +209,28 @@ jobs:
             path: "desktop/dist/*.AppImage\ndesktop/dist/*.deb\ndesktop/dist/*.tar.gz\ndesktop/dist/*.tar.gz.sha256",
             retention-days: 7
           }
-      - name: Sign the server checksum (release provenance)
+      - name: Hand the Linux files to the sign-and-publish job
         if: needs.windows.outputs.new == 'true'
-        working-directory: desktop/dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          {
+            name: linux-dist,
+            path: "desktop/dist/*.AppImage\ndesktop/dist/*.deb\ndesktop/dist/latest-linux*.yml\ndesktop/dist/larenest-server-*.tar.gz\ndesktop/dist/larenest-server-*.tar.gz.sha256\ndesktop/dist/install-linux.sh",
+            retention-days: 3,
+            if-no-files-found: error
+          }
+
+  # Signing and publishing run apart from the build, so neither the signing key nor the release token is on the
+  # machine that installed the build dependencies.
+  publish-linux:
+    needs: [windows, publish-windows, linux]
+    if: needs.windows.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: linux-dist, path: dist }
+      - name: Sign the server checksum (release provenance)
+        working-directory: dist
         env:
           SIGN_KEY: ${{ secrets.LARENEST_SIGNING_KEY }}
         run: |
@@ -184,10 +240,9 @@ jobs:
           rm -f "$RUNNER_TEMP/signing.pem"
           ls -la larenest-server-*
       - name: Add the Linux files to the release
-        if: needs.windows.outputs.new == 'true'
-        working-directory: desktop/dist
+        working-directory: dist
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          V: ${{ needs.windows.outputs.version }}
         run: |
-          V=$(node -p "require('../package.json').version")
           gh release upload "v$V" --clobber --repo "${GITHUB_REPOSITORY_OWNER}/household_finances-releases" *.AppImage *.deb latest-linux*.yml larenest-server-*.tar.gz larenest-server-*.tar.gz.sha256 larenest-server-*.tar.gz.sha256.sig install-linux.sh

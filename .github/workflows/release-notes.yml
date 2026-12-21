@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths: [CHANGELOG.md, scripts/release-notes.js]
   workflow_dispatch:
+permissions:
+  contents: read # the release token does the writing, in the other repo
 jobs:
   notes:
     runs-on: ubuntu-latest
