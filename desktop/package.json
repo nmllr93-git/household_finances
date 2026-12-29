@@ -13,7 +13,7 @@
     "dist-linux": "node scripts/prepare.js && electron-builder --linux"
   },
   "devDependencies": {
-    "electron": "^45.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.0"
   },
   "build": {
@@ -131,6 +131,7 @@
   },
   "overrides": {
     "tar": "^8.0.0",
+    "semver@^7.0.0": "^7.8.6",
     "app-builder-lib": {
       "minimatch": "^11.0.13"
     },
